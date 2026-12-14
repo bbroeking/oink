@@ -71,7 +71,11 @@
 		"testPathIgnorePatterns": [
 			"/node_modules/",
 			"<rootDir>/server/",
-			"<rootDir>/docs/"
+			"<rootDir>/docs/",
+			"<rootDir>/.claude/"
+		],
+		"modulePathIgnorePatterns": [
+			"<rootDir>/.claude/"
 		]
 	},
 	"dependencies": {
