@@ -77,8 +77,11 @@ export function controlsCopy({
 	seats: number;
 }): ControlsCopy {
 	const outcomes = longestOutcomes(pigName, places, others);
+	// Today's line, at every turn of it (the same words, the line rotating).
+	const line = ["you", ...others];
+	const lines = line.length < 2 ? [] : line.map((_, k) => CONTROLS_COPY.lineTitle([...line.slice(k), ...line.slice(0, k)]));
 	return {
-		pickerTitles: [CONTROLS_COPY.pickTitle(pigName), CONTROLS_COPY.pickAgain],
+		pickerTitles: [CONTROLS_COPY.pickTitle(pigName), CONTROLS_COPY.pickAgain, ...lines],
 		sendLabels: [CONTROLS_COPY.pickLabel(pigName), ...places.map((place) => sendLabel(pigName, place))],
 		chips: places.map((place) => PLACE_NAME[place]),
 		sentTitles: places.map((place) => CONTROLS_COPY.sentTitle(pigName, place)),

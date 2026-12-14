@@ -346,7 +346,9 @@ function finalResult(state: OlState): GameResult {
 export const out_looking: GameDefinition<OlState, OlAction, OlView> = {
 	id: "out_looking",
 	title: "Out Looking",
-	tagline: "Each round send your pig to one of four places; alone you take the pile, pigs who meet share it.",
+	// Copy, not a rule: a two-pig table has three places, and pigs who meet
+	// take up to one find each (fun audit 2026-10-07).
+	tagline: "Each day send your pig to a place: alone it takes the whole pile, and pigs who meet take up to one find each.",
 	rulesVersion: 1,
 	seats: { min: 2, max: 4 },
 	kind: "competitive",

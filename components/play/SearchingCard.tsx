@@ -62,7 +62,7 @@ export function SearchingCard({ queue, practiceOfferMs, gamesLine, canOpenSeat, 
 			{offer ? (
 				<View style={styles.offer} testID="searching-offer">
 					<Divider space="xs" />
-					<Hand>{SEARCH_COPY.offer}</Hand>
+					<Hand>{canOpenSeat ? SEARCH_COPY.offer : SEARCH_COPY.offerPractice}</Hand>
 					{canOpenSeat ? (
 						<Button variant="lilac" full loading={busy === "seat"} onPress={onOpenSeat} accessibilityHint={SEARCH_COPY.openSeatHint} testID="searching-open-seat">
 							{SEARCH_COPY.openSeat}

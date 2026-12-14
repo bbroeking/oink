@@ -62,8 +62,8 @@ The **boundary rule** (lint-enforced): nothing under `multiplayer/` imports Reac
 
 1. **A room is a revisioned state machine**: `lobby → starting → playing → ended`; every accepted step bumps `rev`; a client ignores any snapshot older than the one it holds.
 2. **The clock rule**: a fresh deadline when a new decision opens (a seat that didn't owe one now does, the actor owes another, or there was no clock); in a simultaneous beat the shared deadline stands when the first pig answers. Open async chairs carry no clock.
-3. **Timeouts resolve, never stall**: at the deadline every owing seat's decision goes through the game's own `onTimeout` default. A seat that misses its turn too often (live 3, async 2 in a row) has left the table, unless every pig at the table is idle, which is a no contest.
-4. **Departures by kind**: competitive with one pig left, that pig takes it (forfeit); co-op/social below the game's minimum, ended early (no contest); otherwise play continues and the empty chair's turns resolve by its default. A departed pig is never among the winners.
+3. **Timeouts resolve, never stall**: at the deadline every owing seat's decision goes through the game's own `onTimeout` default. A seat that misses its turn too often (live 3, async 2 in a row) has left the table, unless every pig at the table is idle, which is a no contest. A game with no honest default declares `leavesOnTimeout` instead (Mud Volley's sealed envelope, since rulesVersion 2): that miss is a departure at once, never an invented move.
+4. **Departures by kind**: competitive with one pig left, that pig takes it (forfeit); co-op/social below the game's minimum, ended early (no contest); otherwise play continues and the empty chair's turns resolve by its default. A departed pig is never among the winners. A forfeit counts on the wins board and the hidden rating only against a pig who played: when no pig on the losing side ever made a move, every seat's row is a no contest (2026-12-13; `resultRows` and `ratedPair` in `server/src/results.ts`).
 5. **Secrets never leave the server**: the seed is server-only; each seat receives `view(state, seat)` and events scoped by `visibleTo`; the test kit fuzzes every game against `secretsOf`.
 
 ## 3. Wire protocol (v1)
@@ -105,7 +105,7 @@ JSON text frames over one socket (`wss://<server>/ws`). Full types in `multiplay
 | `play_invites` | server (service key) | server |
 | `play_matches` (full engine state incl. seed, for restarts and async) | server | server |
 | `play_results` (one row per pig per finished table, `period` = UTC month) | server | the pig itself (RLS), `play_leaderboard` |
-| `play_ratings` (hidden Elo, competitive two-seat tables) | server | server |
+| `play_ratings` (hidden Elo, competitive two-seat tables where both pigs made a move of their own: `ratedPair` in `server/src/results.ts`) | server | server |
 
 `play_leaderboard(game?, period?, limit?)` returns the month's top pigs by wins (dense ranks, earliest to reach the count first), hiding `hide_from_leaderboard` pigs, with `me: { wins, rank }`. No loss column, no zero rows. Dark launch: `app_config.multiplayer = false` globally, `feature_overrides.multiplayer = true` for `is_test` profiles; `app_settings.multiplayer.url` tells the app where the server is. Validated with `scripts/db-harness/00z_matchmade_play_prep.sql` + `96_matchmade_play_smoke.sql` on Postgres 15 (and re-applied for idempotency).
 
@@ -117,7 +117,9 @@ JSON text frames over one socket (`wss://<server>/ws`). Full types in `multiplay
 | **Fence the Pen** | Dots and Boxes | competitive · 2–4 | live (4×4) · async (3×3) | Draw a fence; close a pen and its truffle is yours, then draw again. | `explorations/01` §4.2 · `multiplayer/games/fence_the_pen/` |
 | **Mud Volley** | penalty-kick guessing | competitive · 2 | live · async (sealed envelope) | Everyone sees where your pig winds up: follow through for a big splat, flick it for a small one, and a catch scores for the catcher. | `explorations/02` §4.1 · `multiplayer/games/mud_volley/` |
 | **Snout Says** | Just One × Codenames Duet | cooperative · 2–4 | live · async | Show me one picture that reminds you of it, and I'll guess which one you mean. | `explorations/03` §4.2 · `multiplayer/games/snout_says/` |
-| **Out Looking** | pig-native (errands) | competitive · 2–4 | live · async | Each round send your pig to one of four places; alone you take the pile, pigs who meet share it. | `explorations/04` Top 2 · `multiplayer/games/out_looking/` |
+| **Out Looking** | pig-native (errands) | competitive · 2–4 | live · async | Each day send your pig to a place: alone it takes the whole pile, and pigs who meet take up to one find each. | `explorations/04` Top 2 · `multiplayer/games/out_looking/` |
+
+**What the tables offer right now** (fun audit 2026-10-07): by post is resting for all five games until their clocks are fixed, and Fence the Pen seats two. The paces and seats columns above are what the rules support; the registry (`multiplayer/games/index.ts`, `BY_POST_RESTING` and `SEAT_CAPS`) narrows what is offered, so the hub, the matchmaker, invites and rematches never start a by-post room or a bigger Fence table. Flip either back there; no `rulesVersion` moves, because the rules themselves are unchanged.
 
 Each game's README (`multiplayer/games/<id>/README.md`) records its rules in four lines, tuning, deviations from its spec, what the board shows per phase, and test coverage. The design explorations in `docs/multiplayer/explorations/` hold the full candidate sets (forty-odd games across four lenses) and the next wave (Who Woke Him, Light Sleeper, Two Noses, Sniff Out, Supper Scrum, Acorn Arc).
 

@@ -1,4 +1,4 @@
-// Snout Says rules: the deal, the cancel rule, the free sniff, 2/1/0
+// Snout Says rules: the deal, matching clues merging, the free sniff, 2/1/0
 // scoring, dims, guesser rotation (a departed seat included), every beat's
 // timeout and clock, secrecy, determinism, the practice pigs, and whole
 // tables fuzzed through the real room engine.
@@ -185,54 +185,90 @@ describe("the clue beat", () => {
 		expect(snout_says.apply(s, 1, { type: "clue", picture: "honeycomb" }, ctx())).toEqual({ ok: false, error: "illegal_move" });
 	});
 
-	it("cancels a picture two Noses both showed (three pigs), and the free sniff fogs three wrong tiles", () => {
+	// rulesVersion 2 (fun audit 2026-10-07): matching clues become one. The
+	// cancel rule let a Guesser who remembered the torn picture score more
+	// than a table without it, and fogged three tiles on top.
+	it("merges a picture two Noses both showed into one clue, with no free sniff (three pigs)", () => {
 		const s = clue(clue(known(3), 1, "apple"), 2, "apple");
 		const r = s.round!;
 		expect(s.phase).toBe("guess");
 		expect(r.said).toEqual([
-			{ seat: 1, picture: "apple", cancelled: true },
-			{ seat: 2, picture: "apple", cancelled: true },
+			{ seat: 1, picture: "apple", matched: true },
+			{ seat: 2, picture: "apple", matched: true },
 		]);
-		expect(r.sniffed).toHaveLength(TUNE.freeSniff);
-		expect(r.sniffed).not.toContain(TARGET);
-		for (const p of r.sniffed) expect(SPREAD).toContain(p);
-		expect(r.dimmed).toEqual(r.sniffed);
-		const v = snout_says.view(s, 0);
-		expect(v.clues).toEqual([]);
-		expect(v.cancelled).toEqual(["apple"]);
+		expect(r.sniffed).toEqual([]);
+		expect(r.dimmed).toEqual([]);
+		for (const seat of [0, 1, 2]) {
+			const v = snout_says.view(s, seat);
+			expect(v.clues).toEqual(["apple"]);
+			expect(v.matched).toEqual(["apple"]);
+			expect(v.cancelled).toEqual([]);
+		}
 	});
 
 	it("keeps both clues when two Noses differ (three pigs)", () => {
 		const s = clue(clue(known(3), 1, "apple"), 2, "honeycomb");
-		expect(s.round!.said?.map((c) => c.cancelled)).toEqual([false, false]);
+		expect(s.round!.said?.map((c) => c.matched)).toEqual([false, false]);
 		expect(s.round!.sniffed).toEqual([]);
 		expect(snout_says.view(s, 0).clues).toEqual(["apple", "honeycomb"]);
+		expect(snout_says.view(s, 0).matched).toEqual([]);
 	});
 
-	it("cancels the pair and keeps the odd one out (four pigs)", () => {
+	it("merges the pair beside the odd one out (four pigs)", () => {
 		let s = known(4);
 		s = clue(clue(clue(s, 1, "acorn"), 2, "bow"), 3, "acorn");
 		const v = snout_says.view(s, 0);
-		expect(v.clues).toEqual(["bow"]);
-		expect(v.cancelled).toEqual(["acorn"]);
+		expect(v.clues).toEqual(["acorn", "bow"]);
+		expect(v.matched).toEqual(["acorn"]);
+		expect(v.cancelled).toEqual([]);
 		expect(v.said).toEqual([
-			{ seat: 1, picture: "acorn", cancelled: true },
-			{ seat: 2, picture: "bow", cancelled: false },
-			{ seat: 3, picture: "acorn", cancelled: true },
+			{ seat: 1, picture: "acorn", matched: true },
+			{ seat: 2, picture: "bow", matched: false },
+			{ seat: 3, picture: "acorn", matched: true },
 		]);
 		expect(v.sniffed).toEqual([]);
 	});
 
-	it("fogs three tiles when all three Noses think alike (four pigs)", () => {
+	it("makes one clue when all three Noses think alike, and fogs nothing (four pigs)", () => {
 		const s = clue(clue(clue(known(4), 1, "apple"), 2, "apple"), 3, "apple");
-		expect(s.round!.said?.every((c) => c.cancelled)).toBe(true);
-		expect(s.round!.sniffed).toHaveLength(3);
+		expect(s.round!.said?.every((c) => c.matched)).toBe(true);
+		expect(s.round!.sniffed).toEqual([]);
+		expect(snout_says.view(s, 0).clues).toEqual(["apple"]);
 	});
 
-	it("never cancels the one Nose of a two-pig table", () => {
+	it("says the merge in the cluesRevealed event", () => {
+		const one = clue(clue(known(4), 1, "acorn"), 2, "bow");
+		const res = snout_says.apply(one, 3, { type: "clue", picture: "acorn" }, ctx());
+		if (!res.ok) throw new Error(res.error);
+		const revealed = (res.events ?? []).find((e) => e.type === "cluesRevealed");
+		expect(revealed).toMatchObject({ clues: ["acorn", "bow"], matched: ["acorn"] });
+		expect(revealed).not.toHaveProperty("cancelled");
+	});
+
+	it("never matches the one Nose of a two-pig table", () => {
 		const s = clue(known(2), 1, "apple");
 		expect(s.phase).toBe("guess");
 		expect(snout_says.view(s, 0).clues).toEqual(["apple"]);
+		expect(s.round!.said).toEqual([{ seat: 1, picture: "apple", matched: false }]);
+	});
+
+	it("fogs three wrong tiles only when no Nose showed a clue", () => {
+		let s = known(3);
+		s = snout_says.onTimeout(s, 1, ctx()).state;
+		s = snout_says.onTimeout(s, 2, ctx()).state;
+		const r = s.round!;
+		expect(s.phase).toBe("guess");
+		expect(r.said).toEqual([]);
+		expect(r.sniffed).toHaveLength(TUNE.freeSniff);
+		expect(r.sniffed).not.toContain(TARGET);
+		for (const p of r.sniffed) expect(SPREAD).toContain(p);
+		expect(r.dimmed).toEqual(r.sniffed);
+		expect(snout_says.view(s, 0).clues).toEqual([]);
+	});
+
+	it("is rules version 2", () => {
+		expect(snout_says.rulesVersion).toBe(2);
+		expect(known(2).rulesVersion).toBe(2);
 	});
 });
 
@@ -267,7 +303,7 @@ describe("the guess beat", () => {
 		expect(snout_says.apply(once, 0, { type: "guess", picture: "clover" }, ctx())).toEqual({ ok: false, error: "illegal_move" });
 		expect(snout_says.apply(once, 0, { type: "guess", picture: "apple" }, ctx())).toEqual({ ok: false, error: "illegal_move" });
 		expect(snout_says.apply(once, 1, { type: "guess", picture: TARGET }, ctx())).toEqual({ ok: false, error: "not_your_turn" });
-		const fogged = clue(clue(known(3), 1, "apple"), 2, "apple");
+		const fogged = snout_says.onTimeout(snout_says.onTimeout(known(3), 1, ctx()).state, 2, ctx()).state;
 		const fog = fogged.round!.sniffed[0];
 		expect(snout_says.apply(fogged, 0, { type: "guess", picture: fog }, ctx())).toEqual({ ok: false, error: "illegal_move" });
 	});
@@ -279,7 +315,7 @@ describe("the guess beat", () => {
 		expect(s.round?.guesser).toBe(1);
 		expect(s.round?.revealUntil).toBe(NOW + 5_000 + TUNE.revealMs.live);
 		const last = snout_says.view(s, 1).lastRound;
-		expect(last).toMatchObject({ index: 0, target: TARGET, clues: ["apple"], cancelled: [], guesses: [TARGET], score: 2, outcome: "knew" });
+		expect(last).toMatchObject({ index: 0, target: TARGET, clues: ["apple"], matched: [], cancelled: [], guesses: [TARGET], score: 2, outcome: "knew" });
 	});
 });
 

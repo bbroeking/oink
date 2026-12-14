@@ -16,11 +16,11 @@ const OUTCOME_TONE: Readonly<Record<SnoutSaysOutcome, ChipTone>> = {
 	mud: "paper",
 };
 
-/** What landed in a round, with no seat in it. */
-export function cluesLine(record: Pick<SnoutSaysRecord, "clues" | "cancelled">): string {
+/** What landed in a round, with no seat in it. Matching clues are one clue
+ *  (rulesVersion 2), so each picture is named once. */
+export function cluesLine(record: Pick<SnoutSaysRecord, "clues">): string {
 	const short = (ids: readonly SnoutSaysRecord["clues"][number][]) => ids.map((p) => pictureArt(p).short).join(" · ");
 	if (record.clues.length > 0) return `clue: ${short(record.clues)}`;
-	if (record.cancelled.length > 0) return `great minds: ${short(record.cancelled)} tore away`;
 	return "nothing landed: three tiles fogged";
 }
 

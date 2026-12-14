@@ -1,17 +1,18 @@
 // Snout Says: a cooperative picture-clue game for two to four pigs.
 // "Show me one picture that reminds you of it, and I'll guess which one you mean."
 //
-// Lineage: Just One (everyone clues; identical clues cancel) crossed with
-// Codenames Duet (a grid, one target), in pictures. Spec:
+// Lineage: Just One (everyone clues) crossed with Codenames Duet (a grid, one
+// target), in pictures. Spec:
 // docs/multiplayer/explorations/03-cooperative-and-asymmetric.md §2.2 and
 // §4.2, with the lead's amendments (see ./README.md, "Deviations").
 //
 // A round, in two beats:
 //   clue   Every Nose (each seat but the Guesser) knows the answer and
 //          secretly shows ONE picture from its tray of twelve. When every
-//          Nose has answered (or the clock runs out), pictures two or more
-//          Noses showed cancel; the survivors go up beside their Noses. If
-//          nothing survives, three wrong tiles fog over (the free sniff).
+//          Nose has answered (or the clock runs out), the pictures go up
+//          beside their Noses, and matching pictures become one clue (same
+//          thought!). If no Nose showed anything, three wrong tiles fog
+//          over (the free sniff).
 //   guess  The Guesser taps the spread: right first tap 2, right second tap
 //          1, else 0. A wrong tap dims that tile for everyone.
 // There is no reveal beat on the server: a scored round is kept as the
@@ -33,7 +34,7 @@ export const SNOUT_SAYS_TUNING = Object.freeze({
 	tray: 12,
 	/** At least this many tray pictures share a tag with the answer. */
 	kindMinimum: 3,
-	/** Tiles fogged when no clue survives. */
+	/** Tiles fogged when no Nose showed a clue at all. */
 	freeSniff: 3,
 	guesses: 2,
 	points: { first: 2, second: 1, none: 0 },
@@ -58,8 +59,10 @@ export type SnoutSaysOutcome = "knew" | "nearly" | "got_away" | "mud";
 export interface SaidClue {
 	seat: Seat;
 	picture: PictureId;
-	/** Another Nose showed the same picture, so both tore away. */
-	cancelled: boolean;
+	/** Another Nose showed the same picture too: same thought. Matching
+	 *  clues become one, so it is still a clue (rulesVersion 2; version 1
+	 *  cancelled both and sent `cancelled: true`). */
+	matched: boolean;
 }
 
 export interface SnoutSaysRound {
@@ -81,7 +84,7 @@ export interface SnoutSaysRound {
 	answered: boolean[];
 	/** Null while the clue beat is open. */
 	said: SaidClue[] | null;
-	/** The free sniff's fogged tiles (empty when a clue survived). */
+	/** The free sniff's fogged tiles (empty unless no Nose showed a clue). */
 	sniffed: PictureId[];
 	/** Fogged tiles plus wrong taps; none of these can be tapped. */
 	dimmed: PictureId[];
@@ -97,7 +100,7 @@ export interface SnoutSaysRound {
 }
 
 export interface SnoutSaysState {
-	rulesVersion: 1;
+	rulesVersion: 2;
 	seats: number;
 	pace: Pace;
 	rounds: number;
@@ -118,7 +121,12 @@ export interface SnoutSaysRecord {
 	spread: PictureId[];
 	target: PictureId;
 	said: SaidClue[];
+	/** Every picture a Nose showed, once each: matching clues become one. */
 	clues: PictureId[];
+	/** The clues more than one Nose showed (same thought). */
+	matched: PictureId[];
+	/** Always empty since rulesVersion 2 (nothing cancels any more); kept so
+	 *  a board built for version 1 still draws. */
 	cancelled: PictureId[];
 	sniffed: PictureId[];
 	guesses: PictureId[];
@@ -154,7 +162,12 @@ export interface SnoutSaysView {
 	noses: { seat: Seat; status: NoseStatus }[];
 	/** Null until the clue beat closes. */
 	said: SaidClue[] | null;
+	/** Every picture shown, once each (matching clues become one). */
 	clues: PictureId[] | null;
+	/** The clues more than one Nose showed (same thought). */
+	matched: PictureId[] | null;
+	/** Always empty once the beat closes, since rulesVersion 2; kept so a
+	 *  board built for version 1 still draws. */
 	cancelled: PictureId[] | null;
 	/** A Nose's own knowledge; null for the Guesser (and a pig sitting out). */
 	nose: SnoutSaysNoseView | null;
@@ -259,8 +272,11 @@ function openRound(
 	};
 }
 
-/** Close the clue beat: cancel the doubles, fog three tiles if nothing
- *  survived, hand the round to the Guesser. */
+/** Close the clue beat: matching clues become one (same thought), three
+ *  tiles fog only if no Nose showed anything, and the round goes to the
+ *  Guesser. Matching clues used to cancel; that rewarded a Guesser who
+ *  remembered the torn picture AND fogged three tiles for it (fun audit
+ *  2026-10-07), so since rulesVersion 2 they merge instead. */
 function closeClues(state: SnoutSaysState, round: SnoutSaysRound, rng: Rng, now: number): StepResult<SnoutSaysState> {
 	const counts = new Map<PictureId, number>();
 	for (const s of round.noses) {
@@ -269,19 +285,19 @@ function closeClues(state: SnoutSaysState, round: SnoutSaysRound, rng: Rng, now:
 	}
 	const said: SaidClue[] = round.noses.flatMap((s) => {
 		const p = round.picks[s];
-		return p ? [{ seat: s, picture: p, cancelled: (counts.get(p) ?? 0) > 1 }] : [];
+		return p ? [{ seat: s, picture: p, matched: (counts.get(p) ?? 0) > 1 }] : [];
 	});
-	const clues = said.filter((c) => !c.cancelled).map((c) => c.picture);
-	const cancelled = uniq(said.filter((c) => c.cancelled).map((c) => c.picture));
+	const clues = cluesOf(said);
+	const matched = matchedOf(said);
 	let sniffed: PictureId[] = [];
-	if (clues.length === 0) {
+	if (said.length === 0) {
 		const fog = new Set(rng.shuffle(round.spread.filter((p) => p !== round.target)).slice(0, TUNE.freeSniff));
 		sniffed = round.spread.filter((p) => fog.has(p));
 	}
 	const reveal = TUNE.revealMs[state.pace];
 	const guessPadMs = round.revealUntil === null ? 0 : Math.min(reveal, Math.max(0, round.revealUntil - now));
 	const next: SnoutSaysRound = { ...round, said, sniffed, dimmed: sniffed.slice(), guessPadMs };
-	const events: GameEvent[] = [{ type: "cluesRevealed", round: round.index, said, clues, cancelled }];
+	const events: GameEvent[] = [{ type: "cluesRevealed", round: round.index, said, clues, matched }];
 	if (sniffed.length > 0) events.push({ type: "freeSniff", round: round.index, sniffed });
 	events.push({ type: "beat", phase: "guess", round: round.index });
 	return { state: { ...state, phase: "guess", round: next }, events };
@@ -326,6 +342,15 @@ function uniq<V>(list: readonly V[]): V[] {
 	return Array.from(new Set(list));
 }
 
+/** Every picture said, once each, in seat order: matching clues are one. */
+function cluesOf(said: readonly SaidClue[]): PictureId[] {
+	return uniq(said.map((c) => c.picture));
+}
+
+function matchedOf(said: readonly SaidClue[]): PictureId[] {
+	return uniq(said.filter((c) => c.matched).map((c) => c.picture));
+}
+
 /** Rank by score, highest first; ties broken by the rng (shuffle, then a
  *  stable sort), so two practice pigs looking at one tray can disagree. */
 function rankBy(pictures: readonly PictureId[], score: (p: PictureId) => number, rng: Rng): PictureId[] {
@@ -344,8 +369,9 @@ function record(round: SnoutSaysRound): SnoutSaysRecord {
 		spread: round.spread,
 		target: round.target,
 		said,
-		clues: said.filter((c) => !c.cancelled).map((c) => c.picture),
-		cancelled: uniq(said.filter((c) => c.cancelled).map((c) => c.picture)),
+		clues: cluesOf(said),
+		matched: matchedOf(said),
+		cancelled: [],
 		sniffed: round.sniffed,
 		guesses: round.guesses,
 		score: round.score ?? 0,
@@ -359,7 +385,9 @@ export const snout_says: GameDefinition<SnoutSaysState, SnoutSaysAction, SnoutSa
 	id: "snout_says",
 	title: "Snout Says",
 	tagline: "Show me one picture that reminds you of it, and I'll guess which one you mean.",
-	rulesVersion: 1,
+	// 2: matching clues become one (same thought) instead of cancelling, and
+	// the free sniff only fogs when no Nose showed anything.
+	rulesVersion: 2,
 	seats: { min: 2, max: 4 },
 	kind: "cooperative",
 	paces: ["live", "async"],
@@ -369,7 +397,7 @@ export const snout_says: GameDefinition<SnoutSaysState, SnoutSaysAction, SnoutSa
 		const base = { seats, pace };
 		const everyone = seatList(seats).map(() => true);
 		return {
-			rulesVersion: 1,
+			rulesVersion: 2,
 			seats,
 			pace,
 			rounds: TUNE.rounds[pace],
@@ -480,8 +508,9 @@ export const snout_says: GameDefinition<SnoutSaysState, SnoutSaysAction, SnoutSa
 					}))
 				: [],
 			said,
-			clues: said ? said.filter((c) => !c.cancelled).map((c) => c.picture) : null,
-			cancelled: said ? uniq(said.filter((c) => c.cancelled).map((c) => c.picture)) : null,
+			clues: said ? cluesOf(said) : null,
+			matched: said ? matchedOf(said) : null,
+			cancelled: said ? [] : null,
 			nose: round && role === "nose" ? { target: round.target, tray: round.tray, myPick: round.picks[seat] } : null,
 			lastRound: history.length > 0 ? history[history.length - 1] : null,
 			history,

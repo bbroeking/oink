@@ -38,6 +38,7 @@ import {
 	outcomeLines,
 	sendLabel,
 	stagePigs,
+	todaysLine,
 	type Beat,
 } from "./model";
 import { Scene } from "./Scene";
@@ -198,10 +199,15 @@ export function OutLookingBoard({ view, room, you, yourTurn, act, pending, event
 			</View>
 		);
 	} else {
+		// Today's line heads the picker, so a pig can see who would take what
+		// if pigs meet before it picks; the gold button still asks for a place.
+		const line = todaysLine(view, you, seated, gone, nameOf);
+		const title = today?.refused ? CONTROLS_COPY.pickAgain : line.length >= 2 ? CONTROLS_COPY.lineTitle(line) : CONTROLS_COPY.pickTitle(pigName);
+		const spoken = !today?.refused && line.length >= 2 ? CONTROLS_COPY.lineSpoken(line) : title;
 		controls = (
 			<View style={zone} testID="ol-picker">
-				<HandLg align="center" maxFontSizeMultiplier={TYPE_CAP}>
-					{today?.refused ? CONTROLS_COPY.pickAgain : CONTROLS_COPY.pickTitle(pigName)}
+				<HandLg align="center" maxFontSizeMultiplier={TYPE_CAP} accessibilityLabel={spoken} testID="ol-line">
+					{title}
 				</HandLg>
 				{showChips ? (
 					<View style={styles.chips} accessibilityRole="radiogroup" testID="ol-chips">

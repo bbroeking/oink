@@ -16,10 +16,13 @@ export const snoutSaysUi: GameUI<SnoutSaysView> = {
 	Board: SnoutSaysBoard,
 	howTo: {
 		sentence: "Show me one picture that reminds you of it, and I'll guess which one you mean.",
+		// Every rule a first game needs (fun audit 2026-10-07): the tray is
+		// not the answers, Show is final, matching clues become one, each
+		// guess tap is final, the fog, and the turn to guess moves round.
 		steps: [
-			"One pig guesses from nine pictures. Every other pig is a Nose and knows the answer.",
-			"Each Nose shows one picture that reminds them of it. Two Noses who show the same one cancel out.",
-			"Two taps to guess: right first is 2, right second is 1. The whole table shares the total.",
+			"One pig guesses the answer from nine pictures. Every other pig is a Nose: it sees the answer and its own tray of twelve clue pictures.",
+			"Noses, choose a clue from your tray. Show this one locks it in. Matching clues become one. If no Nose shows a clue, three wrong answers fog over.",
+			"Each guess tap is final: right first is 2, right second is 1. The table shares the total, and a new pig guesses each round.",
 		],
 	},
 	seatStrip: "pigs",

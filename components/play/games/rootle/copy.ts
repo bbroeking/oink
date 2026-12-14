@@ -67,7 +67,12 @@ export function statusLine(view: RootleView, t: TableFacts): string {
 			if (total > best) return rolled ? `Trot home now to lead with ${total}` : "Your last turn · you're ahead";
 			return `Your last turn · ${best} to beat`;
 		}
-		if (rolled && total >= view.target) return `Trot home now to reach ${view.target}`;
+		// The consequence, never advice: trotting home at the target is often
+		// the weaker play (45 to 45 with 8 in the basket, it wins 38% against
+		// 72% for rolling on; fun audit 2026-10-07). It names the barn that
+		// trotting home would make (the button names the basket), and the
+		// rival barns sit under their pigs in the seat strip.
+		if (rolled && total >= view.target) return `A barn of ${total} starts the last round`;
 		return rolled ? "Your turn · roll again or trot home" : "Your turn";
 	}
 	if (!t.filled[seat]) return "Waiting for a pig to pull up a chair";
@@ -83,6 +88,7 @@ export function widestStatus(t: TableFacts): string {
 		"Your turn · roll again or trot home",
 		"Waiting for a pig to pull up a chair",
 		`Trot home now to lead with ${ROOTLE_TUNING.target * 2}`,
+		`A barn of ${ROOTLE_TUNING.target * 2} starts the last round`,
 		...t.names.flatMap((name, seat) => (seat === t.you ? [] : [`${name} is rootling…`, `${name}'s last turn…`])),
 	];
 	return lines.reduce((widest, line) => (line.length > widest.length ? line : widest), "");
@@ -213,11 +219,14 @@ export function announcement(cues: RootleCues, view: RootleView, t: TableFacts):
 
 // ── How to play ──────────────────────────────────────────────────────────────
 
+// Every rule a first game needs (fun audit 2026-10-07): the Hungerer is the
+// 1, a bust ends the turn but spares the barn, trotting home needs a roll
+// first, 50 or more starts the last round, and equal barns share the win.
 export const ROOTLE_HOW_TO = {
 	sentence: rootle.tagline,
 	steps: [
-		"Rootle to roll the die. A 2 to 6 drops that many truffles in your basket.",
-		"Roll the Hungerer and he eats the basket. Trot home any time to keep it in your barn.",
-		`The first pig home with ${ROOTLE_TUNING.target} starts the last round: everyone else gets one more turn, then the biggest barn wins.`,
+		`Rootle to roll the die. A 2 to 6 drops that many truffles in your basket. The Hungerer is the ${ROOTLE_TUNING.hungerer} on the die: he eats your basket and ends your turn, but your barn is safe.`,
+		"Once you have rolled, you can trot home: the basket goes in your barn and your turn ends.",
+		`The first pig home with ${ROOTLE_TUNING.target} or more starts the last round: everyone else gets one more turn. The biggest barn wins, and equal barns share it.`,
 	],
 };

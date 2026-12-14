@@ -4,6 +4,7 @@
 // board stays a function of the view.
 
 import type { FindId, DayRecord, OlView, PlaceId } from "@/multiplayer/games/out_looking/rules";
+import type { Seat } from "@/multiplayer/types";
 import { FIND_WEIGHT, PLACE_FINDS, lineOrder, weightOf } from "@/multiplayer/games/out_looking/rules";
 import { satchelFind } from "@/constants/satchel";
 import { ART_SIZE, BORDER, MOTION, SPACE } from "@/constants/theme";
@@ -29,10 +30,24 @@ export function sendLabel(pigName: string, place: PlaceId): string {
 	return `Send ${pigName} to the ${PLACE_NAME[place]}`;
 }
 
+/** Today's line, first to last: "Bandit, then you" for two pigs, a plain
+ *  list ("Bandit, you, Pepper") for three or four, so it keeps to one line
+ *  wherever "That didn't go through. Pick again?" does. */
+export function lineWords(names: readonly string[]): string {
+	if (names.length < 2) return names[0] ?? "";
+	return names.length === 2 ? `${names[0]}, then ${names[1]}` : names.join(", ");
+}
+
 /** Every line the thumb zone says, as functions of the table, so the board
  *  draws them and the fit (./layout.ts) reserves exactly what is drawn. */
 export const CONTROLS_COPY = Object.freeze({
 	pickTitle: (pigName: string) => `Where will ${pigName} look?`,
+	/** The picker's title while two or more pigs are at the table: today's
+	 *  line, which decides who takes what when pigs meet (fun audit
+	 *  2026-10-07: the order was only ever shown after the fact). */
+	lineTitle: (names: readonly string[]) => `In line today: ${lineWords(names)}.`,
+	lineSpoken: (names: readonly string[]) =>
+		`In line today: ${lineWords(names)}. If pigs meet at a place, the first in line takes the oldest find, the next pig the next one.`,
 	pickAgain: "That didn't go through. Pick again?",
 	pickLabel: (pigName: string) => `Pick a place for ${pigName}`,
 	sending: (pigName: string) => `Sending ${pigName}…`,
@@ -44,6 +59,14 @@ export const CONTROLS_COPY = Object.freeze({
 	seePouches: "See the pouches",
 	lastDay: "That was the last day.",
 });
+
+/** Today's line at a shared pile, first to last, as the picker says it: the
+ *  pigs still at the table from `firstInLine` round (the order the rules
+ *  share in, `lineOrder`), me as "you". A pig that has left never shares. */
+export function todaysLine(view: OlView, you: Seat, seated: readonly Seat[], gone: readonly boolean[], nameOf: (seat: Seat) => string): string[] {
+	const here = seated.filter((s) => !gone[s]);
+	return lineOrder(here, view.firstInLine, view.seats).map((s) => (s === you ? "you" : nameOf(s)));
+}
 
 /** The ended thumb zone's second line: what my pig brought home. */
 export function cameHomeLine(pigName: string, weight: number, hearts: number): string {

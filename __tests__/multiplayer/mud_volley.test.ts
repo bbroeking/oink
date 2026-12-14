@@ -273,12 +273,87 @@ describe("mud volley · fallbacks", () => {
 		expect(mud_volley.onTimeout(done, 1, ctx()).state).toBe(done);
 	});
 
-	it("gives a missing envelope six seeded random lanes, flagged on every row", () => {
-		const s = step(fresh("async", "env-fallback"), 0, { type: "envelope", tosses: ["L", "L", "L"], catches: ["M", "M", "M"] }).state;
-		const res = mud_volley.onTimeout(s, 1, ctx(NOW, "env-timeout", "async"));
-		expect(res.state.phase).toBe("done");
-		expect(res.state.history.every((r) => r.fallback[0] === false && r.fallback[1] === true)).toBe(true);
-		expect(mud_volley.onTimeout(s, 1, ctx(NOW, "env-timeout", "async")).state).toEqual(res.state);
+	it("never invents an envelope: a missed one reads as the pig leaving", () => {
+		const s = step(fresh("async", "env-missed"), 0, { type: "envelope", tosses: ["L", "L", "L"], catches: ["M", "M", "M"] }).state;
+		expect(mud_volley.leavesOnTimeout?.(fresh("async"), "async")).toBe(true);
+		expect(mud_volley.leavesOnTimeout?.(s, "async")).toBe(true);
+		// The rules have no default to play for it: the state comes back as it was.
+		expect(mud_volley.onTimeout(s, 1, ctx(NOW, "env-timeout", "async")).state).toBe(s);
+		expect(s.envelopes[1]).toBeNull();
+		expect(s.history).toEqual([]);
+		// A live toss keeps its seeded fallback lane; a finished match owes nothing.
+		expect(mud_volley.leavesOnTimeout?.(fresh("live"), "live")).toBe(false);
+		const done = step(s, 1, { type: "envelope", tosses: ["R", "R", "R"], catches: ["L", "L", "L"] }).state;
+		expect(done.phase).toBe("done");
+		expect(mud_volley.leavesOnTimeout?.(done, "async")).toBe(false);
+	});
+});
+
+describe("mud volley · a missed envelope (fun audit 2026-10-07)", () => {
+	const ENV = { type: "envelope", tosses: ["L", "M", "R"], catches: ["R", "M", "L"] } as const;
+
+	function envelopeTable(seed: string): RoomState {
+		const room = createRoom({ roomId: "00000000-mv03", game: mud_volley, pace: "async", source: "queue", seatCount: 2, seats: testCards(2), seed, now: NOW });
+		return startGame({ ...room, phase: "starting" }, mud_volley, NOW);
+	}
+
+	it("hands the table to the pig who sealed, by forfeit, when the other lets the day pass", () => {
+		for (const sealer of [0, 1] as Seat[]) {
+			let room = envelopeTable(`forfeit-${sealer}`);
+			room = act(room, sealer, { ...ENV, tosses: [...ENV.tosses], catches: [...ENV.catches] }, NOW + 60_000);
+			expect(room.deadline).toBe(NOW + T.envelopeMs);
+			room = applyTimeouts(room, mud_volley, room.deadline as number);
+			expect(room.phase).toBe("ended");
+			expect(room.result).toMatchObject({ kind: "win", winners: [sealer], reason: "forfeit" });
+			expect(room.seats[1 - sealer]?.gone).toBe(true);
+			// Nothing was played for the pig who stayed away.
+			expect(game(room).envelopes[1 - sealer]).toBeNull();
+			expect(game(room).history).toEqual([]);
+			expect(room.log.filter((e) => e.seat === 1 - sealer).map((e) => e.kind)).toEqual(["timeout", "gone"]);
+		}
+	});
+
+	it("calls a table where neither pig sealed a no contest", () => {
+		let room = envelopeTable("nobody");
+		room = applyTimeouts(room, mud_volley, room.deadline as number);
+		expect(room.phase).toBe("ended");
+		expect(room.result).toMatchObject({ kind: "no_contest", winners: [], reason: "ended_early" });
+		expect(game(room).history).toEqual([]);
+	});
+
+	it("waits out the day: nothing happens before the deadline", () => {
+		let room = envelopeTable("early");
+		room = act(room, 0, { ...ENV, tosses: [...ENV.tosses], catches: [...ENV.catches] }, NOW + 60_000);
+		expect(applyTimeouts(room, mud_volley, NOW + T.envelopeMs - 1)).toBe(room);
+	});
+
+	it("closes an open-seat table whose first pig never sealed, with nobody's win", () => {
+		const lobby = createRoom({ roomId: "00000000-mv04", game: mud_volley, pace: "async", source: "queue", seatCount: 2, seats: [testCards(1)[0], null], seed: "open-missed", now: NOW });
+		let room = startGame(lobby, mud_volley, NOW);
+		room = applyTimeouts(room, mud_volley, room.deadline as number);
+		expect(room.phase).toBe("ended");
+		expect(room.result?.winners).toEqual([]);
+		expect(game(room).history).toEqual([]);
+	});
+
+	it("gives an absent pig zero wins over 300 seeded tables", () => {
+		let absentWins = 0;
+		let noContests = 0;
+		for (let i = 0; i < 300; i++) {
+			let room = envelopeTable(`absent-${i}`);
+			const sealer: Seat | null = i % 3 === 0 ? null : ((i % 3) - 1) as Seat;
+			if (sealer !== null) {
+				const action = volleyBot(VOLLEY_BOTS.evenEdna)(mud_volley.view(game(room), sealer), sealer, createRng(`absent-bot-${i}`));
+				room = act(room, sealer, action as VolleyAction, NOW + 1_000);
+			}
+			room = applyTimeouts(room, mud_volley, room.deadline as number);
+			expect(room.phase).toBe("ended");
+			if (sealer === null) noContests += room.result?.kind === "no_contest" ? 1 : 0;
+			else expect(room.result?.winners).toEqual([sealer]);
+			absentWins += (room.result?.winners ?? []).filter((w) => w !== sealer).length;
+		}
+		expect(absentWins).toBe(0);
+		expect(noContests).toBe(100);
 	});
 });
 
@@ -608,12 +683,30 @@ describe("mud volley · fuzz through the room engine", () => {
 		}
 	});
 
-	it("finishes 200 envelope tables with timeouts: no illegal bot move, no leak", () => {
+	it("finishes 200 envelope tables with timeouts: no illegal bot move, no leak, no invented envelope", () => {
 		const run = fuzz(mud_volley, 200, { pace: "async", timeoutRate: 0.15 });
 		expect(run.reports).toHaveLength(200);
 		expect(run.unfinished).toBe(0);
 		expect(run.illegal).toBe(0);
 		expect(run.leaks).toBe(0);
-		expect(run.reports.filter((r) => r.room.result?.reason === "complete").length).toBeGreaterThan(150);
+		// Each step times out with p 0.15, so about 0.85 squared play out whole.
+		expect(run.reports.filter((r) => r.room.result?.reason === "complete").length).toBeGreaterThan(120);
+		for (const report of run.reports) {
+			const g = game(report.room);
+			const result = report.room.result;
+			if (result?.reason === "complete") {
+				expect(g.history).toHaveLength(EXCHANGES);
+				expect(g.history.every((r) => !r.fallback[0] && !r.fallback[1])).toBe(true);
+			} else if (result?.reason === "forfeit") {
+				// One pig sealed and the other let the day pass: the sealer's.
+				const sealed = [0, 1].filter((seat) => g.envelopes[seat] !== null);
+				expect(sealed).toHaveLength(1);
+				expect(result.winners).toEqual(sealed);
+				expect(g.history).toEqual([]);
+			} else {
+				expect(result).toMatchObject({ kind: "no_contest", reason: "ended_early" });
+				expect(g.envelopes).toEqual([null, null]);
+			}
+		}
 	});
 });

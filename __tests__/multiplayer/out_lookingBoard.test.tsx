@@ -231,6 +231,65 @@ describe("the board", () => {
 		expect(send).toHaveBeenCalledWith({ type: "go", place: farmhouse });
 	});
 
+	// Fun audit 2026-10-07: the order that decides who takes which find when
+	// pigs meet was only ever shown after the fact.
+	it("heads the picker with today's line, the order pigs who meet take finds in", () => {
+		const s = { ...out_looking.setup({ seats: 3, rng: createRng("line"), pace: "live" }), shareOffset: 1 };
+		const { r } = render(s, 0);
+		const line = byId(r, "ol-line");
+		expect(textOf(line)).toBe("In line today: Pig 2, Pig 3, you.");
+		expect(line.props.accessibilityLabel).toBe(
+			"In line today: Pig 2, Pig 3, you. If pigs meet at a place, the first in line takes the oldest find, the next pig the next one.",
+		);
+		// Two pigs, and the line as the rules share it (lineOrder from firstInLine).
+		const duel = { ...out_looking.setup({ seats: 2, rng: createRng("line-2"), pace: "live" }), shareOffset: 1 };
+		expect(textOf(byId(render(duel, 0).r, "ol-line"))).toBe("In line today: Pig 2, then you.");
+		expect(textOf(byId(render({ ...duel, shareOffset: 0 }, 1).r, "ol-line"))).toBe("In line today: Pig 1, then you.");
+	});
+
+	it("moves the line on each day and leaves out a pig that has left", () => {
+		let s = { ...out_looking.setup({ seats: 3, rng: createRng("line-moves"), pace: "live" }), shareOffset: 0 };
+		expect(textOf(byId(render(s, 0).r, "ol-line"))).toBe("In line today: you, Pig 2, Pig 3.");
+		s = pick(pick(pick(s, 0, 0), 1, 1), 2, 2);
+		expect(s.shareOffset).toBe(1);
+		// Day 2, its reveal already watched: the line has moved on one.
+		expect(textOf(byId(render(s, 0).r, "ol-line"))).toBe("In line today: Pig 2, Pig 3, you.");
+		const room = snapshot(s, 0);
+		const gone = { ...room, seats: room.seats.map((seat) => (seat.seat === 2 ? { ...seat, gone: true } : seat)) };
+		const left = TestRenderer.create(
+			<SafeAreaProvider initialMetrics={metrics}>
+				<MotionPolicyProvider reduceMotion>
+					<OutLookingBoard
+						view={gone.view as OlView}
+						room={gone}
+						you={0}
+						yourTurn
+						act={jest.fn(async () => ({ ok: true as const }))}
+						pending={false}
+						events={[]}
+						reduceMotion
+						width={BOARD_W}
+						height={undefined}
+						practice={false}
+					/>
+				</MotionPolicyProvider>
+			</SafeAreaProvider>,
+		);
+		expect(textOf(byId(left, "ol-line"))).toBe("In line today: Pig 2, then you.");
+		act(() => left.unmount());
+	});
+
+	it("names a pile oldest first to VoiceOver, the order pigs who meet take it in", () => {
+		const s = out_looking.setup({ seats: 3, rng: createRng("oldest"), pace: "live" });
+		const { r, view } = render(s, 0);
+		for (const place of view.places) {
+			const label = byId(r, `ol-place-${place.id}`).props.accessibilityLabel as string;
+			if (place.pile.length >= 2 && place.pile.length <= 3) expect(label).toContain(", oldest first, weight");
+			else expect(label).not.toContain("oldest first");
+		}
+		expect(view.places.some((p) => p.pile.length >= 2)).toBe(true);
+	});
+
 	it("walks my pig home again when the server refuses the pick, and says so", async () => {
 		const s = out_looking.setup({ seats: 2, rng: createRng("refused"), pace: "live" });
 		const { r, send } = render(s, 0, { answer: { ok: false, error: "stale" } });
@@ -328,6 +387,19 @@ describe("the board", () => {
 		expect(outLookingUi.resultDelayMs).toBe(BEAT_AT.done);
 		expect(outLookingUi.howTo.steps.join(" ")).not.toMatch(/tickle/i);
 	});
+
+	// Fun audit 2026-10-07: every rule a first game needs, and nothing untrue
+	// (a two-pig table has three places; hearts cannot split two pigs).
+	it("teaches every rule a first game needs", () => {
+		const text = outLookingUi.howTo.steps.join(" ");
+		expect(text).toContain("Pigs who meet take up to one find each, oldest first, in today's line");
+		expect(text).toContain("The line moves every day");
+		expect(text).toContain("Finds weigh different amounts");
+		expect(text).toContain("With three or four pigs, hearts break a tie");
+		expect(outLookingUi.howTo.sentence).toBe(out_looking.tagline);
+		expect(out_looking.tagline).not.toMatch(/four places/);
+		expect(out_looking.tagline).toContain("up to one find each");
+	});
 });
 
 // ── A place nobody picked draws nobody ───────────────────────────────────────
@@ -415,8 +487,9 @@ describe("the board fits the height it is given", () => {
 		["SE", BOARD_WIDTHS.se, [BOARD_HEIGHTS.se.compact, BOARD_HEIGHTS.seAx.compact, SE_DESIGN_HEIGHT]],
 	];
 	/** Under this the thumb zone alone outgrows the board (the tallest one: four
-	 *  long names, chips in two rows, at the text cap). */
-	const SWEEP_FLOOR = 240;
+	 *  long names, today's line over two lines, chips in two rows, at the text
+	 *  cap). Every real board is taller (BOARD_HEIGHTS.seAx, 364pt). */
+	const SWEEP_FLOOR = 270;
 	const fieldWidth = (width: number) => width - 2 * FIELD_PAD - 2 * BORDER.ink;
 
 	/** Everything a plan promises, checked against its own arithmetic. */
@@ -494,10 +567,15 @@ describe("the board fits the height it is given", () => {
 		expect(heights.pickerChips).toBeGreaterThan(heights.reveal);
 		const dropped = lookingFit({ width: BOARD_WIDTHS.se, height: 440, scale: CHROME_TYPE_CAP, copy: party });
 		expect(dropped).toMatchObject({ chips: false, scroll: false });
-		// Long names make the reveal the tallest state: the chips ride free.
-		const long = TABLES[2][1];
-		const free = controlsHeights(long, 1, BOARD_WIDTHS.se);
+		// Two pigs at the text cap: the reveal's two lines are the tallest
+		// state, so the chips cost nothing and ride free.
+		const duel = TABLES[0][1];
+		const free = controlsHeights(duel, CHROME_TYPE_CAP, BOARD_WIDTHS.se);
 		expect(free.reveal).toBeGreaterThanOrEqual(free.pickerChips);
+		expect(lookingFit({ width: BOARD_WIDTHS.se, height: BOARD_HEIGHTS.seAx.compact, scale: CHROME_TYPE_CAP, copy: duel }).chips).toBe(true);
+		// Four long names: today's line takes two lines, so picking edges just
+		// past the reveal, and the SE at the default size still keeps the chips.
+		const long = TABLES[2][1];
 		expect(lookingFit({ width: BOARD_WIDTHS.se, height: BOARD_HEIGHTS.se.compact, scale: 1, copy: long }).chips).toBe(true);
 	});
 

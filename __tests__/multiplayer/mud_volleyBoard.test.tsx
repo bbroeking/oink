@@ -590,6 +590,14 @@ describe("mud volley board", () => {
 		expect(mudVolleyUi.seatStrip).toBe("compact");
 		expect(mudVolleyUi.howTo.sentence).toBe(mud_volley.tagline);
 		expect(mudVolleyUi.howTo.steps).toHaveLength(3);
+		// Every rule a first game needs (fun audit 2026-10-07).
+		const howTo = mudVolleyUi.howTo.steps.join(" ");
+		expect(howTo).toContain("that lane is worth 2");
+		expect(howTo).toContain("in secret, at the same time");
+		expect(howTo).toContain("Same lane: a clean catch, 1 to the catcher");
+		expect(howTo).toContain("or 1 on either other lane");
+		expect(howTo).toContain("You swap jobs after every toss");
+		expect(howTo).toContain("equal scores draw");
 		const open = mud_volley.view(known(0), 0);
 		expect(mudVolleyUi.seatStatus?.(open, 1, room(open, 1, known(0)))).toBe("thinking");
 		expect(mudVolleyUi.seatStatus?.(open, 0, room(open, 1, known(0)))).toBeNull();
