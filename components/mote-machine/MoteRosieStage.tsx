@@ -82,7 +82,7 @@ export function MoteRosieStage({ phase, outcome, receiptId, newlyUnlocked, repla
     equipped={player?.equipped} equippedBow={player?.equippedBow}
     equippedGlasses={player?.equippedGlasses} equippedMask={player?.equippedMask}
     equippedNeck={player?.equippedNeck} equippedAura={player?.equippedAura}
-    equippedHeld={player?.equippedHeld}
+    equippedHeld={player?.equippedHeld} equippedCostume={player?.equippedCostume}
     prestigeLevel={player?.prestigeLevel} />;
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     testID="mote-rosie-stage" style={styles.safeZone} data-authored-reaction={performance.authored ?? "none"}>

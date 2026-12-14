@@ -18,11 +18,12 @@ describe("MoteRosieStage", () => {
   it("preserves the player's resting mood and complete supported equipment identity", () => {
     const hat = { id: "hat-1", category: "hat", emoji: null };
     const held = { id: "held-1", category: "held", emoji: null };
-    mockPresentation = React.createElement("PlayerPig", { pigId: "patch", restingAnim: "sad", equipped: hat, equippedHeld: held });
+    const costume = { id: "costume-1", category: "costume", emoji: null };
+    mockPresentation = React.createElement("PlayerPig", { pigId: "patch", restingAnim: "sad", equipped: hat, equippedHeld: held, equippedCostume: costume });
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => { renderer = TestRenderer.create(<MoteRosieStage phase={0} outcome={null} receiptId={null}
       newlyUnlocked={false} replayed={false} reduceMotion={false} presentationVersion="mote-animation-v4" active />); });
-    expect(mockPigStage).toHaveBeenLastCalledWith(expect.objectContaining({ pigId: "patch", pigMood: "sad", pigAnimation: "idle", equipped: hat, equippedHeld: held }));
+    expect(mockPigStage).toHaveBeenLastCalledWith(expect.objectContaining({ pigId: "patch", pigMood: "sad", pigAnimation: "idle", equipped: hat, equippedHeld: held, equippedCostume: costume }));
     act(() => renderer.unmount());
   });
 
