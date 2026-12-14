@@ -9,8 +9,6 @@ import type { TroughDrive } from "@/hooks/useTroughDrives";
 
 /** The default chip — the sheet's middle preset. */
 export const TROUGH_DEFAULT_CHIP = 25;
-/** The track's notches: the quarters a giver's reward is measured in. */
-export const TROUGH_NOTCHES = 4;
 
 export interface TroughRowState {
 	/** Snouts still needed to fill the Trough. */
@@ -84,6 +82,11 @@ export function leadingTroughDrive<T extends Pick<TroughDrive, "target" | "raise
 		}
 	}
 	return best;
+}
+
+/** "140 of 200": the Trough row's count, after its title in the Barn fan. */
+export function troughYardCount(d: Pick<TroughDrive, "raised" | "target">): string {
+	return `${d.raised.toLocaleString()} of ${d.target.toLocaleString()}`;
 }
 
 /** The yard tag's second line: what one tap on the sheet would offer. */

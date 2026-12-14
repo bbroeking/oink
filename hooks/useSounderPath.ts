@@ -118,7 +118,9 @@ async function bumpSessionCounter(step: SounderStep): Promise<number> {
 	try {
 		const raw = await AsyncStorage.getItem(STALL_KEY);
 		const prev = raw ? (JSON.parse(raw) as StallRecord) : null;
-		const count = prev && prev.step === step ? prev.count + 1 : 1;
+		// A stored count that isn't a finite number (a corrupted row) restarts at 1
+		// rather than string-concatenating ("3" + 1 is "31").
+		const count = prev && prev.step === step && Number.isFinite(prev.count) ? prev.count + 1 : 1;
 		await AsyncStorage.setItem(
 			STALL_KEY,
 			JSON.stringify({ step, count } satisfies StallRecord)

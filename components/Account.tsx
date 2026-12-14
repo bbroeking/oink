@@ -54,6 +54,7 @@ import { Session } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
 import { rpc } from "@/utils/rpc";
 import { lifetimeTickles } from "@/utils/tickles";
+import { formatDurationCompact } from "@/utils/duration";
 import type { SeasonState } from "@/utils/seasonPass";
 import { submitFeedback, type FeedbackKind } from "@/utils/feedback";
 import { stampFeedbackEverSent } from "@/utils/feedbackNudge";
@@ -99,7 +100,7 @@ import {
 	useUnmanagedModalHold,
 	wallowAuraArt,
 	} from "@/components/ui";
-import type { TitlePlacement } from "@/constants/title_types";
+import type { TitleLabel } from "@/constants/title_types";
 import Constants from "expo-constants";
 import {
 	ART_SIZE,
@@ -427,10 +428,7 @@ export function Account({ session }: { session: Session }) {
 	// they can confirm at-a-glance that their title is wired up. Manage
 	// (equip/unequip) lives in the Closet (Shop → Wardrobe view), which
 	// renders TitlesSection inline; buying stays in the Titles tab.
-	const [activeTitle, setActiveTitle] = useState<{
-		name: string;
-		placement: TitlePlacement;
-	} | null>(null);
+	const [activeTitle, setActiveTitle] = useState<TitleLabel | null>(null);
 	// The screen's spine read, memoized so both the focus effect and the error
 	// state's retry run exactly the same thing. [E7]
 	const loadProfile = useCallback(() => {
@@ -462,10 +460,7 @@ export function Account({ session }: { session: Session }) {
 						war_wins?: number;
 						tickles_wasted_total?: number;
 						referrals_completed?: number;
-						active_title?:
-							| { name: string; placement: TitlePlacement }
-							| { name: string; placement: TitlePlacement }[]
-							| null;
+						active_title?: TitleLabel | TitleLabel[] | null;
 					};
 					// `titles.placement` is plain `text` in Postgres; ProfileRow
 					// narrows it to the TitlePlacement union the renderer switches
@@ -1781,13 +1776,6 @@ function LedgerRow({
 	);
 }
 
-function formatRegenInterval(seconds: number): string {
-	const safe = Math.max(60, Math.round(seconds));
-	if (safe % 3600 === 0) return `${safe / 3600}h`;
-	if (safe >= 3600) return `${Math.floor(safe / 3600)}h ${Math.round((safe % 3600) / 60)}m`;
-	return `${Math.round(safe / 60)}m`;
-}
-
 // ── The rank sheet's body: the ladder ───────────────────────────────────────
 //
 // Direction D off the 2026-09-21 canvas, built as four rungs down one rail:
@@ -1913,8 +1901,8 @@ function WallowRankBody({
 	// card striking "1h" as the current refill, two numbers for one thing. The
 	// live figure is the Barn's coin to tell; this sheet is about what a rank
 	// grants. (server-tuned through refreshWallowTuning, polish 2026-10-04)
-	const currentBaseInterval = formatRegenInterval(rankRegenSeconds(rank));
-	const nextBaseInterval = formatRegenInterval(rankRegenSeconds(nextRank));
+	const currentBaseInterval = formatDurationCompact(rankRegenSeconds(rank));
+	const nextBaseInterval = formatDurationCompact(rankRegenSeconds(nextRank));
 	const currentVisitHours = wallowVisitCooldownHours(rank);
 	const nextVisitHours = wallowVisitCooldownHours(nextRank);
 	// The clock is a perk of the first chapter only; past the cap the rung says
@@ -2065,7 +2053,7 @@ function WallowRankBody({
 						if (!prize) return null;
 						const clockLine =
 							r <= WALLOW_CLOCK_CAP_RANK
-								? `tickle every ${formatRegenInterval(rankRegenSeconds(r))} · visits every ${wallowVisitCooldownHours(r)}h`
+								? `tickle every ${formatDurationCompact(rankRegenSeconds(r))} · visits every ${wallowVisitCooldownHours(r)}h`
 								: prizeSubline(prize, r);
 						return (
 							<ListRow

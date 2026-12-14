@@ -1,3 +1,5 @@
+import type { CardFinish } from "@/features/cards/domain/catalog";
+
 export const CARD_PACK_RIVE = {
   artboard: "CardPackReveal",
   stateMachine: "CardPackRevealMachine",
@@ -22,7 +24,7 @@ export const CARD_PACK_RIVE = {
   },
 } as const;
 
-export type CardPackFinish = "standard" | "foil" | "living";
+export type CardPackFinish = CardFinish;
 export type CardPackRiveFinish = "Standard" | "Foil" | "Living";
 export type CardPackAction = "open" | "reveal" | "inspect" | "reset";
 export type CardPackPhase =

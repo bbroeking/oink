@@ -27,9 +27,8 @@ export function ActiveEffectsProvider({
 }: {
 	children: React.ReactNode;
 }) {
-	// Single, always-enabled instance. The previous per-surface `enabled`
-	// suspension is no longer needed — there's one subscription for the whole
-	// signed-in session instead of one per surface.
+	// Single, always-enabled instance (no `enabled` option): one subscription
+	// for the whole signed-in session instead of one per surface.
 	const value = useActiveEffects();
 	return (
 		<ActiveEffectsContext.Provider value={value}>

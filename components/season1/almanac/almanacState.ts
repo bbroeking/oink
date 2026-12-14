@@ -13,7 +13,7 @@
 
 import { drawCellTodo, drawCellValue } from "./DrawPanel";
 import type { HeroSurface } from "@/utils/seasonHero";
-import type { PassTrack, TierRow, TierState } from "@/utils/seasonPass";
+import type { PassTrack, TierRow, TierState, TiersByNumber } from "@/utils/seasonPass";
 import type { MondayDrawState } from "@/utils/mondayDraw";
 
 export type AlmanacTab = "feed" | "draw" | "pass";
@@ -132,7 +132,7 @@ export interface LadderEntry {
  * claimed tier so the ladder still reads as a ladder.
  */
 export function passLadderWindow(
-	tiersByNumber: Record<number, { free?: TierRow; premium?: TierRow }>,
+	tiersByNumber: TiersByNumber,
 	track: PassTrack,
 	claimedSet: Set<string>,
 	currentTier: number,
@@ -173,7 +173,7 @@ export function passLadderWindow(
 
 /** Barn furnishings still to earn on a track — the tail of "See all 26 tiers · 8 more for the Barn". */
 export function barnRewardsAhead(
-	tiersByNumber: Record<number, { free?: TierRow; premium?: TierRow }>,
+	tiersByNumber: TiersByNumber,
 	track: PassTrack,
 	claimedSet: Set<string>
 ): number {

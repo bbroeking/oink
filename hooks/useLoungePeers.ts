@@ -10,6 +10,20 @@ import { supabase } from "@/utils/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { isPigId, type PigId } from "@/utils/pigs";
 
+// An active emote bubble: the emote's index + Date.now() when it went up.
+export interface LoungeEmote {
+	i: number;
+	at: number;
+}
+
+// A station seat claim (P2b): which station, which seat, and since =
+// Date.now() of sitting (earliest wins conflicts).
+export interface LoungeStation {
+	id: string;
+	slot: number;
+	since: number;
+}
+
 export interface LoungePeer {
 	key: string; // user id
 	username: string;
@@ -18,10 +32,9 @@ export interface LoungePeer {
 	y: number;
 	dir: number; // 0=S 1=N 2=E 3=W
 	movedAt: number; // Date.now() of last pos event — drives walk anim
-	emote?: { i: number; at: number }; // active emote bubble (index + Date.now)
-	// Station seat claim (P2b) — carried in presence so it self-heals on
-	// disconnect. since = Date.now() of sitting (earliest wins conflicts).
-	station?: { id: string; slot: number; since: number } | null;
+	emote?: LoungeEmote; // active emote bubble
+	// Station seat claim, carried in presence so it self-heals on disconnect.
+	station?: LoungeStation | null;
 }
 
 // Wire shapes of the two broadcast events (see `send` below). Both are vetted
@@ -60,7 +73,7 @@ export interface LoungeRoom {
 	sendPos: (x: number, y: number, dir: number) => void;
 	sendEmote: (i: number) => void;
 	// Re-track presence with a station claim (or null to stand up).
-	setStation: (st: { id: string; slot: number; since: number } | null) => void;
+	setStation: (st: LoungeStation | null) => void;
 }
 
 const SHARD = "lounge:1"; // shard picker lands with P2-final
@@ -91,7 +104,7 @@ export function useLoungePeers(
 			const state = chan.presenceState<{
 				username: string;
 				pigId?: string;
-				station?: { id: string; slot: number; since: number } | null;
+				station?: LoungeStation | null;
 			}>();
 			const seen = new Set<string>();
 			for (const key of Object.keys(state)) {
@@ -180,7 +193,7 @@ export function useLoungePeers(
 			.catch(() => {});
 	};
 
-	const setStation = (st: { id: string; slot: number; since: number } | null) => {
+	const setStation = (st: LoungeStation | null) => {
 		const chan = chanRef.current;
 		if (!chan) return;
 		chan.track({ username, pigId, station: st }).catch(() => {});

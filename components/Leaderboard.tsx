@@ -355,16 +355,14 @@ const ClippingRow = memo(function ClippingRow({
 					{/* The Satchel's Contend slice: finds handed to friends' pigs.
 					    A count beside the tickles, never a payout. Absent at zero
 					    and on a server without the bag. */}
-					{!showAlignment && (player.swaps ?? player.deliveries ?? 0) > 0 ? (
+					{!showAlignment && (player.swaps ?? 0) > 0 ? (
 						<View
 							style={styles.rowSwaps}
-							accessibilityLabel={`${player.swaps ?? player.deliveries} swapped`}
+							accessibilityLabel={`${player.swaps} swapped`}
 						>
 							<Glyph name="digBag" size={ROW_MARK} />
 							<T role="label" tone="secondary" numberOfLines={1}>
-								{(player.swaps ?? player.deliveries) === 1
-									? "1 swapped"
-									: `${player.swaps ?? player.deliveries} swapped`}
+								{player.swaps === 1 ? "1 swapped" : `${player.swaps} swapped`}
 							</T>
 						</View>
 					) : null}
@@ -1143,9 +1141,6 @@ const styles = StyleSheet.create({
 	// Pair champion — bond breakdown sub-line + the big bond number, matching
 	// the ranked-row score treatment so the number reads as ONE thing.
 	pairChampSub: { marginTop: SPACE.xxs },
-	// Crown moved off Text-emoji onto <Icon name="crown" /> as part of
-	// the no-emoji sweep — no inline style needed; Icon takes size +
-	// color directly.
 	list: { flex: 1 },
 	listContent: {
 		paddingHorizontal: PAGE_PAD,

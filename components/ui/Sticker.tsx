@@ -22,7 +22,8 @@ import {
 } from "@/constants/theme";
 import { CardTitle } from "./Text";
 
-type StickerColor =
+/** The twelve pastel fills of the Sticker vocabulary (Avatar wears them too). */
+export type StickerFill =
 	| "paper"
 	| "cream"
 	| "cream2"
@@ -34,7 +35,10 @@ type StickerColor =
 	| "sun"
 	| "lilac"
 	| "lilacDeep"
-	| "peach"
+	| "peach";
+
+type StickerColor =
+	| StickerFill
 	// The members band (Slop Club) — the one identity fill a Sticker may wear.
 	| "slopBand";
 

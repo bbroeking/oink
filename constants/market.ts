@@ -73,10 +73,6 @@ export const MARKET_TUNING: Readonly<MarketTuning> = Object.freeze({
 
 const EPS = 1e-9;
 
-export function setSizeFor(rarity: FindRarity, t: MarketTuning = MARKET_TUNING): number {
-	return t.setSize[rarity];
-}
-
 /** The usual price of a set. */
 export function usualFor(rarity: FindRarity, t: MarketTuning = MARKET_TUNING): number {
 	return t.base[rarity] * t.setSize[rarity];

@@ -7,7 +7,6 @@ import { Image, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { HAT_IMAGES, HAT_THUMBNAILS_256, type HatRow } from "@/constants/hats";
 import { categoryIcon } from "@/constants/emojiArt";
 import { cosmeticFxFor } from "@/constants/cosmeticFx";
-import { ART_SIZE } from "@/constants/theme";
 import { AnimatedCosmetic, Glyph } from "../ui";
 
 /** Inset of the art inside a measured (fill-mode) box. */
@@ -80,14 +79,6 @@ export function HatThumb({
 		</View>
 	);
 }
-
-/** True when the catalog has a real picture for this item (not a category fallback). */
-export function hasItemArt(id: string): boolean {
-	return !!HAT_IMAGES[id] || !!HAT_THUMBNAILS_256[id];
-}
-
-// The catalog thumbnail size the shelves and rows share.
-export const ITEM_ART_THUMB = ART_SIZE.thumb;
 
 const styles = StyleSheet.create({
 	// Measuring container for fill mode — the VIEW takes the insets (views

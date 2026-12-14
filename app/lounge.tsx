@@ -34,7 +34,11 @@ import {
 import { Redirect, Stack, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supabase } from "@/utils/supabase";
-import { useLoungePeers } from "@/hooks/useLoungePeers";
+import {
+	useLoungePeers,
+	type LoungeEmote,
+	type LoungeStation,
+} from "@/hooks/useLoungePeers";
 import { IconButton } from "@/components/ui/IconButton";
 import { Glyph, glyphSource, type GlyphName } from "@/components/ui/Glyph";
 import { KickerPill, Label } from "@/components/ui/Text";
@@ -73,7 +77,7 @@ const FRAME_MS = 125; // 8 fps walk cycle
 // so Reduce Motion can shorten it instead of the screen ignoring the setting.
 const SIT_MS = 320;
 
-type SeesawStation = { id: "seesaw"; slot: number; since: number };
+type SeesawStation = LoungeStation & { id: "seesaw" };
 
 function usePigLoungeImages(pigId: PigId) {
 	const frames = PIG_LOUNGE_FRAMES[pigId];
@@ -217,7 +221,7 @@ export function LoungePrototype() {
 	// emote column above it.
 	const [emotesOpen, setEmotesOpen] = useState(false);
 	const tagFont = useFont(require("../assets/fonts/SpaceMono-Regular.ttf"), 11);
-	const [myEmote, setMyEmote] = useState<{ i: number; at: number } | null>(null);
+	const [myEmote, setMyEmote] = useState<LoungeEmote | null>(null);
 
 	const seesawBase = useImage(require("../assets/images/lounge/seesaw_base.png"));
 	const seesawPlank = useImage(require("../assets/images/lounge/seesaw_plank.png"));
@@ -787,7 +791,7 @@ export function LoungePrototype() {
 			)}
 			{allowed && __DEV__ && (
 				<Pressable
-					onPress={() => router.push("/member-perks-prototype" as never)}
+					onPress={() => router.push("/member-perks-prototype")}
 					style={({ pressed }) => [styles.perkLabBtn, pressed && PRESSED_FLAT]}
 					accessibilityRole="button"
 					accessibilityLabel="Open the Slop Club perk lab"

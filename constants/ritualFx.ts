@@ -21,27 +21,17 @@
 
 import { WHIMSY } from "./theme";
 import type { RelSpec } from "./hat_overlay_types";
+import type { BlessingKind, CurseKind } from "@/utils/rituals";
 
 // ── Kinds ───────────────────────────────────────────────────────────────
-// Must match `BlessingKind` / `CurseKind` in `utils/rituals.ts` and the SQL
-// kind CHECK constraints. Monday-first order lives in `utils/rituals.ts`.
-export type RitualBlessingFxKind =
-	| "cloud_nine"
-	| "bubble_bath"
-	| "butterfly_crown"
-	| "confetti_snout"
-	| "golden_hour"
-	| "firefly_night"
-	| "sunday_best";
+// Derived from `BlessingKind` / `CurseKind` in `utils/rituals.ts` (the catalog
+// that must match the SQL kind CHECK constraints), so the recipe kinds cannot
+// drift from it: every weekday kind needs a recipe in `RITUAL_FX`, and the two
+// system-granted blessings have none. Monday-first order lives in
+// `utils/rituals.ts`.
+export type RitualBlessingFxKind = Exclude<BlessingKind, "chorus_glow" | "war_winner_regen">;
 
-export type RitualCurseFxKind =
-	| "pickle_brine"
-	| "topsy_turvy"
-	| "pipsqueak"
-	| "little_raincloud"
-	| "bacon_bits"
-	| "hiccups"
-	| "old_timey";
+export type RitualCurseFxKind = CurseKind;
 
 export type RitualFxKind = RitualBlessingFxKind | RitualCurseFxKind;
 

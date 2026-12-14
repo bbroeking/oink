@@ -16,7 +16,7 @@ import { useShopCatalog } from "@/hooks/useShopCatalog";
 import { usePigRoster } from "@/hooks/usePigRoster";
 import { useMotionPolicy } from "@/hooks/useMotionPolicy";
 import { useScreenReader } from "@/hooks/useScreenReader";
-import { equipCosmetic } from "@/utils/cosmetics";
+import { equipCosmetic, type BuyHatResult } from "@/utils/cosmetics";
 import { formatCountdownHM } from "@/utils/duration";
 import {
   BuyCelebration,
@@ -285,13 +285,7 @@ export default function ShopScreen() {
       return;
     }
     setBusyId(hat.id);
-    const r = await rpc<{
-      ok: boolean;
-      reason?: string;
-      need?: number;
-      have?: number;
-      remaining?: number;
-    }>("buy_hat", {
+    const r = await rpc<BuyHatResult>("buy_hat", {
       target_hat_id: hat.id,
     });
     setBusyId(null);
@@ -310,7 +304,9 @@ export default function ShopScreen() {
       try {
         deniedPlayer.seekTo(0);
         deniedPlayer.play();
-      } catch {}
+      } catch {
+        // Sound is cosmetic: a native audio failure must not break the screen.
+      }
       if (r.reason === "insufficient") {
         showPurchaseToast({
           type: "fail",
@@ -412,7 +408,9 @@ export default function ShopScreen() {
     try {
       equipPlayer.seekTo(0);
       equipPlayer.play();
-    } catch {}
+    } catch {
+      // Sound is cosmetic: a native audio failure must not break the screen.
+    }
     const update = await equipCosmetic(itemId, category);
     patchActiveIds(update);
     if (offLine && "active_costume_id" in update) showToast({ tone: "info", title: offLine });

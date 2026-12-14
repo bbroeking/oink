@@ -8,11 +8,11 @@
 
 import { supabase } from "@/utils/supabase";
 import type { EquippedItem } from "@/components/ui/PigStage";
-import { COSTUME_CATEGORY, isKnownCostumeId } from "@/utils/costumeFit";
+import { COSTUME_CATEGORY, isCostumeAvailable } from "@/utils/costumeFit";
 
 /** The {id, category, emoji} slot PigStage draws, for a worn costume id. */
 export function costumeSlot(id: string | null | undefined): EquippedItem | null {
-	return id && isKnownCostumeId(id) ? { id, category: COSTUME_CATEGORY, emoji: null } : null;
+	return id && isCostumeAvailable(id) ? { id, category: COSTUME_CATEGORY, emoji: null } : null;
 }
 
 /** Worn costume id per user id; users without one (or any failure) are absent. */

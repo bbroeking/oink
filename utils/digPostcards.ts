@@ -62,7 +62,7 @@ export function normalizeDigPostcard(raw: RawDigPostcard): DigPostcard | null {
     return null;
   }
   const cells = raw.cells.filter(
-    (cell): cell is ShareCell =>
+    (cell: unknown): cell is ShareCell =>
       typeof cell === "string" && SHARE_CELLS.has(cell as ShareCell),
   );
   if (cells.length !== raw.cells.length || cells.length > 30) return null;

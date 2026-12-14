@@ -41,11 +41,9 @@ export type SchismMilestone = 25 | 50 | 100;
 interface Props {
 	side: SchismSide;
 	score: number;
-	// Default 25 for backward compat with older callers that don't
-	// pass it through (this used to be the only milestone the modal
-	// fired at). Server's new check_schism_status returns it
-	// explicitly.
-	milestone?: SchismMilestone;
+	// The crossing being revealed (check_schism_status returns it with
+	// every side).
+	milestone: SchismMilestone;
 	// Driven by the popup-queue slot in _layout: the native Modal animates
 	// out on visible=false BEFORE the parent unmounts it (the unmount-while-
 	// presented hazard, see PopupQueue.tsx). Defaults true so direct renders
@@ -119,7 +117,7 @@ const COPY: Record<
 export function AlignmentSchismModal({
 	side,
 	score,
-	milestone = 25,
+	milestone,
 	visible = true,
 	onDismiss,
 }: Props) {

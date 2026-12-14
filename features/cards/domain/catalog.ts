@@ -58,8 +58,3 @@ export interface CardCatalogEntry {
     rule: "first_copy";
   };
 }
-
-export interface CollectedCard {
-  cardId: string;
-  finish: CardFinish;
-}

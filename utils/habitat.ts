@@ -94,6 +94,26 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 const exactKeys = (value: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(value).every((key) => keys.includes(key));
 
+/**
+ * An id-only placement map (a saved draft, a pending save, a preset): exactly
+ * the seven position keys, each an item id or null. Anything else parses to
+ * null, so a stale or foreign copy is dropped rather than half-trusted.
+ */
+export function parseHabitatPositionIds(
+  raw: unknown,
+): HabitatPositions<string | null> | null {
+  if (!isObject(raw) || Object.keys(raw).length !== HABITAT_POSITION_KEYS.length)
+    return null;
+  const positions = emptyPositions<string | null>(null);
+  for (const key of HABITAT_POSITION_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(raw, key)) return null;
+    const id = raw[key];
+    if (id !== null && typeof id !== "string") return null;
+    positions[key] = id;
+  }
+  return positions;
+}
+
 export function positionAccepts(
   position: HabitatPosition,
   category: HabitatCategory,
@@ -180,17 +200,20 @@ export async function fetchHabitatCollectionProgress(): Promise<
   RpcResult<{ collections: HabitatCollectionProgress[] }>
 > {
   const result = await rpcAction<Record<string, unknown>>(
-    "my_habitat_collection_progress" as never,
+    "my_habitat_collection_progress",
   );
   if (!result.ok) return result;
   if (!Array.isArray(result.collections)) return invalid();
-  const collections = result.collections.filter(isObject).map((collection) => ({
-    id: collection.id,
-    name: collection.name,
-    ownedPaidCount: collection.ownedPaidCount,
-    paidCount: collection.paidCount,
-    rewards: Array.isArray(collection.rewards) ? collection.rewards : [],
-  }));
+  const collections = result.collections.filter(isObject).map((collection) => {
+    const rewards: unknown[] = Array.isArray(collection.rewards) ? collection.rewards : [];
+    return {
+      id: collection.id,
+      name: collection.name,
+      ownedPaidCount: collection.ownedPaidCount,
+      paidCount: collection.paidCount,
+      rewards,
+    };
+  });
   if (
     collections.some(
       (c) =>
@@ -215,7 +238,7 @@ export async function fetchHabitatExpansionDiscovery(): Promise<
   RpcResult<{ available: boolean; pending: boolean; version: string }>
 > {
   const result = await rpcAction<Record<string, unknown>>(
-    "habitat_expansion_discovery" as never,
+    "habitat_expansion_discovery",
   );
   return result.ok &&
     typeof result.available === "boolean" &&
@@ -237,7 +260,7 @@ export async function acknowledgeHabitatExpansion(
   requestId: string,
 ): Promise<RpcResult<{ replayed: boolean }>> {
   const result = await rpcAction<Record<string, unknown>>(
-    "acknowledge_habitat_expansion" as never,
+    "acknowledge_habitat_expansion",
     { p_version: version, p_request_id: requestId },
   );
   return result.ok && typeof result.replayed === "boolean"
@@ -311,7 +334,7 @@ export function parseHabitatSnapshot(raw: unknown): HabitatSnapshot | null {
 
 function parseCatalog(raw: unknown): HabitatCatalogItem[] | null {
   if (!Array.isArray(raw)) return null;
-  const parsed = raw.map((item) => parseItem(item, true));
+  const parsed = raw.map((item: unknown) => parseItem(item, true));
   return parsed.every(Boolean) ? (parsed as HabitatCatalogItem[]) : null;
 }
 export function parseHabitatOwnerData(raw: unknown): HabitatOwnerData | null {

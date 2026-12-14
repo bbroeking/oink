@@ -34,7 +34,6 @@
 // feature-flags lane).
 const APP_SETTING_RPC = "app_setting";
 
-// A cell fetches by passing this key as app_setting's p_key.
 export interface ConfigCellSpec<T> {
 	/** The app_settings.key this cell reads (the app_setting RPC's p_key). */
 	key: string;
@@ -136,8 +135,8 @@ export function createConfigCell<T>(spec: ConfigCellSpec<T>): ConfigCell<T> {
 	const hydrate = async (): Promise<void> => {
 		if (!cacheKey) return;
 		try {
-			const AsyncStorage =
-				require("@react-native-async-storage/async-storage").default;
+			const { default: AsyncStorage } =
+				require("@react-native-async-storage/async-storage") as typeof import("@react-native-async-storage/async-storage");
 			const raw = await AsyncStorage.getItem(cacheKey);
 			if (!raw) return;
 			const sane = sanitize(JSON.parse(raw));
@@ -165,8 +164,8 @@ export function createConfigCell<T>(spec: ConfigCellSpec<T>): ConfigCell<T> {
 			// Persist the accepted RAW row for the next cold start (opt-in, fail-soft).
 			if (cacheKey) {
 				try {
-					const AsyncStorage =
-						require("@react-native-async-storage/async-storage").default;
+					const { default: AsyncStorage } =
+						require("@react-native-async-storage/async-storage") as typeof import("@react-native-async-storage/async-storage");
 					await AsyncStorage.setItem(cacheKey, JSON.stringify(raw));
 				} catch {
 					// a missed cache write just means one extra fetch next launch.

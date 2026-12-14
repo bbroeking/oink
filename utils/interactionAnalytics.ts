@@ -121,10 +121,11 @@ function validProperties(properties: unknown): properties is AnalyticsProperties
 	if (properties == null) return true;
 	if (typeof properties !== "object" || Array.isArray(properties)) return false;
 
-	for (const [key, value] of Object.entries(properties)) {
+	const entries: [string, unknown][] = Object.entries(properties);
+	for (const [key, value] of entries) {
 		if (!PROPERTY_KEYS.has(key as keyof AnalyticsProperties)) return false;
 		if (key === "count") {
-			if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 10_000)
+			if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 10_000)
 				return false;
 		} else if (key === "is_member") {
 			if (typeof value !== "boolean") return false;

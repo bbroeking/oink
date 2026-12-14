@@ -21,7 +21,7 @@ import {
 } from "@/utils/referrals";
 
 export default function InviteRoute() {
-	const { code } = useLocalSearchParams<{ code?: string }>();
+	const { code } = useLocalSearchParams<{ code?: string | string[] }>();
 
 	useEffect(() => {
 		const raw = Array.isArray(code) ? code[0] : code;

@@ -533,7 +533,7 @@ type WebKeyProps = { onKeyDown?: (event: KeyboardEvent) => void };
 function focusHost(host: View | null | undefined) {
 	if (!host) return;
 	if (Platform.OS === "web") {
-		(host as unknown as { focus?: () => void }).focus?.();
+		host.focus?.();
 		return;
 	}
 	const tag = findNodeHandle(host);

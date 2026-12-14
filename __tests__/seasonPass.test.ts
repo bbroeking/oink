@@ -6,6 +6,7 @@
 // The module is pure (no React, no fetch), so no mocks are needed.
 
 import {
+	PassTrack,
 	SeasonState,
 	TierRow,
 	claimedSet,
@@ -44,7 +45,7 @@ describe("premium reward fairness migrations", () => {
 
 const row = (
 	tier: number,
-	track: "free" | "premium",
+	track: PassTrack,
 	reward_type: string,
 	reward_value: TierRow["reward_value"] = null,
 	display_label = `${track} t${tier}`
@@ -261,7 +262,7 @@ describe("shownTrack", () => {
 // ── readyTiers ──────────────────────────────────────────────────────────────
 
 describe("readyTiers", () => {
-	const opts = (s: SeasonState, track: "free" | "premium") => ({
+	const opts = (s: SeasonState, track: PassTrack) => ({
 		...mapsFor(s),
 		shownTrack: track,
 	});

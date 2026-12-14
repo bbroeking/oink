@@ -427,7 +427,9 @@ export function LuckyPigModal({
 		try {
 			trumpet.seekTo(0);
 			trumpet.play();
-		} catch {}
+		} catch {
+			// Sound is cosmetic: a native audio failure must not break the screen.
+		}
 		if (motionPolicy.reduceMotion) {
 			cardScale.setValue(1);
 			pigDrop.setValue(1);

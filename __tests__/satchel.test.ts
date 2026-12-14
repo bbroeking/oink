@@ -12,7 +12,6 @@ import { SATCHEL_TUNING } from "@/constants/satchel";
 import {
 	bagHasWishFor,
 	cameFromAFriend,
-	deliveryLine,
 	matchingItems,
 	newSwapNonce,
 	sanitizeSatchelTuning,
@@ -168,16 +167,6 @@ describe("the lines", () => {
 		expect(satchelReceiptLine({ found: [], lost: [] })).toBeNull();
 		expect(satchelReceiptLine({ found: ["unicorn_horn"] })).toBeNull();
 	});
-
-	it("names the host's gain first, the tickles second — never 'you earned'", () => {
-		expect(deliveryLine("Maple", "blue_feather", 3)).toBe(
-			"Maple's pig got the blue feather it was hoping for. You both got 3 tickles.",
-		);
-		expect(deliveryLine("Maple", "blue_feather", 0)).toBe(
-			"Maple's pig got the blue feather it was hoping for.",
-		);
-		expect(deliveryLine("Maple", "blue_feather", 3)).not.toMatch(/earn/);
-	});
 });
 
 describe("the dig receipt carries the satchel line", () => {
@@ -263,15 +252,13 @@ describe("my_satchel → state", () => {
 			],
 			met: ["marble", "nope"],
 			wish: { find_id: "old_key", wish_no: 2, expires_at: "2030-01-01T00:00:00Z" },
-			shelf: [{ find_id: "clover", count: 2 }, { find_id: "clover", count: 0 }],
-			deliveries: 12,
+			swaps_given: 12,
 			keepsakes: [10, "x"],
 		});
 		expect(s.items).toEqual([{ id: 9, find_id: "marble" }]);
 		expect(s.met).toEqual(["marble"]);
 		expect(s.wish?.find_id).toBe("old_key");
-		expect(s.shelf).toEqual([{ find_id: "clover", count: 2 }]);
-		expect(s.deliveries).toBe(12);
+		expect(s.swapsGiven).toBe(12);
 		expect(s.keepsakes).toEqual([10]);
 	});
 });
@@ -299,14 +286,11 @@ describe("my_satchel → state, under the swaps migration", () => {
 		expect(s.swapsGiven).toBe(7);
 		expect(s.swapsReceived).toBe(4);
 		expect(s.paidLeftToday).toBe(2);
-		// The old name stays populated for one build.
-		expect(s.deliveries).toBe(7);
 	});
 
-	it("falls back to a pre-swaps server's `deliveries`", () => {
-		const s = toSatchelState({ cap: 6, items: [], met: [], deliveries: 12 });
-		expect(s.swapsGiven).toBe(12);
-		expect(s.deliveries).toBe(12);
+	it("reads a count the payload omits as zero, and today's paid swaps as unknown", () => {
+		const s = toSatchelState({ cap: 6, items: [], met: [] });
+		expect(s.swapsGiven).toBe(0);
 		expect(s.swapsReceived).toBe(0);
 		expect(s.paidLeftToday).toBeNull();
 	});

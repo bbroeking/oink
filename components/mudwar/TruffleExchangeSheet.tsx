@@ -10,15 +10,11 @@
 // scrolling body and a pinned footer. It used to hand-roll all of that on a
 // raw `animationType="slide"` Modal, which is exactly the grey-flash opening
 // SlideUpSheet's header comment exists to prevent. [C-09] (2026-09-11)
-//
-// Dressing art routes through EXCHANGE_ART so Batch-7 art (banner/shelf)
-// drops in with zero code changes.
 import { useEffect, useState } from "react";
 import {
 	View,
 	Image,
 	StyleSheet,
-	type ImageSourcePropType,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import {
@@ -48,12 +44,6 @@ import {
 } from "@/constants/theme";
 import { useTruffles } from "@/hooks/useTruffles";
 import { observeFieldGuide } from "@/utils/fieldGuide";
-
-// Batch-7 dressing slots (docs/great-hunger-art-manifest.md → exchange/).
-const EXCHANGE_ART: { banner: ImageSourcePropType | null; shelf: ImageSourcePropType | null } = {
-	banner: null,
-	shelf: null,
-};
 
 // Drawing geometry for the shelf: two cards to a row, a 4:3-ish thumbnail
 // well, and the golden-truffle sprite riding a price button. Art sizes, not

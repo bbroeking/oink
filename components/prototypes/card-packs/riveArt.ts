@@ -8,10 +8,3 @@ export const riveCardArtSources: Readonly<Record<string, ImageSourcePropType>> =
   mushroom_cap: require("../../../assets/rive/card-packs/art/mushroom_cap.png"),
   moon_firefly: require("../../../assets/rive/card-packs/art/moon_firefly.png"),
 };
-
-export type RiveCardArtId =
-  | "firefly_swarm"
-  | "mud_shovel"
-  | "puddle_duckling"
-  | "mushroom_cap"
-  | "moon_firefly";

@@ -34,6 +34,7 @@ import * as Haptics from "expo-haptics";
 import { rpc } from "@/utils/rpc";
 import { supabase } from "@/utils/supabase";
 import { achievementIcon } from "@/constants/emojiArt";
+import type { AchievementRow } from "@/constants/achievement_types";
 import {
 	Avatar,
 	Button,
@@ -59,26 +60,6 @@ import {
 	RADII,
 	UI_COLORS,
 } from "@/constants/theme";
-
-interface AchievementRow {
-	id: string;
-	category: string;
-	display_category: string;
-	tier: number;
-	name: string;
-	description: string | null;
-	threshold: number;
-	reward_title_id: string | null;
-	reward_item_id: string | null;
-	reward_snouts: number;
-	icon: string | null;
-	display_order: number;
-	is_top_tier: boolean;
-	progress: number;
-	claimed: boolean;
-	level: number;
-	viewed_at: string | null;
-}
 
 // Filter chip definitions. "ready" is dynamic (no display_category
 // match); all others map 1:1 to the achievements.display_category

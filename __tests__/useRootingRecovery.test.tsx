@@ -3,7 +3,6 @@ import TestRenderer, { act } from "react-test-renderer";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 let mockAuthUid: string | null = "pig-a";
-let mockAuthListener: (() => void) | null = null;
 const mockRpcAction = jest.fn();
 const mockRpcOutcome = jest.fn();
 const mockFeedingState = jest.fn();
@@ -18,10 +17,9 @@ jest.mock("@/utils/supabase", () => ({
       getSession: jest.fn(async () => ({
         data: { session: mockAuthUid ? { user: { id: mockAuthUid } } : null },
       })),
-      onAuthStateChange: jest.fn((cb: () => void) => {
-        mockAuthListener = cb;
-        return { data: { subscription: { unsubscribe: jest.fn() } } };
-      }),
+      onAuthStateChange: jest.fn(() => ({
+        data: { subscription: { unsubscribe: jest.fn() } },
+      })),
     },
   },
 }));
@@ -98,7 +96,6 @@ const noReceipt = () => ({
 describe("useRooting durable recovery", () => {
   beforeEach(async () => {
     mockAuthUid = "pig-a";
-    mockAuthListener = null;
     (supabase.auth.getSession as jest.Mock).mockImplementation(async () => ({
       data: { session: mockAuthUid ? { user: { id: mockAuthUid } } : null },
     }));
@@ -178,7 +175,7 @@ describe("useRooting durable recovery", () => {
     (AsyncStorage.removeItem as jest.Mock).mockRejectedValueOnce(
       new Error("disk full"),
     );
-    let result: any;
+    let result!: Awaited<ReturnType<Hook["submit"]>>;
     await act(async () => {
       result = await probe.get().submit([], 0, []);
     });
@@ -210,7 +207,7 @@ describe("useRooting durable recovery", () => {
     await act(async () => {
       await probe.get().open();
     });
-    let result: any;
+    let result!: Awaited<ReturnType<Hook["submit"]>>;
     await act(async () => {
       result = await probe.get().submit([], 0, []);
     });
@@ -233,7 +230,7 @@ describe("useRooting durable recovery", () => {
     await act(async () => {
       await probe.get().open();
     });
-    let result: any;
+    let result!: Awaited<ReturnType<Hook["submit"]>>;
     await act(async () => {
       result = await probe.get().submit([], 0, []);
     });

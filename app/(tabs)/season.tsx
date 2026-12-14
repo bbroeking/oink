@@ -112,6 +112,7 @@ import type {
 	SeasonState,
 	TierRow,
 	TierState,
+	TierStats,
 	TiersByNumber,
 } from "@/utils/seasonPass";
 import {
@@ -436,7 +437,7 @@ function StoneThumb({ reward, locked }: { reward: TierRow; locked: boolean }) {
 function StatsPills({
 	stats,
 }: {
-	stats: { claimed: number; ready: number; locked: number };
+	stats: TierStats;
 }) {
 	// Read-only counters, so they are `Tag`s — the capsule that announces as
 	// text instead of pretending to be a button. [C-02]
@@ -609,7 +610,7 @@ function VerticalListPassTrack({
 }: {
 	totalTiers: number;
 	currentTier: number;
-	tiersByNumber: Record<number, { free?: TierRow; premium?: TierRow }>;
+	tiersByNumber: TiersByNumber;
 	claimedSet: Set<string>;
 	onClaim: (tier: number, track: PassTrack) => void;
 	track: PassTrack;
@@ -1183,9 +1184,6 @@ export default function SeasonScreen() {
 	const lastSeenTier = useRef<number | null>(null);
 	const claimPlayer = useAudioPlayer(claimSound);
 
-	// The season_state fetch + the profile read + focus refresh now live in
-	// useSeason (load === its refresh).
-
 	// Unlock the premium battle-pass track via Slop Club membership. The
 	// premium pass is a Slop Club perk, not a separate consumable — so we
 	// present the Slop Club subscription paywall (same offering
@@ -1244,7 +1242,9 @@ export default function SeasonScreen() {
 		try {
 			claimPlayer.seekTo(0);
 			claimPlayer.play();
-		} catch {}
+		} catch {
+			// Sound is cosmetic: a native audio failure must not break the screen.
+		}
 		Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 	};
 

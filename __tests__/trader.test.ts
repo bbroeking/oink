@@ -279,7 +279,7 @@ describe("toTraderStatus, sets on", () => {
 	});
 });
 
-// A group of `n` dug rows of one find (ids from `from`), or the rows given.
+// A group of `n` dug rows of one find (ids from `from`).
 function group(findId: SatchelFindId, n: number, from = 1): BagGroup {
 	return { findId, items: Array.from({ length: n }, (_, i) => ({ id: from + i, find_id: findId, source: "dig" as const })) };
 }

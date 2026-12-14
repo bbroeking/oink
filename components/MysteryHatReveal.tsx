@@ -16,7 +16,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
 	Animated,
-	Easing,
 	Image,
 	Pressable,
 	StyleSheet,
@@ -51,6 +50,7 @@ import {
 	MOTION_DURATION,
 	useMotionPolicy,
 } from "@/hooks/useMotionPolicy";
+import { boxWobble } from "@/utils/motionRecipes";
 
 const revealSound = require("../assets/sounds/claim.mp3");
 
@@ -96,29 +96,7 @@ export function MysteryHatReveal({
 	// re-present (queue churn) replays the full unboxing.
 	useEffect(() => {
 		if (slot.visible && motionPolicy.allowDecorativeMotion) {
-			wobbleLoop.current = Animated.loop(
-				Animated.sequence([
-					Animated.timing(wobble, {
-						toValue: 1,
-						duration: 220,
-						easing: Easing.inOut(Easing.quad),
-						useNativeDriver: true,
-					}),
-					Animated.timing(wobble, {
-						toValue: -1,
-						duration: 440,
-						easing: Easing.inOut(Easing.quad),
-						useNativeDriver: true,
-					}),
-					Animated.timing(wobble, {
-						toValue: 0,
-						duration: 220,
-						easing: Easing.inOut(Easing.quad),
-						useNativeDriver: true,
-					}),
-					Animated.delay(600),
-				])
-			);
+			wobbleLoop.current = boxWobble(wobble);
 			wobbleLoop.current.start();
 		} else {
 			// Rest pose: the box sits square on the paper, the hat unpopped.
@@ -147,7 +125,9 @@ export function MysteryHatReveal({
 		try {
 			chime.seekTo(0);
 			chime.play();
-		} catch {}
+		} catch {
+			// Sound is cosmetic: a native audio failure must not break the screen.
+		}
 		const revealAnimation = motionPolicy.reduceMotion
 			? Animated.timing(hatPop, {
 					toValue: 1,

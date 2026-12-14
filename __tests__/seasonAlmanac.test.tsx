@@ -45,7 +45,6 @@ jest.mock("@/utils/pushNotifications", () => ({
 	getFeedingPushPreference: jest.fn(async () => false),
 	setFeedingPushPreference: jest.fn(async () => "enabled"),
 	ensurePushPermission: jest.fn(async () => true),
-	getDevicePushPermission: jest.fn(async () => "granted"),
 }));
 jest.mock("@/hooks/useRosterHats", () => ({
 	useRosterProfiles: () => new Map(),
@@ -545,6 +544,39 @@ describe("PassPanel", () => {
 			r.root.findByProps({ testID: "quest-claim-lucky_hog" }).props.onPress();
 		});
 		expect(onClaimQuest).toHaveBeenCalledWith("lucky_hog");
+		act(() => r.unmount());
+	});
+
+	test("an overshot quest stays capped at its goal; a claimed one shows the check, not a claim", async () => {
+		const panel = (qs: typeof quests) => (
+			<PassPanel
+				xp={464}
+				xpPerTier={100}
+				currentTier={5}
+				totalTiers={26}
+				tiersByNumber={tiers}
+				claimedSet={new Set(["1:free", "2:free", "3:free"])}
+				track="free"
+				busy={false}
+				onClaim={jest.fn()}
+				onOpenTrack={jest.fn()}
+				quests={qs}
+				onClaimQuest={jest.fn()}
+			/>
+		);
+		const overshot = { ...quests[0], code: "overshot", slot_code: "overshot", name: "Overshot", progress: 9 };
+		const r = await render(panel([overshot, { ...quests[1], progress: 3, claimed: false }]));
+		const checksBefore = r.root.findAllByProps({ name: "check" }).length;
+		// The meter never fills past the goal, and the overshoot still reads ready.
+		expect(r.root.findAllByProps({ accessibilityLabel: "Overshot: 3 of 3" }).length).toBeGreaterThan(0);
+		expect(r.root.findAllByProps({ testID: "quest-claim-overshot" }).length).toBeGreaterThan(0);
+		expect(r.root.findAllByProps({ testID: "quest-claim-well_wished" }).length).toBeGreaterThan(0);
+		// Once claimed, a check takes the button's place, so it can't be claimed twice.
+		await act(async () => {
+			r.update(panel([overshot, { ...quests[1], progress: 3, claimed: true }]));
+		});
+		expect(r.root.findAllByProps({ testID: "quest-claim-well_wished" })).toHaveLength(0);
+		expect(r.root.findAllByProps({ name: "check" }).length).toBeGreaterThan(checksBefore);
 		act(() => r.unmount());
 	});
 

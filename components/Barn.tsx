@@ -75,12 +75,11 @@ import { EarnedStamp } from "./EarnedStamp";
 import { TickleCoin } from "./TickleCoin";
 import { BarnButton, type BarnFanOption } from "./BarnButton";
 import { BuriedMound, buriedSnoutsCopy } from "./BuriedMound";
-import { troughYardCount } from "./YardTrough";
 import { TroughSheet } from "./shop/TroughSheet";
 import { DrawRevealSheet } from "./season1/DrawRevealSheet";
 import type { BarnPrize } from "@/utils/barnDraw";
 import { useTroughDrives } from "@/hooks/useTroughDrives";
-import { leadingTroughDrive, troughRowTitle } from "@/utils/troughRows";
+import { leadingTroughDrive, troughRowTitle, troughYardCount } from "@/utils/troughRows";
 import { HabitatDoorTransition } from "./habitat/HabitatDoorTransition";
 import { useBarnThreshold } from "@/hooks/useBarnThreshold";
 import { useHabitatAccount } from "@/hooks/useHabitatAccount";
@@ -647,7 +646,9 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 			try {
 				deniedPlayer.seekTo(0);
 				deniedPlayer.play();
-			} catch {}
+			} catch {
+				// Sound is cosmetic: a native audio failure must not break the screen.
+			}
 			Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(
         () => {},
 			);
@@ -691,7 +692,9 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 			const oink = oinkPlayers[Math.floor(Math.random() * oinkPlayers.length)];
 			oink.seekTo(0);
 			oink.play();
-		} catch {}
+		} catch {
+			// Sound is cosmetic: a native audio failure must not break the screen.
+		}
 
 		// Spawn a floating ♥ (occasionally ✦) above the pig — visible
 		// reward for the tap, before we even round-trip the RPC.
@@ -836,7 +839,7 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 		if (stats.currentStreak < 1) return;
 		void Share.share({
 			message: `I’m on a ${stats.currentStreak}-day tickle streak in Tickle the Pig 🔥`,
-		}).catch((error) => log.error("Error sharing Streak:", error));
+		}).catch((error: unknown) => log.error("Error sharing Streak:", error));
 	}, [stats.currentStreak]);
 
 	// THE SATCHEL (docs/satchel-spec.md) — the bag hanging by the button. Its
@@ -1475,8 +1478,6 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 			{/* Tickle trades moved to the Friends-tab Inbox in the
 			    Season-0 social redesign — no Barn pill or modal. */}
 
-			{/* Bury dialogue — direct-tap modal, so
-			    it stays out of the launch popup queue and owns the screen on tap. */}
 			{/* The dig itself. Mounted ONCE, beside the control that opens it —
 			    `useDigEntry` owns the session, so this is the whole of the
 			    in-place Truffle Patch on the Exterior. */}
@@ -1502,6 +1503,8 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 				onRefused={traderRefused}
 			/>
 
+			{/* Bury dialogue: a direct-tap modal, so
+			    it stays out of the launch popup queue and owns the screen on tap. */}
 			<BuryTruffleSheet
 				open={buryOpen}
 				balance={stats.counter}

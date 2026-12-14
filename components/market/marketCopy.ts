@@ -17,6 +17,7 @@ import {
 	type MarketOffer,
 	type MarketOutcome,
 	type MarketTrade,
+	type MarketYesterday,
 } from "@/utils/market";
 
 export type BullionPose = "stand" | "counter" | "gavel" | "cheer" | "shrug";
@@ -146,7 +147,7 @@ export const BULLION_TIPS: readonly string[] = [
 /** What Bullion says on the market home: yesterday's news, or a tip. */
 export function bullionSays(
 	turn: number,
-	yesterday: { findId: SatchelFindId; sets: number; lo: number; hi: number } | null,
+	yesterday: MarketYesterday | null,
 ): string {
 	if (turn % 2 === 0 && yesterday && yesterday.sets > 0) {
 		return `${cap1(findPlural(yesterday.findId))} were busy yesterday: ${yesterday.sets} ${yesterday.sets === 1 ? "set" : "sets"}, the price between ${fmtPrice(yesterday.lo)} and ${fmtPrice(yesterday.hi)}.`;

@@ -29,9 +29,8 @@ export const MOTE_MACHINE_VISIBLE = false;
 
 // Spotlight coach-marks (components/ui/Spotlight.tsx) — the dim-the-screen /
 // cut-a-hole onboarding nudge — shipped dark behind SPOTLIGHT_ENABLED and were
-// lit for everyone in 1.3 (build 149). The flag is gone; the coach-mark's only
-// remaining gates are the per-install seen-stamp and the Season-tab "join a
-// Sounder" step. See hooks/useJoinSpotlight.ts.
+// lit for everyone in 1.3 (build 149). The flag is gone, and nothing mounts a
+// coach-mark since the Season tab's "join a Sounder" step left (2026-09-21).
 
 // Slop Club Lounge visibility (`app/lounge.tsx` — the walkable members' field:
 // tap-to-walk Rosie, realtime peers, emotes, the two-pig seesaw).

@@ -50,10 +50,9 @@
 //     mud's and the root's together — into `missed`; `banked` and `things`
 //     are untouched.
 
-import { satchelReceiptLine, satchelReceiptRoll, type SatchelReceiptRoll } from "@/utils/satchel";
+import { satchelReceiptLine, satchelReceiptRoll, type RawSatchelRoll, type SatchelReceiptRoll } from "@/utils/satchel";
 import {
   DIG_FIND_TICKLES,
-  DIG_FOOD_KINDS,
   isDigCollectionThing,
   PATCH_COLS,
   PATCH_ROWS,
@@ -1075,7 +1074,7 @@ export interface ServerTally {
   ticklesTotal?: number | null;
   tickledBefore?: number | null;
   tickledNow?: number | null;
-  satchel?: { found?: unknown; lost?: unknown; count?: unknown; cap?: unknown } | null;
+  satchel?: RawSatchelRoll | null;
   /** Rules 2: the meter as the server replayed it, and the sleep depth the
    *  last board drew. Optional — the client's own replay already agrees, and
    *  parity is what proves it; this is the belt to that pair of braces. */
@@ -1588,5 +1587,3 @@ export function simulateSnoutDeep(seed: number, policy: Policy): SimResult {
     endReason: ended.reason,
   };
 }
-
-export const FOOD_KINDS = DIG_FOOD_KINDS;

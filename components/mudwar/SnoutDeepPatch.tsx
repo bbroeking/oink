@@ -931,5 +931,3 @@ const styles = StyleSheet.create({
   revealRow: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
   revealText: { flex: 1, minWidth: 0 },
 });
-
-export const SNOUT_DEEP_REVEAL_DWELL_MS = REVEAL_DWELL_MS;

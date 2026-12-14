@@ -64,9 +64,15 @@ export function parsePigRoster(raw: unknown): PigRoster {
 		isPigId(value.recruited_pig_id) && value.recruited_pig_id !== "rosie"
 			? value.recruited_pig_id
 			: null;
-	const rawPigs = Array.isArray(value.pigs) ? (value.pigs as RawRosterPig[]) : [];
+	// A parse boundary never throws: a null or non-object entry is skipped, not read.
+	const rawPigs = Array.isArray(value.pigs) ? (value.pigs as unknown[]) : [];
 	const byId = new Map(
-		rawPigs.filter((pig) => isPigId(pig.id)).map((pig) => [pig.id as PigId, pig])
+		rawPigs
+			.filter(
+				(pig): pig is RawRosterPig =>
+					typeof pig === "object" && pig !== null && isPigId((pig as RawRosterPig).id)
+			)
+			.map((pig) => [pig.id as PigId, pig])
 	);
 
 	return {

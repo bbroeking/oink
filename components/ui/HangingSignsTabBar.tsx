@@ -265,7 +265,6 @@ function HangingSign({
 		onPress();
 	};
 
-	// Sway maps to the focused vs idle amplitude.
 	const swayDeg = focused ? 0.8 : 1.4;
 	const swayRotate = sway.interpolate({
 		inputRange: [0, 1],

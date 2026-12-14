@@ -1,7 +1,7 @@
 // Horizontal alignment bar — the primary way a player's standing on
 // the Greedy ◄──► Giver continuum is shown (UserSheet, Season page).
-// A gradient track from moss (greedy) to gold (giver) with a marker
-// pinned at the score's position. Score range -100..+100.
+// A track split at the centre, goblin gold (greedy) and angel lilac (giver),
+// with a marker pinned at the score's position. Score range -100..+100.
 //
 // For tight rows (leaderboard) use AlignmentBadge instead — the bar
 // needs horizontal room to read.
@@ -30,7 +30,6 @@ interface Props {
 
 // Per the redesign tokens: goblin gold (greedy) on the left half,
 // angel lilac-deep (giver) on the right half, hard-split at center.
-// Replaces the old moss/cream/halo three-fill gradient.
 const GREEDY_COLOR = WHIMSY.goblin;
 const GIVER_COLOR = WHIMSY.angel;
 

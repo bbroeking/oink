@@ -30,15 +30,8 @@
 import { isSatchelFindId, satchelFind, type FindRarity, type SatchelFindId } from "@/constants/satchel";
 import { TRADER_TUNING, nextRarity, traderHandPay, traderPrice, type TraderTuning } from "@/constants/trader";
 import { cameFromAFriend, newSwapNonce, toBag, type SatchelItem } from "@/utils/satchel";
+import { rpcAction } from "@/utils/lazyRpc";
 import type { RpcResult } from "@/utils/rpc";
-
-function rpcAction<T = Record<string, never>>(
-	name: string,
-	params?: Record<string, unknown>,
-): Promise<RpcResult<T>> {
-	const { rpcAction: call } = require("@/utils/rpc") as typeof import("@/utils/rpc");
-	return call<T>(name, params);
-}
 
 // ── Shapes ───────────────────────────────────────────────────────────────────
 

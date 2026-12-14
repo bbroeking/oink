@@ -192,7 +192,6 @@ export default function SwipeElement({
 				}),
 			]);
 
-		// Reset
 		sixOpacity.setValue(0);
 		sevenOpacity.setValue(0);
 		sixY.setValue(0);
@@ -206,7 +205,9 @@ export default function SwipeElement({
 		try {
 			sixSevenPlayer.seekTo(0);
 			sixSevenPlayer.play();
-		} catch {}
+		} catch {
+			// Sound is cosmetic: a native audio failure must not break the screen.
+		}
 		Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
 			() => {}
 		);

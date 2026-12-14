@@ -97,7 +97,7 @@ export function createAdMobRewardedProvider(): RewardedAdProvider {
 						unsubError();
 					};
 
-					ad.show().catch((error) => {
+					ad.show().catch((error: unknown) => {
 						cleanup();
 						currentAd = null;
 						reject(error);

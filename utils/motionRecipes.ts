@@ -176,6 +176,38 @@ export function breathe(
 	);
 }
 
+// --- THE GIFT-BOX WOBBLE -----------------------------------------------------
+// A wrapped box that wants opening rocks on the spot: a quarter swing one way,
+// a half swing back through rest, a quarter swing home, then a pause before it
+// asks again. The mystery hat's box and the season's gift both wobble like
+// this, on the timings they have always used (a 220 ms quarter swing, a 600 ms
+// pause); the two loops were identical, so they live here once, by name.
+const WOBBLE_SWING_MS = 220;
+const WOBBLE_REST_MS = 600;
+
+/**
+ * Loop `value` 0 → 1 → -1 → 0 and rest, forever. A decorative loop: the
+ * caller starts it only while `allowDecorativeMotion` holds, and otherwise
+ * leaves the box square (the value at 0), as both boxes already do.
+ */
+export function boxWobble(value: Animated.Value): Animated.CompositeAnimation {
+	const swing = (toValue: number, duration: number) =>
+		Animated.timing(value, {
+			toValue,
+			duration,
+			easing: Easing.inOut(Easing.quad),
+			useNativeDriver: true,
+		});
+	return Animated.loop(
+		Animated.sequence([
+			swing(1, WOBBLE_SWING_MS),
+			swing(-1, WOBBLE_SWING_MS * 2),
+			swing(0, WOBBLE_SWING_MS),
+			Animated.delay(WOBBLE_REST_MS),
+		])
+	);
+}
+
 /**
  * The Reduce Motion answer to any recipe: put the value where the motion would
  * have left it and report finished, without animating. Shaped as a

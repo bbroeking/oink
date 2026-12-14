@@ -531,6 +531,17 @@ export function positionAcceptsCategory(
   return HABITAT_POSITION_META[position].category === category;
 }
 
+// The Barn spot a furnishing category hangs in, in the words the Barn editor
+// uses for that spot (HABITAT_POSITION_META labels, lower-cased for the pill).
+// floor_decor has two spots; the pill says the plainer "floor".
+export function barnSlotWord(category: HabitatCategory): string {
+  if (category === "floor_decor") return "floor";
+  const entry = Object.values(HABITAT_POSITION_META).find(
+    (meta) => meta.category === category,
+  );
+  return (entry?.label ?? "barn").toLowerCase();
+}
+
 export const HABITAT_STARTER_ITEM_IDS = [
   "warm_plank_barn",
   "rosies_pencil_sketch",

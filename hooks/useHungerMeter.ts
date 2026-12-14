@@ -10,15 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useFocusEffect } from "expo-router/react-navigation";
 import { rpc } from "@/utils/rpc";
-import { SEASON_THEMES } from "@/utils/seasonTheme";
-
-export type HungerStage =
-	| "gorged"
-	| "stuffed"
-	| "full"
-	| "peckish"
-	| "hungry"
-	| "famished";
+import { SEASON_THEMES, type HungerStage } from "@/utils/seasonTheme";
 
 export const HUNGER_STAGES: HungerStage[] = [
 	"gorged",
@@ -64,10 +56,6 @@ export const HUNGER_LEVEL_NAME: Record<HungerStage, string> =
 export const HUNGER_LEVEL_CREDIT_PREVIEW: number[] = [
 	0, 600, 1800, 3600, 6000, 9000,
 ].map((t) => t * HUNGER_CREDIT_SCALE);
-
-export function hungerCredit(rawTotal: number): number {
-	return rawTotal * HUNGER_CREDIT_SCALE;
-}
 
 export function formatCredit(n: number): string {
 	return n.toLocaleString("en-US");

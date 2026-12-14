@@ -189,9 +189,9 @@ describe("Monday drum — parsing the drum server", () => {
 	});
 });
 
-describe("Monday drum — a stale (pre-drum) server still renders", () => {
-	// The old payload: a streak, a warming odds line, a catch-up curve, and no
-	// ball counts at all. Ship-before-migration must not blank the sheet.
+describe("Monday drum — the retired catch-up payload", () => {
+	// The pre-drum keys (a streak, a warming odds line, a catch-up curve) are
+	// gone from the server; none of them may surface in the parsed state.
 	const old = {
 		ok: true,
 		week: "20260907",
@@ -205,33 +205,6 @@ describe("Monday drum — a stale (pre-drum) server still renders", () => {
 		tiers: MONDAY_DRAW_TUNING.tiers,
 		catchup: { after_mondays: 2, step: 0.5, cap: 3, bottom_half_step: 1 },
 	};
-
-	it("maps what exists and says what it cannot know", () => {
-		const s = parseMondayDrawState(old);
-		expect(s.week).toBe("20260907");
-		expect(s.eligible).toBe(true);
-		expect(s.drawn).toBe(true);
-		expect(s.amount).toBe(60);
-		expect(s.tier).toBe("good");
-		// An eligible week held at least one ball; the cap is unknown, so 0 —
-		// which is the copy's cue to drop the "of N" rather than invent one.
-		expect(s.balls).toBe(1);
-		expect(s.cap).toBe(0);
-		expect(s.runningBalls).toBe(0);
-		expect(s.runningCap).toBe(0);
-		expect(s.rolls).toBeNull();
-		expect(s.nextTurnAt).toBeNull();
-		// Derived from the balls it could infer, never from the old streak.
-		expect(s.purseOddsOneIn).toBe(8);
-		expect(s.runningOddsOneIn).toBe(8);
-		expect(s.runningWeek).toBe("20260907");
-	});
-
-	it("keeps a ball-less old week ball-less", () => {
-		const s = parseMondayDrawState({ ...old, eligible: false, drawn: false, amount: null, tier: null });
-		expect(s.balls).toBe(0);
-		expect(s.purseOddsOneIn).toBeNull();
-	});
 
 	it("carries no trace of the retired catch-up machinery", () => {
 		const s = parseMondayDrawState(old) as unknown as Record<string, unknown>;

@@ -37,5 +37,5 @@ export function nonneg(v: unknown): number {
 /** Any value → an array of finite integers; non-arrays / bad entries dropped. */
 export function coerceIntArray(v: unknown): number[] {
 	if (!Array.isArray(v)) return [];
-	return v.map((x) => Math.floor(Number(x))).filter((n) => Number.isFinite(n));
+	return v.map((x: unknown) => Math.floor(Number(x))).filter((n) => Number.isFinite(n));
 }

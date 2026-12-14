@@ -13,8 +13,8 @@
 import { type ReactNode } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { Glyph, T, Tag } from "@/components/ui";
-import { AVATAR_SIZE, SPACE } from "@/constants/theme";
-import { STATUS_ROW_GAP, STATUS_TAG_H, VISIT_TYPE_CAP } from "./chrome";
+import { SPACE } from "@/constants/theme";
+import { STATUS_ROW_GAP, VISIT_TYPE_CAP } from "./chrome";
 
 // The rising "+1 ♥" — a drawing size, matched to the capsule's own mark.
 const TICK_MARK = 12;

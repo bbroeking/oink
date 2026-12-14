@@ -71,12 +71,9 @@ export interface LeaderboardEntry {
 	wallow_count?: number | null;
 	// Satchel swaps (finds handed to friends' pigs, gifts included) — the
 	// Contend slice beside tickles. Decorated after the row load through a
-	// fail-soft batched RPC (satchel_swaps_for, falling back to the one-build
-	// satchel_deliveries_for alias), so a server without the Satchel simply
+	// fail-soft batched RPC (satchel_swaps_for), so a failed read simply
 	// leaves it undefined. A number, never a payout (docs/satchel-spec.md).
 	swaps?: number;
-	/** @deprecated the old name for `swaps`; kept one build. */
-	deliveries?: number;
 	// Alignment-scope only: which half of the leaderboard this row
 	// belongs to (Generous top vs Greedy top) + the within-side rank.
 	// alignment_leaderboard RPC returns both; we used to throw them
@@ -211,15 +208,11 @@ async function fetchYouOnGlobal(
 }
 
 // Merge each row's swap count in. Fail-soft: no RPC, no rows, no change.
-// Both field names are written for one build — an older reader of the row type
-// still sees `deliveries`.
 async function withSwaps(rows: LeaderboardEntry[]): Promise<LeaderboardEntry[]> {
 	if (rows.length === 0) return rows;
 	const by = await fetchSatchelSwapsFor(rows.map((r) => r.id));
 	if (!by) return rows;
-	return rows.map((r) =>
-		typeof by[r.id] === "number" ? { ...r, swaps: by[r.id], deliveries: by[r.id] } : r,
-	);
+	return rows.map((r) => (typeof by[r.id] === "number" ? { ...r, swaps: by[r.id] } : r));
 }
 
 export function useLeaderboard(scope: Scope): UseLeaderboard {
@@ -247,7 +240,7 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 	const [column, setColumn] = useState<BoardColumn>(boardColumn);
 
 	// Fetches `count` rows starting at `from` from profiles, ordered
-	// by tickles_earned desc.
+	// by the Board's column (`col`) desc.
 	const fetchGlobalPage = useCallback(
 		async (
 			from: number,

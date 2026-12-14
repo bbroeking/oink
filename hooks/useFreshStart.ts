@@ -34,7 +34,7 @@ export function parseFreshStart(raw: unknown, seasonId: string): FreshStartKind[
 	if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return [];
 	const r = raw as Record<string, unknown>;
 	if (r.season_id !== seasonId || !Array.isArray(r.kinds)) return [];
-	const got = new Set(r.kinds.filter((k): k is string => typeof k === "string"));
+	const got = new Set(r.kinds.filter((k: unknown): k is string => typeof k === "string"));
 	return KIND_ORDER.filter((k) => got.has(k));
 }
 

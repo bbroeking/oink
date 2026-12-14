@@ -75,7 +75,9 @@ export const BuyCelebration = forwardRef<BuyCelebrationHandle>(
 				try {
 					player.seekTo(0);
 					player.play();
-				} catch {}
+				} catch {
+					// Sound is cosmetic: a native audio failure must not break the screen.
+				}
 				Haptics.notificationAsync(
 					tier === "premium"
 						? Haptics.NotificationFeedbackType.Success
