@@ -50,7 +50,9 @@ async function doEnsure(): Promise<string | null> {
 	let cached: string | null = null;
 	try {
 		cached = await AsyncStorage.getItem(PUSH_TOKEN_CACHE_KEY);
-	} catch {}
+	} catch {
+		// Unreadable cache: skip the fast path and fetch a fresh token below.
+	}
 
 	const { status: existing } = await Notifications.getPermissionsAsync();
 	let status = existing;
@@ -68,7 +70,9 @@ async function doEnsure(): Promise<string | null> {
 		await rpcAction("set_push_token", { token: null });
 		try {
 			await AsyncStorage.removeItem(PUSH_TOKEN_CACHE_KEY);
-		} catch {}
+		} catch {
+			// A leftover entry is harmless: the cache is never trusted before the permission check.
+		}
 		return null;
 	}
 
@@ -130,7 +134,9 @@ export async function clearPushToken(accountToken?: string | null) {
 	let mine: string | null = null;
 	try {
 		mine = await AsyncStorage.getItem(PUSH_TOKEN_CACHE_KEY);
-	} catch {}
+	} catch {
+		// Unreadable: treated as holding no token in the notMine check below.
+	}
 	// Known, and not this device's (another phone's, or none at all): leave it.
 	const notMine = accountToken !== undefined && accountToken !== mine;
 	if (!notMine) {
@@ -138,7 +144,9 @@ export async function clearPushToken(accountToken?: string | null) {
 	}
 	try {
 		await AsyncStorage.removeItem(PUSH_TOKEN_CACHE_KEY);
-	} catch {}
+	} catch {
+		// A leftover entry is harmless: the cache is never trusted before the permission check.
+	}
 }
 
 // ── Persistent "Oink me for every Feeding" preference ──────────────────────
@@ -206,20 +214,6 @@ export async function setFeedingPushPreference(
 
 	await cancelOpenReminder(); // server delivery replaces the legacy local job
 	return "enabled";
-}
-
-/** Current device permission, used to avoid showing a false ready state. */
-export async function getDevicePushPermission(): Promise<
-	"granted" | "denied" | "undetermined" | "unavailable"
-> {
-	if (Platform.OS === "web") return "unavailable";
-	try {
-		const { status } = await Notifications.getPermissionsAsync();
-		if (status === "granted" || status === "denied") return status;
-		return "undetermined";
-	} catch {
-		return "unavailable";
-	}
 }
 
 // ── Older-build local reminder cleanup ──────────────────────────────────────

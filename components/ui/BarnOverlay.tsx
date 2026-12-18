@@ -30,10 +30,6 @@ import { useMotionPolicy } from "@/hooks/useMotionPolicy";
 
 interface Props {
 	alignment: AlignmentLabel;
-	/** @deprecated The boolean curse miasma is retired — a curse now draws the
-	 *  scene its recipe asks for (`scene`). Still accepted as a NO-OP so a call
-	 *  site that has not migrated keeps compiling. Remove once none remain. */
-	cursed?: boolean;
 	// The merged ritual scene (weekday rituals, 2026-09-14). Pickle Brine,
 	// Golden Hour, Firefly Night and Old-Timey all land here.
 	scene?: SceneFx;
@@ -90,7 +86,7 @@ const FIREFLIES: {
 	{ x: 72, y: 88, size: 4, dx: 12, dy: 12, period: 6200, delay: 2600 },
 ];
 
-export function BarnOverlay({ alignment, cursed: _cursed, scene }: Props) {
+export function BarnOverlay({ alignment, scene }: Props) {
 	const sceneOn = hasSceneFx(scene);
 	if (alignment === "neutral" && !sceneOn) return null;
 

@@ -60,7 +60,7 @@ import {
 import { preload, play, startAmbience, stopAmbience } from "@/utils/sound";
 import { observeFieldGuide } from "@/utils/fieldGuide";
 import { RootingOutcome, RootingSession } from "@/hooks/useRooting";
-import { ReclaimSlam, ReclaimSlamHandle } from "./ReclaimSlam";
+import { ReclaimSlam, ReclaimSlamHandle, type SlamIntensity } from "./ReclaimSlam";
 import { router } from "expo-router";
 import {
   AdaptiveModalScaffold,
@@ -427,7 +427,7 @@ export function TrufflePatch({
   // The reclaim slam — golden joy-motes rip from the gorging Hunger (top-right)
   // to your pouch (bottom) on every find.
   const slamRef = useRef<ReclaimSlamHandle>(null);
-  const reclaimBurst = useCallback((intensity: "wisp" | "pop" | "burst") => {
+  const reclaimBurst = useCallback((intensity: SlamIntensity) => {
     // caller already fires the find's own haptic on this same beat, so the
     // slam skips its haptic to avoid stacking two buzzes.
     slamRef.current?.slam({ intensity, haptic: false });

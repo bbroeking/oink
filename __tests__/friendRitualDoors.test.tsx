@@ -149,13 +149,13 @@ function halfText(r: TestRenderer.ReactTestRenderer, mode: "bless" | "curse") {
 	return textOf(half);
 }
 
-/** The cast notice on one row's meta line, or null when the row has none. */
 // The image inside a ritual mark — its `source` is the cast ritual's art.
 function markArt(notice: TestRenderer.ReactTestInstance) {
 	return notice.findAll((n) => n.props.resizeMode === "contain" && !!n.props.source)[0]
 		?.props.source;
 }
 
+/** The cast notice on one row's meta line, or null when the row has none. */
 function noticeFor(
 	r: TestRenderer.ReactTestRenderer,
 	mode: "bless" | "curse",

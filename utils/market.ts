@@ -16,15 +16,8 @@
 import { isSatchelFindId, type FindRarity, type SatchelFindId } from "@/constants/satchel";
 import { MARKET_TUNING, type MarketSide, type MarketTuning, type PreviewOffer } from "@/constants/market";
 import { newSwapNonce } from "@/utils/satchel";
+import { rpcAction } from "@/utils/lazyRpc";
 import type { RpcResult } from "@/utils/rpc";
-
-function rpcAction<T = Record<string, never>>(
-	name: string,
-	params?: Record<string, unknown>,
-): Promise<RpcResult<T>> {
-	const { rpcAction: call } = require("@/utils/rpc") as typeof import("@/utils/rpc");
-	return call<T>(name, params);
-}
 
 export const newMarketNonce = newSwapNonce;
 
@@ -33,6 +26,22 @@ export const newMarketNonce = newSwapNonce;
 export interface PricePoint {
 	t: number;
 	p: number;
+}
+
+/** One trade drawn on a find's price chart: when, which kind, at what price. */
+export interface PriceMark {
+	t: number;
+	kind: TradeKind;
+	price: number;
+}
+
+/** Yesterday's busiest find, for Bullion's news line: how many sets traded and
+ *  the price range they went at. */
+export interface MarketYesterday {
+	findId: SatchelFindId;
+	sets: number;
+	lo: number;
+	hi: number;
 }
 
 export interface MarketFind {
@@ -172,7 +181,7 @@ export interface MarketState {
 	tape: MarketTrade[];
 	notices: MarketNotice[];
 	friends: MarketFriend[];
-	yesterday: { findId: SatchelFindId; sets: number; lo: number; hi: number } | null;
+	yesterday: MarketYesterday | null;
 }
 
 /**
@@ -190,7 +199,7 @@ export interface MarketFindView {
 	findId: SatchelFindId;
 	tick: number;
 	hist: PricePoint[];
-	marks: { t: number; kind: TradeKind; price: number }[];
+	marks: PriceMark[];
 	recent: MarketTrade[];
 	today: { counterBuys: number; counterSells: number; pigSales: number; swaps: number; prints: number };
 }

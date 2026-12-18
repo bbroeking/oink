@@ -68,7 +68,7 @@ describe("AlignmentSchismModal", () => {
 
 	test("angel side shows Generous headline + signed positive score", async () => {
 		renderer = await renderAct(
-			<AlignmentSchismModal side="angel" score={28} onDismiss={() => {}} />
+			<AlignmentSchismModal side="angel" score={28} milestone={25} onDismiss={() => {}} />
 		);
 		const text = textOf(renderer.root);
 		expect(text).toContain("becoming Generous");
@@ -78,7 +78,7 @@ describe("AlignmentSchismModal", () => {
 
 	test("goblin side shows Greedy headline + negative score (no leading +)", async () => {
 		renderer = await renderAct(
-			<AlignmentSchismModal side="goblin" score={-28} onDismiss={() => {}} />
+			<AlignmentSchismModal side="goblin" score={-28} milestone={25} onDismiss={() => {}} />
 		);
 		const text = textOf(renderer.root);
 		expect(text).toContain("becoming Greedy");
@@ -89,7 +89,7 @@ describe("AlignmentSchismModal", () => {
 	test("dismiss button calls mark_schism_seen with the side + onDismiss", async () => {
 		const onDismiss = jest.fn();
 		renderer = await renderAct(
-			<AlignmentSchismModal side="angel" score={30} onDismiss={onDismiss} />
+			<AlignmentSchismModal side="angel" score={30} milestone={25} onDismiss={onDismiss} />
 		);
 		const btn = renderer.root.findByProps({ testID: "schism-dismiss" });
 		await act(async () => {
@@ -112,7 +112,7 @@ describe("AlignmentSchismModal", () => {
 		});
 		const onDismiss = jest.fn();
 		renderer = await renderAct(
-			<AlignmentSchismModal side="goblin" score={-30} onDismiss={onDismiss} />
+			<AlignmentSchismModal side="goblin" score={-30} milestone={25} onDismiss={onDismiss} />
 		);
 		const btn = renderer.root.findByProps({ testID: "schism-dismiss" });
 		await act(async () => {

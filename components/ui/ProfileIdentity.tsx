@@ -30,14 +30,11 @@ import {
 	type TextStyle,
 	type ViewStyle,
 } from "react-native";
-import type { TitlePlacement } from "@/constants/title_types";
+import type { TitleLabel } from "@/constants/title_types";
 import { CHROME_TYPE_CAP } from "@/constants/theme";
 import { T, type TextRole } from "./Text";
 
-export interface ProfileIdentityTitle {
-	name: string;
-	placement: TitlePlacement;
-}
+export type ProfileIdentityTitle = TitleLabel;
 
 type Variant = "row" | "hero" | "profile";
 

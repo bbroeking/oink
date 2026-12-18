@@ -70,10 +70,11 @@ describe("BarnOverlay", () => {
 		expect(r.toJSON()).toBeNull();
 	});
 
-	test("the retired `cursed` boolean is a no-op, not a wash", () => {
-		// The miasma is gone — a curse now draws whatever its recipe asks for.
-		// The prop stays accepted so an unmigrated call site keeps compiling.
-		const r = TestRenderer.create(<BarnOverlay alignment="neutral" cursed />);
+	test("a curse does not tint the Barn either", () => {
+		// The miasma is gone: a curse draws only the scene its recipe asks for.
+		const r = TestRenderer.create(
+			<BarnOverlay alignment="neutral" {...({ cursed: true } as object)} />
+		);
 		expect(r.toJSON()).toBeNull();
 	});
 });

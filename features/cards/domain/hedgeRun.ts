@@ -247,6 +247,3 @@ export function viewHedgeChallenge(challenge: HedgeChallenge, viewerId: string):
     result: comparison === "draw" ? "draw" : comparison === "left" ? "win" : "loss",
   };
 }
-
-/** Explicit marker used by UI adapters; Practice never represents a real opponent. */
-export const PRACTICE_MODE = { kind: "practice", label: "Practice", changesResources: false } as const;

@@ -9,6 +9,7 @@ import { Animated, Image, StyleSheet, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { rpc } from "@/utils/rpc";
 import { achievementIcon } from "@/constants/emojiArt";
+import type { AchievementRow } from "@/constants/achievement_types";
 import { BORDER, RADII, SPACE, UI_COLORS } from "@/constants/theme";
 import { MOTION_DURATION, useMotionPolicy } from "@/hooks/useMotionPolicy";
 import {
@@ -20,17 +21,19 @@ import {
 	T,
 } from "./ui";
 
-export interface UnlockedAchievement {
-	id: string;
-	name: string;
-	description: string | null;
-	icon: string | null;
-	reward_title_id: string | null;
-	reward_item_id: string | null;
-	reward_snouts: number;
-	level: number;
-	is_top_tier: boolean;
-}
+/** The slice of a `my_achievements` row the digest draws. */
+export type UnlockedAchievement = Pick<
+	AchievementRow,
+	| "id"
+	| "name"
+	| "description"
+	| "icon"
+	| "reward_title_id"
+	| "reward_item_id"
+	| "reward_snouts"
+	| "level"
+	| "is_top_tier"
+>;
 
 function achievementRewardSummary(
 	achievement: UnlockedAchievement

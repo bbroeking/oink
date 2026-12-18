@@ -32,7 +32,7 @@ interface PorchRoundResult {
 
 export function parsePorchStops(value: unknown): PorchStop[] {
 	if (!Array.isArray(value)) return [];
-	return value.flatMap((entry) => {
+	return value.flatMap((entry: unknown) => {
 		if (!entry || typeof entry !== "object") return [];
 		const row = entry as Record<string, unknown>;
 		if (

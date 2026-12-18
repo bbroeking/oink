@@ -295,9 +295,6 @@ export function isDigCollectionThing(kind: DigFindKind): boolean {
 export const DIG_CONSUMABLE_KINDS: readonly DigFindKind[] = [
   "boom", "pouch", "apple", "shimmer", "acorn", "tea", "scroll", "charm",
 ];
-export function isDigConsumable(kind: DigFindKind): boolean {
-  return DIG_CONSUMABLE_KINDS.includes(kind);
-}
 
 // Per-layer find odds (spec §2), as [numerator, denominator] "n in d". The
 // live values are server config (`app_settings.dig_finds`); these are the

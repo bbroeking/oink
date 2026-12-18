@@ -20,10 +20,10 @@ export function halloweenManifestFromDraft(value: unknown): SeasonalCardManifest
 	if (!value || typeof value !== "object") throw new Error("Halloween content draft must be an object");
 	const draft = value as { unlockCards?: unknown; wearables?: unknown; backgrounds?: unknown };
 	if (!Array.isArray(draft.unlockCards)) throw new Error("Halloween content draft has no unlockCards array");
-	const items = [...(Array.isArray(draft.wearables) ? draft.wearables : []), ...(Array.isArray(draft.backgrounds) ? draft.backgrounds : [])];
+	const items: unknown[] = [...(Array.isArray(draft.wearables) ? draft.wearables : []), ...(Array.isArray(draft.backgrounds) ? draft.backgrounds : [])];
 	const itemIds = new Set(items.flatMap((item) => item && typeof item === "object" && typeof (item as { id?: unknown }).id === "string" ? [(item as { id: string }).id] : []));
 	const itemNames = new Map(items.flatMap((item) => item && typeof item === "object" && typeof (item as { id?: unknown }).id === "string" && typeof (item as { name?: unknown }).name === "string" ? [[(item as { id: string }).id, (item as { name: string }).name] as const] : []));
-	const cards = draft.unlockCards.map((card) => {
+	const cards = draft.unlockCards.map((card: unknown) => {
 		if (!card || typeof card !== "object") throw new Error("Invalid Halloween card draft");
 		const row = card as { id?: unknown; unlocks?: unknown; firstCopyUnlock?: unknown };
 		const itemId = typeof row.unlocks === "string" && itemIds.has(row.unlocks) ? row.unlocks : undefined;

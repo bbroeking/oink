@@ -21,10 +21,22 @@
 // Pure: no React, no rpc. The two image requires are the bundled hero sprites.
 import type { ImageSourcePropType } from "react-native";
 import type { GlyphName } from "@/components/ui";
-import type { HungerStage } from "@/hooks/useHungerMeter";
 import { CREW_CAP_WORD } from "@/constants/crews";
 
 export type SeasonThemeId = "snout_season_1" | "snout_season_2";
+
+/**
+ * The meter's six stage ids, the server's own (hunger_meter(), see CONTRACTS).
+ * They live here, not in hooks/useHungerMeter, so this pure module imports
+ * nothing from hooks/.
+ */
+export type HungerStage =
+	| "gorged"
+	| "stuffed"
+	| "full"
+	| "peckish"
+	| "hungry"
+	| "famished";
 
 export interface SeasonStoryBeat {
 	g: GlyphName;

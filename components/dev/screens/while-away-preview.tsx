@@ -5,8 +5,9 @@
 // row, then one of each other event class. `?motion=reduced` for Reduce Motion.
 import { useState } from "react";
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
-import { WhileAwayModal, type WhileAwayEvent } from "@/components/WhileAwayModal";
+import { WhileAwayModal } from "@/components/WhileAwayModal";
 import { MotionPolicyProvider } from "@/hooks/useMotionPolicy";
+import type { WhileAwayEvent } from "@/utils/whileAway";
 
 export default function WhileAwayPreviewScreen() {
   if (!__DEV__) return <Redirect href="/" />;

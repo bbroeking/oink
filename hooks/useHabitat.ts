@@ -14,6 +14,7 @@ import {
   habitatDraftUndo,
   saveHabitat,
   parseHabitatOwnerData,
+  parseHabitatPositionIds,
   type HabitatCatalogItem,
   type HabitatDraft,
   type HabitatOwnerData,
@@ -49,56 +50,31 @@ const starterWelcomeKey = (id: string) =>
   `habitat:v1:${id}:starter-welcome-seen`;
 const starterWelcomePendingKey = (id: string) =>
   `habitat:v1:${id}:starter-welcome-pending`;
-const safeParse = <T>(raw: string | null): T | null => {
+const safeParse = (raw: string | null): unknown => {
   try {
-    return raw ? (JSON.parse(raw) as T) : null;
+    return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
-const positionKeys: readonly HabitatPosition[] = [
-  "interior_background",
-  "wall",
-  "ceiling",
-  "floor_left",
-  "floor_right",
-  "floor_centerpiece",
-  "surface",
-];
-const parseDraftPositions = (
-  value: unknown,
-): HabitatDraft["positions"] | null => {
-  if (
-    !isRecord(value) ||
-    Object.keys(value).length !== positionKeys.length ||
-    !positionKeys.every(
-      (key) =>
-        Object.prototype.hasOwnProperty.call(value, key) &&
-        (value[key] === null || typeof value[key] === "string"),
-    )
-  )
-    return null;
-  return Object.fromEntries(
-    positionKeys.map((key) => [key, value[key]]),
-  ) as HabitatDraft["positions"];
-};
 const parsePersistedDraft = (value: unknown): HabitatDraft | null => {
   if (
     !isRecord(value) ||
+    typeof value.baseRevision !== "number" ||
     !Number.isSafeInteger(value.baseRevision) ||
-    (value.baseRevision as number) < 0 ||
+    value.baseRevision < 0 ||
     !Array.isArray(value.history)
   )
     return null;
-  const positions = parseDraftPositions(value.positions);
-  const history = value.history.map(parseDraftPositions);
+  const positions = parseHabitatPositionIds(value.positions);
+  const history = value.history.map(parseHabitatPositionIds);
   if (!positions || history.some((entry) => !entry)) return null;
   return {
     positions,
     history: history as HabitatDraft["history"],
-    baseRevision: value.baseRevision as number,
+    baseRevision: value.baseRevision,
   };
 };
 const parsePendingCommand = (value: unknown): PendingCommand | null => {
@@ -117,11 +93,12 @@ const parsePendingCommand = (value: unknown): PendingCommand | null => {
       : null;
   }
   if (value.kind !== "save" || !isRecord(value.input)) return null;
-  const positions = parseDraftPositions(value.input.positions);
+  const positions = parseHabitatPositionIds(value.input.positions);
   if (
     !positions ||
+    typeof value.input.expectedRevision !== "number" ||
     !Number.isSafeInteger(value.input.expectedRevision) ||
-    (value.input.expectedRevision as number) < 0 ||
+    value.input.expectedRevision < 0 ||
     typeof value.input.requestId !== "string" ||
     value.input.requestId.length === 0
   )
@@ -130,7 +107,7 @@ const parsePendingCommand = (value: unknown): PendingCommand | null => {
     kind: "save",
     accountId: value.accountId,
     input: {
-      expectedRevision: value.input.expectedRevision as number,
+      expectedRevision: value.input.expectedRevision,
       requestId: value.input.requestId,
       positions,
     },

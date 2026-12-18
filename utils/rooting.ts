@@ -598,42 +598,6 @@ export function nextOpenAtMs(
   return windowEndsAtMs(windowIndex(nowMs, active), active);
 }
 
-/** Current commuter bucket geometry for the Feeding strip. */
-export function patchWindowShape(nowMs: number = feedingNowMs()): {
-  open: boolean;
-  openFrac: number;
-  marker: number;
-} {
-  const active = feedingSchedule();
-  const commuter = commuterSchedule(active);
-  if (!commuter) {
-    const intoWindow = (nowMs / 1000 - active.offsetSecs) % active.windowSecs;
-    return {
-      open: intoWindow < active.openSecs,
-      openFrac: active.openSecs / active.windowSecs,
-      marker: Math.max(0, Math.min(1, intoWindow / active.windowSecs)),
-    };
-  }
-  const c = localCommuterClock(
-    nowMs,
-    commuter.timeZone,
-    commuter.dayAnchorMinute,
-    commuter.bucketStarts,
-    commuter.bucketOpenMins,
-  );
-  const start = commuter.bucketStarts[c.bucket];
-  const end =
-    c.bucket < commuter.windowsPerDay - 1
-      ? commuter.bucketStarts[c.bucket + 1]
-      : DIG_DAY_MIN;
-  const length = end - start;
-  return {
-    open: c.open,
-    openFrac: commuter.bucketOpenMins[c.bucket] / length,
-    marker: Math.max(0, Math.min(1, (c.minute - start) / length)),
-  };
-}
-
 /** "1h 12m" until the current open phase closes. */
 export function phaseClosesCountdown(nowMs: number = feedingNowMs()): string {
   return formatLeft(Math.max(0, phaseClosesAtMs(nowMs) - nowMs));

@@ -1,7 +1,10 @@
 // The Rosie hero the sign-in and handle screens share (SupaAuth, then
-// UsernameSetup): her frame, the hero's vertical spend around her, and the
-// arithmetic that sizes her. One module, so the two scenes of the same
-// storybook flow land her on the same points. (2026-10-04)
+// UsernameSetup): her frame, the hero's vertical spend around her, the
+// arithmetic that sizes her and the measuring that feeds it. One module, so
+// the two scenes of the same storybook flow land her on the same points.
+// (2026-10-04)
+import { useState } from "react";
+import { useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { ART_SIZE, SPACE } from "@/constants/theme";
 
 // Rosie's own frame: idle_1.png is 370×383 with no @2x, so these are points.
@@ -33,4 +36,37 @@ export function fitRosieHeight({
 }): number {
 	const spare = sceneH - (HERO_PAD_TOP + HERO_PAD_BOTTOM + ROSIE_GAP + wordsH + cardH);
 	return Math.floor(Math.min(ROSIE_ART.height, Math.max(ART_SIZE.portrait, spare)));
+}
+
+/**
+ * The measured half of the fit. The words and the card start at the screen's
+ * token-summed guesses (so the first frame is already fitted) and report their
+ * real heights as they lay out, which re-fits her for Dynamic Type, the email
+ * form or an error line. `insets` are the screen's safe areas; wire
+ * `onWordsLayout` to the words block and `onCardLayout` to the card's wrapper.
+ */
+export function useRosieFit({
+	insets,
+	wordsGuess,
+	cardGuess,
+}: {
+	insets: { top: number; bottom: number };
+	wordsGuess: number;
+	cardGuess: number;
+}): {
+	rosieH: number;
+	onWordsLayout: (e: LayoutChangeEvent) => void;
+	onCardLayout: (e: LayoutChangeEvent) => void;
+} {
+	const { height: windowH } = useWindowDimensions();
+	const [wordsH, setWordsH] = useState(wordsGuess);
+	const [cardH, setCardH] = useState(cardGuess);
+	const rosieH = fitRosieHeight({
+		sceneH: windowH - insets.top - insets.bottom,
+		wordsH,
+		cardH,
+	});
+	const onWordsLayout = (e: LayoutChangeEvent) => setWordsH(e.nativeEvent.layout.height);
+	const onCardLayout = (e: LayoutChangeEvent) => setCardH(e.nativeEvent.layout.height);
+	return { rosieH, onWordsLayout, onCardLayout };
 }

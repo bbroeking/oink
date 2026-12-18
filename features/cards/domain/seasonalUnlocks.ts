@@ -1,3 +1,5 @@
+import type { CardFinish } from "./catalog";
+
 export const SEASONAL_CARD_SET_KEY = /^[a-z0-9]+(?:_[a-z0-9]+)*_v[1-9][0-9]*$/;
 export const SEASONAL_CARD_ID = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
 export const SEASONAL_ITEM_ID = SEASONAL_CARD_ID;
@@ -21,7 +23,7 @@ export interface SeasonalCardManifest {
 
 export interface SeasonalPackCard {
 	cardId: string;
-	finish: "standard" | "foil" | "living";
+	finish: CardFinish;
 }
 
 export interface SeasonalPackGrant {

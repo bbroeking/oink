@@ -73,16 +73,14 @@ export interface RootingOutcome {
   credited: number;
   truffles: number;
   // You minted an extra "echo" truffle because a crewmate dug earlier this
-  // feeding. Server-authoritative (`r.echo` = the function's my_echo) when the
-  // migration is pushed; falls back to echo_names being non-empty for an
-  // un-pushed server. Note echo can be TRUE with an empty echoNames — the +1
-  // only needs a crewmate to have SUBMITTED, while echoNames lists only those
-  // who also MINTED — so the receipt copy handles the names-empty case.
+  // feeding. Server-authoritative (`r.echo` = the function's my_echo). Note
+  // echo can be TRUE with an empty echoNames — the +1 only needs a crewmate to
+  // have SUBMITTED, while echoNames lists only those who also MINTED — so the
+  // receipt copy handles the names-empty case.
   echo: boolean;
   echoNames?: string[];
-  // A blessing rode with this dig and minted +1 (blessed_dig). Server-
-  // authoritative (`r.blessed`) when pushed; falls back to the session's
-  // open-time blessing so the line still shows against an un-pushed server.
+  // A blessing rode with this dig and minted +1 (blessed_dig).
+  // Server-authoritative (`r.blessed`).
   blessed: boolean;
   milestone?: { threshold: number; title_id: string } | null;
   // The unique relic this dig surfaced (null unless one was carried + claimed).
@@ -157,11 +155,11 @@ type SubmitPayload = {
   credited: string[];
   truffles: number;
   echo_names: string[];
-  // Added by 20260755000000_receipt_mint_breakdown — the function's own
-  // my_echo / blessed flags, so the receipt can account for every minted
-  // truffle. Optional here: an un-pushed server simply omits them (fail-soft).
-  echo?: boolean;
-  blessed?: boolean;
+  // The function's own my_echo / blessed flags, so the receipt can account for
+  // every minted truffle. Every receipt carries both: the classic and the Snout
+  // Deep cores have emitted them since 20260755000000_receipt_mint_breakdown.
+  echo: boolean;
+  blessed: boolean;
   drain_total: number;
   milestone: { threshold: number; title_id: string } | null;
   unique_found?: { id: string; new: boolean; found_count: number } | null;
@@ -182,16 +180,13 @@ type SubmitPayload = {
   satchel?: SatchelRoll | null;
 };
 
-function toRootingOutcome(
-  r: SubmitPayload,
-  fallbackBlessed: boolean,
-): RootingOutcome {
+function toRootingOutcome(r: SubmitPayload): RootingOutcome {
   const outcome: RootingOutcome = {
     drain: r.drain_total,
     credited: r.credited?.length ?? 0,
     truffles: r.truffles,
-    echo: r.echo ?? (r.echo_names?.length ?? 0) > 0,
-    blessed: r.blessed ?? fallbackBlessed,
+    echo: r.echo === true,
+    blessed: r.blessed === true,
     echoNames: r.echo_names,
     milestone: r.milestone,
     uniqueFound: r.unique_found ?? null,
@@ -463,7 +458,7 @@ export function useRooting() {
           return { ok: false, reason: "account_changed" };
         }
         if (receipt.ok) {
-          setRecoveredOutcome(toRootingOutcome(receipt, false));
+          setRecoveredOutcome(toRootingOutcome(receipt));
           setRecoveredWindowIndex(r.window_index);
           setRecoveredUserId(openingUid);
           if (openingUid) await markFirstRealDig(openingUid);
@@ -600,7 +595,7 @@ export function useRooting() {
         setPendingSubmission(null);
         return { ok: false, reason: result.reason };
       }
-      const outcome = toRootingOutcome(result, false);
+      const outcome = toRootingOutcome(result);
       setPendingSubmission(null);
       setRecoveredOutcome(outcome);
       setRecoveredWindowIndex(pending.windowIndex);
@@ -790,19 +785,17 @@ export function useRooting() {
   // The mid-dig log sync (every 5th action and on background): the server
   // ties an abandoned dig at this log when the window closes. Fire-and-forget
   // and fail-soft — a missed sync only means the close cron ties an older log.
+  // rpcAction never rejects (a failure is its { ok: false } result), so the
+  // result is simply ignored.
   const syncRooting = useCallback(
     async (layer: number, actions: string[], finds: string[]): Promise<void> => {
       if (!session || session.mode !== "snout_deep" || session.practice) return;
-      try {
-        await rpcAction("sync_rooting", {
-          p_window_index: session.windowIndex,
-          p_layer: layer,
-          p_actions: actions,
-          p_finds: finds,
-        });
-      } catch {
-        // best-effort
-      }
+      await rpcAction("sync_rooting", {
+        p_window_index: session.windowIndex,
+        p_layer: layer,
+        p_actions: actions,
+        p_finds: finds,
+      });
     },
     [session],
   );

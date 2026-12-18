@@ -62,6 +62,7 @@ import {
 	MOTION_DURATION,
 	useMotionPolicy,
 } from "@/hooks/useMotionPolicy";
+import { boxWobble } from "@/utils/motionRecipes";
 
 // Rosie herself (her real sprite frame) — NOT the legacy soft-shaded
 // assets/images/pig.png, which reads as a different pig entirely.
@@ -310,29 +311,7 @@ function BetaGiftReveal({
 			wobble.setValue(0);
 			return;
 		}
-		const loop = RNAnimated.loop(
-			RNAnimated.sequence([
-				RNAnimated.timing(wobble, {
-					toValue: 1,
-					duration: 220,
-					easing: Easing.inOut(Easing.quad),
-					useNativeDriver: true,
-				}),
-				RNAnimated.timing(wobble, {
-					toValue: -1,
-					duration: 440,
-					easing: Easing.inOut(Easing.quad),
-					useNativeDriver: true,
-				}),
-				RNAnimated.timing(wobble, {
-					toValue: 0,
-					duration: 220,
-					easing: Easing.inOut(Easing.quad),
-					useNativeDriver: true,
-				}),
-				RNAnimated.delay(600),
-			])
-		);
+		const loop = boxWobble(wobble);
 		loop.start();
 		return () => loop.stop();
 	}, [opened, wobble, motionPolicy.allowDecorativeMotion]);

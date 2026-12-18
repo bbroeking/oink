@@ -8,7 +8,7 @@
 import { rpc, rpcAction, RpcResult } from "./rpc";
 import { supabase } from "./supabase";
 import { nonneg, coerceIntArray } from "./jsonb";
-import type { TitlePlacement } from "@/constants/title_types";
+import type { TitleLabel } from "@/constants/title_types";
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -180,7 +180,7 @@ export interface RosterProfile {
 	hatId: string | null;
 	bowId: string | null;
 	wallowCount: number;
-	title: { name: string; placement: TitlePlacement } | null;
+	title: TitleLabel | null;
 }
 
 export async function fetchMemberProfiles(
@@ -196,10 +196,7 @@ export async function fetchMemberProfiles(
 		active_hat_id: string | null;
 		active_bow_id?: string | null;
 		wallow_count?: number | null;
-		active_title?:
-			| { name: string; placement: TitlePlacement }
-			| { name: string; placement: TitlePlacement }[]
-			| null;
+		active_title?: TitleLabel | TitleLabel[] | null;
 	};
 	let rows = (rich.data as Row[] | null) ?? [];
 	if (rich.error) {

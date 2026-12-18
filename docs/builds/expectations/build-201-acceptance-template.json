@@ -25,6 +25,13 @@
    "notes": ""
   },
   {
+   "id": "upgrade-from-1-2",
+   "area": "Core",
+   "check": "Upgrade from the App Store's 1.2 (the public path: install 1.2 from the App Store, sign in, then install 201 from TestFlight over it) keeps the account, pig, Satchel and owned items; The Feast is the live season; What's new shows once.",
+   "result": "pending",
+   "notes": ""
+  },
+  {
    "id": "market-fan-row",
    "area": "Market",
    "check": "Barn button + shows a Market row reading \"new here? · buy, sell, swap\" until onboarding is done.",

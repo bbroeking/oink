@@ -2,7 +2,7 @@ import React from "react";
 import { View, StyleSheet } from "react-native";
 import { SPACE } from "@/constants/theme";
 import { Tag, type ChipTone } from "@/components/ui/Chip";
-import type { AbilityRecipe, StatKey } from "@/utils/expedition";
+import type { AbilityRecipe, StatKey, StatValues } from "@/utils/expedition";
 
 // Tiny labelled stat pips — the at-a-glance "what does this do" for a gear row or
 // a Trick card. Bonk / Cushion / Sparkle, each a read-only `Tag` capsule in its
@@ -17,7 +17,7 @@ const FAMILY_TONE: Record<StatKey, ChipTone> = {
 	sparkle: "sun",
 };
 
-type Pips = { bonk: number; cushion: number; sparkle: number };
+type Pips = StatValues;
 
 const FAMILY_LABEL: Record<StatKey, string> = {
 	bonk: "Bonk",

@@ -5,7 +5,7 @@ import type { AudioPlayer } from "expo-audio";
 import * as Haptics from "expo-haptics";
 import { isMuted, subscribeMuted } from "@/utils/sound";
 import { createMoteSensoryController, DEFAULT_MOTE_SENSORY, MOTE_SENSORY_STORAGE_KEY, parseMoteSensorySettings, type MoteSensorySettings } from "./moteMachineSensory";
-import type { MoteCue } from "./moteMachineTiming";
+import type { MoteCue, MoteHaptic } from "./moteMachineTiming";
 
 const SOURCES: Record<MoteCue, number> = {
   room_tone: require("../../assets/sounds/mote-machine/room_tone.wav"),
@@ -69,7 +69,7 @@ function createNativeDriver() {
         if (token === generation && !isMuted()) player.play();
       }).catch(() => {});
     },
-    haptic(kind: "light" | "medium" | "success") {
+    haptic(kind: MoteHaptic) {
       const promise = kind === "success"
         ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
         : Haptics.impactAsync(kind === "medium" ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light);
@@ -78,7 +78,7 @@ function createNativeDriver() {
     pause,
     release() {
       pause();
-      for (const player of players.values()) { try { player.remove(); } catch {} }
+      for (const player of players.values()) { try { player.remove(); } catch { /* the native player may already be released */ } }
       players.clear();
     },
   };

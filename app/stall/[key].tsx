@@ -40,7 +40,7 @@ import { markStallVisited } from "@/hooks/useStallOnboarding";
 import { useShopCatalog } from "@/hooks/useShopCatalog";
 import { columnForCategory } from "@/constants/slots";
 import { CHROME_TYPE_CAP, PAGE_PAD } from "@/constants/theme";
-import { equipCosmetic } from "@/utils/cosmetics";
+import { equipCosmetic, type BuyHatResult } from "@/utils/cosmetics";
 import { rpc } from "@/utils/rpc";
 import { cardTapAction } from "@/utils/shopShelves";
 import { stallBuyCopy, type ShelfItem } from "@/utils/seasonalShelf";
@@ -52,16 +52,8 @@ const equipSound = require("../../assets/sounds/equip.mp3");
 /** Where the buy burst fires when the tile's measured centre is missing. */
 const FALLBACK_BURST = { x: 200, y: 400 };
 
-type BuyResult = {
-	ok: boolean;
-	reason?: string;
-	need?: number;
-	have?: number;
-	remaining?: number;
-};
-
 /** A refused buy, in the store's words. */
-function refusal(r: BuyResult): { title: string; text: string } {
+function refusal(r: BuyHatResult): { title: string; text: string } {
 	switch (r.reason) {
 		case "insufficient":
 			return {
@@ -130,7 +122,9 @@ export default function StallScreen() {
 		try {
 			equipPlayer.seekTo(0);
 			equipPlayer.play();
-		} catch {}
+		} catch {
+			// Sound is cosmetic: a native audio failure must not break the screen.
+		}
 		const update = await equipCosmetic(itemId, category);
 		catalog.patchActiveIds(update);
 		if (offLine && "active_costume_id" in update) showToast({ tone: "info", title: offLine });
@@ -139,14 +133,16 @@ export default function StallScreen() {
 	const handleBuy = async (item: ShelfItem) => {
 		if (busyId || !open) return;
 		setBusyId(item.id);
-		const r = await rpc<BuyResult>("buy_hat", { target_hat_id: item.id });
+		const r = await rpc<BuyHatResult>("buy_hat", { target_hat_id: item.id });
 		setBusyId(null);
 		if (!r || !r.ok) {
 			Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
 			try {
 				deniedPlayer.seekTo(0);
 				deniedPlayer.play();
-			} catch {}
+			} catch {
+				// Sound is cosmetic: a native audio failure must not break the screen.
+			}
 			showPurchaseToast({ type: "fail", ...(r ? refusal(r) : refusal({ ok: false })) });
 			if (r?.reason === "not_in_window") void stall.refresh();
 			return;

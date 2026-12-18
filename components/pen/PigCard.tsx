@@ -20,7 +20,7 @@ const CARD_PIG = 116;
 /** The nameplate — wide enough for the longest name. */
 const NAMEPLATE_MIN_W = 104;
 
-type Job = "home" | "pen" | "out";
+type Job = PigCardState["job"];
 
 interface Props {
 	state: PigCardState;

@@ -26,17 +26,11 @@ import {
 } from "@/constants/errands";
 import { isSatchelFindId, satchelFind, type SatchelFindId } from "@/constants/satchel";
 import { createConfigCell } from "@/utils/configCell";
+import { rpcAction } from "@/utils/lazyRpc";
 import { PIG_IDS, isPigId, pigDefinition, pigPronouns, type PigId } from "@/utils/pigs";
 import type { RewardItem } from "@/utils/rewardReturn";
 import type { RpcResult } from "@/utils/rpc";
-
-function rpcAction<T = Record<string, never>>(
-	name: string,
-	params?: Record<string, unknown>,
-): Promise<RpcResult<T>> {
-	const { rpcAction: call } = require("@/utils/rpc") as typeof import("@/utils/rpc");
-	return call<T>(name, params);
-}
+import { newSwapNonce } from "@/utils/satchel";
 
 // ── Tuning cell ──────────────────────────────────────────────────────────────
 
@@ -52,7 +46,7 @@ function pip(v: unknown, fallback: ErrandPip): ErrandPip {
 
 function weights(v: unknown, fallback: [number, number, number]): [number, number, number] {
 	if (!Array.isArray(v) || v.length !== 3) return fallback;
-	const out = v.map((w, i) => num(w, fallback[i], 0, 1000));
+	const out = v.map((w: unknown, i) => num(w, fallback[i], 0, 1000));
 	return [out[0], out[1], out[2]];
 }
 
@@ -236,7 +230,6 @@ export interface HomecomingCopy {
 	primaryLabel: string;
 	secondaryLabel?: string;
 	grantedLine: string;
-	/** What the primary does. */
 	primaryAction: "give" | "keep";
 }
 
@@ -505,16 +498,6 @@ export async function fetchHostPigAway(
 	};
 }
 
-/** A v4-SHAPED uuid from Math.random — an idempotency key, not a secret
- *  (the same reasoning as utils/satchel's newSwapNonce). */
-export function newErrandNonce(): string {
-	const hex = "0123456789abcdef";
-	let out = "";
-	for (let i = 0; i < 36; i++) {
-		if (i === 8 || i === 13 || i === 18 || i === 23) out += "-";
-		else if (i === 14) out += "4";
-		else if (i === 19) out += hex[8 + Math.floor(Math.random() * 4)];
-		else out += hex[Math.floor(Math.random() * 16)];
-	}
-	return out;
-}
+/** The swap's v4-shaped idempotency key (utils/satchel's newSwapNonce), the
+ *  one minter the Market and the Trader alias too. */
+export const newErrandNonce = newSwapNonce;

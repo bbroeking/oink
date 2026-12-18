@@ -1,14 +1,27 @@
 // This week's quests — the weekly bounties (my_weekly_bounties) as the Pass
-// panel prints them, plus the claim. The same RPCs BountyBoard/BountyCard call;
-// owned by the screen so the panel renders from data and stays testable.
+// panel prints them, plus the claim; owned by the screen so the panel renders
+// from data and stays testable.
 
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router/react-navigation";
 import * as Haptics from "expo-haptics";
 import { rpc } from "@/utils/rpc";
-import type { WeeklyBounty } from "@/components/BountyCard";
 
-export type { WeeklyBounty };
+export interface WeeklyBounty {
+	code: string;
+	// Original rotation slot identity — immutable per week. Differs
+	// from `code` when the user has rerolled this slot.
+	slot_code: string;
+	// True if the user has already used their one reroll on this
+	// slot this week (the visible `code` is the replacement).
+	rerolled: boolean;
+	name: string;
+	description: string;
+	goal: number;
+	progress: number;
+	reward_snouts: number;
+	claimed: boolean;
+}
 
 export interface WeeklyQuests {
 	/** null until the first read lands; [] when the week has none (pre-migration). */

@@ -1,4 +1,7 @@
-export type SeasonalTradeFinish = "standard" | "foil" | "living";
+import type { CardFinish } from "./catalog";
+
+/** A traded copy is matched by its exact finish, from the card vocabulary. */
+export type SeasonalTradeFinish = CardFinish;
 
 export interface SeasonalTradeAsset {
 	cardId: string;
@@ -91,8 +94,8 @@ const pairKey = (a: string, b: string): string => [a, b].sort().join("::");
 const cloneAsset = (asset: SeasonalTradeAsset): SeasonalTradeAsset => ({ ...asset });
 const freezeReceipt = (receipt: SeasonalTradeReceipt): SeasonalTradeReceipt => Object.freeze({
 	...receipt,
-	participants: Object.freeze([...receipt.participants]) as unknown as readonly [string, string],
-	transfers: Object.freeze(receipt.transfers.map((transfer) => Object.freeze({ ...transfer, asset: Object.freeze(cloneAsset(transfer.asset)) }))) as unknown as SeasonalTradeReceipt["transfers"],
+	participants: Object.freeze<readonly [string, string]>([...receipt.participants]),
+	transfers: Object.freeze(receipt.transfers.map((transfer) => Object.freeze({ ...transfer, asset: Object.freeze(cloneAsset(transfer.asset)) }))) as SeasonalTradeReceipt["transfers"],
 	cosmeticGrants: Object.freeze(receipt.cosmeticGrants.map((grant) => Object.freeze({ ...grant }))),
 });
 
@@ -345,8 +348,8 @@ function storedAsset(state: SeasonalTradingState, value: unknown): SeasonalTrade
 	const finish = row.finish;
 	const quantity = row.quantity;
 	if (typeof finish !== "string" || !FINISHES.includes(finish as SeasonalTradeFinish)) throw new Error("Malformed stored trade finish");
-	if (!Number.isSafeInteger(quantity) || (quantity as number) < 1) throw new Error("Malformed stored trade quantity");
-	const asset = { cardId, finish: finish as SeasonalTradeFinish, quantity: quantity as number };
+	if (typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1) throw new Error("Malformed stored trade quantity");
+	const asset = { cardId, finish: finish as SeasonalTradeFinish, quantity };
 	assertAsset(state, asset);
 	return asset;
 }
@@ -357,10 +360,10 @@ function parseStoredReceipt(state: SeasonalTradingState, value: unknown, priorCo
 	const tradeId = storedString(row.tradeId, "trade id");
 	const seedId = storedString(row.seedId, "seed id");
 	const setKey = storedString(row.setKey, "set key");
-	if (!Number.isSafeInteger(row.revision) || (row.revision as number) < 1) throw new Error("Malformed stored trade revision");
-	if (!Number.isSafeInteger(row.completedAt) || (row.completedAt as number) < 0 || (row.completedAt as number) < priorCompletedAt) throw new Error("Malformed or unordered stored trade completion time");
+	if (typeof row.revision !== "number" || !Number.isSafeInteger(row.revision) || row.revision < 1) throw new Error("Malformed stored trade revision");
+	if (typeof row.completedAt !== "number" || !Number.isSafeInteger(row.completedAt) || row.completedAt < 0 || row.completedAt < priorCompletedAt) throw new Error("Malformed or unordered stored trade completion time");
 	if (!Array.isArray(row.participants) || row.participants.length !== 2) throw new Error("Malformed stored trade participants");
-	const participants = row.participants.map((participant) => storedString(participant, "participant")) as [string, string];
+	const participants = row.participants.map((participant: unknown) => storedString(participant, "participant")) as [string, string];
 	if (participants[0] === participants[1]) throw new Error("Malformed stored trade participants");
 	participants.forEach((participant) => requireParticipant(state, participant));
 	if (!Array.isArray(row.transfers) || row.transfers.length !== 2) throw new Error("Malformed stored trade transfers");
@@ -370,7 +373,7 @@ function parseStoredReceipt(state: SeasonalTradingState, value: unknown, priorCo
 	};
 	const transfers: SeasonalTradeReceipt["transfers"] = [parseTransfer(row.transfers[0]), parseTransfer(row.transfers[1])];
 	if (!Array.isArray(row.cosmeticGrants)) throw new Error("Malformed stored trade cosmetic grants");
-	const cosmeticGrants = row.cosmeticGrants.map((value) => {
+	const cosmeticGrants = row.cosmeticGrants.map((value: unknown) => {
 		const grant = asRecord(value, "cosmetic grant");
 		const playerId = storedString(grant.playerId, "grant player");
 		const cardId = storedString(grant.cardId, "grant card");
@@ -378,7 +381,7 @@ function parseStoredReceipt(state: SeasonalTradingState, value: unknown, priorCo
 		if (!participants.includes(playerId) || state.cards[cardId]?.cosmeticId !== cosmeticId) throw new Error("Malformed stored trade cosmetic grant mapping");
 		return { playerId, cardId, cosmeticId };
 	});
-	return { receiptId, tradeId, seedId, setKey, revision: row.revision as number, participants, transfers, cosmeticGrants, completedAt: row.completedAt as number };
+	return { receiptId, tradeId, seedId, setKey, revision: row.revision, participants, transfers, cosmeticGrants, completedAt: row.completedAt };
 }
 
 /** Rebuilds a local demo from app-prepared receipts; this is not authentication or production authority. */

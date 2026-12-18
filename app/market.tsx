@@ -57,7 +57,13 @@ import {
 	type PostDraft,
 } from "@/components/market/MarketSheets";
 import { ReceiptStack, keepReceipt, useReceipts, type PushOpts } from "@/components/market/ReceiptStack";
-import { MARKET_MOMENT_KEYS, MARKET_ONBOARDED_KEY, MARKET_TUNING, wanderingHome } from "@/constants/market";
+import {
+	MARKET_MOMENT_KEYS,
+	MARKET_ONBOARDED_KEY,
+	MARKET_TUNING,
+	wanderingHome,
+	type MarketSide,
+} from "@/constants/market";
 import {
 	LOST_ANSWER,
 	firstStepsCard,
@@ -465,7 +471,7 @@ export default function MarketScreen() {
 		[cancelPendingPost],
 	);
 	const openPost = useCallback(
-		(side: "sell" | "buy" | "swap", id: SatchelFindId) => {
+		(side: MarketSide, id: SatchelFindId) => {
 			if (!state) return;
 			const next = newDraft(state, side, id, draft);
 			cancelPendingPost();

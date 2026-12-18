@@ -290,7 +290,7 @@ export function restoreLocalCardAuthority(value: unknown): LocalCardAuthoritySta
   for (const [cardId, values] of Object.entries(candidate.finishes)) {
     if (
       !knownCardIds.has(cardId) || !Array.isArray(values) ||
-      values.some((finish) => !finishes.includes(finish as CardFinish)) || new Set(values).size !== values.length ||
+      values.some((finish: unknown) => !finishes.includes(finish as CardFinish)) || new Set(values).size !== values.length ||
       (values.length > 0 && !(candidate.copies[cardId] > 0))
     ) return createLocalCardAuthority();
   }

@@ -6,9 +6,45 @@
 // tap through to it. Extracted from app/_layout's inline normalizer so the
 // threading (announcement row → event carrying its route) is unit-testable.
 // The Barn-visit fold the modal draws lives here too, for the same reason.
+// So does WhileAwayEvent, the union the modal renders, so this module never
+// imports from components/.
 
 import { routeForScreen } from "./notificationRouting";
-import type { WhileAwayEvent } from "@/components/WhileAwayModal";
+
+// Discriminated union — blessings + curses + trades + system
+// announcements all surface in the same launch modal so the player
+// gets ONE "what landed" moment instead of N separate ones. (Trades
+// aren't rituals and system announcements aren't either, so this is
+// named for the modal — "what landed while away" — not "rituals".)
+export type WhileAwayEvent =
+	| { source: "blessing"; kind: string; from: string | null }
+	| { source: "curse"; kind: string; from: string | null }
+	| { source: "trade_fulfilled"; amount: number; from: string | null }
+	| {
+			source: "sounder";
+			messageId: string;
+			from: string | null;
+			crewName: string;
+			body: string;
+	  }
+	| {
+			source: "system";
+			announcementId: number;
+			// The announcement's kind (`barn_visit`, `trough_nudge`, …). Optional
+			// so a caller that predates it still type-checks; the recap folds a
+			// run of plain `barn_visit` rows into one (groupBarnVisits, below).
+			kind?: string;
+			title: string;
+			body: string;
+			// Deep-link target for a tap-through, or null when the announcement
+			// has no destination (e.g. an admin note) — such rows stay
+			// non-pressable so there's no dead affordance. Set by
+			// systemAnnouncementRoute(), below.
+			route?: string | null;
+			// Member visit notes carry a commissioned sticker. Unknown ids fail
+			// soft to the normal barn star while old binaries roll forward.
+			emoteId?: string | null;
+	  };
 
 // A raw row as returned by the `my_unseen_announcements` RPC.
 export type SystemAnnouncementRow = {

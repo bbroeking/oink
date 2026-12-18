@@ -28,21 +28,11 @@ import {
 	type AvatarSize,
 } from "@/constants/theme";
 import { Glyph, type GlyphName } from "./Glyph";
+import type { StickerFill } from "./Sticker";
 
 /** The pastel fills an avatar frame may wear — the Sticker fill vocabulary. */
 export type AvatarFill =
-	| "paper"
-	| "cream"
-	| "cream2"
-	| "bark"
-	| "rose"
-	| "roseDeep"
-	| "sky"
-	| "sage"
-	| "sun"
-	| "lilac"
-	| "lilacDeep"
-	| "peach"
+	| StickerFill
 	// The blessing / curse surface pair. Not part of the twelve-fill Sticker
 	// vocabulary — they are the effect domain's own surfaces — but an avatar is
 	// exactly where a blessing has to read apart from a curse before its glyph

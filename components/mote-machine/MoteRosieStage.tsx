@@ -2,6 +2,7 @@ import React, { isValidElement, useEffect, useRef, useState, type ReactNode } fr
 import { StyleSheet, View } from "react-native";
 import { ART_SIZE } from "@/constants/theme";
 import { PigStage } from "@/components/ui/PigStage";
+import type SwipeElement from "@/components/SwipeElement";
 import type { PigAnimation, PigMood, PigReactionKind } from "@/components/ui/pigRendererContract";
 import { useHabitatPigConsumer } from "@/hooks/useHabitatPigBridge";
 import { MOTE_TIMING, type MotePresentationOutcome } from "./moteMachineTiming";
@@ -30,11 +31,15 @@ export function resolveMoteRosiePerformance(beat: MoteRosieBeat, outcome: MotePr
   return { authored, fallback, animation: fallback === "jump" ? "jump" : fallback === "happy" ? "happy" : "idle" };
 }
 
-function playerPigProps(node: ReactNode): Record<string, unknown> | null {
+// The Home pig published through the habitat bridge is a SwipeElement; it is
+// recognised by its `restingAnim` + `pigId` props.
+type PlayerPigProps = Partial<React.ComponentProps<typeof SwipeElement>>;
+
+function playerPigProps(node: ReactNode): PlayerPigProps | null {
   if (Array.isArray(node)) { for (const child of node) { const found = playerPigProps(child); if (found) return found; } return null; }
   if (!isValidElement(node)) return null;
   const props = node.props as Record<string, unknown>;
-  if ("restingAnim" in props && "pigId" in props) return props;
+  if ("restingAnim" in props && "pigId" in props) return node.props as PlayerPigProps;
   return playerPigProps(props.children as ReactNode);
 }
 
@@ -72,12 +77,13 @@ export function MoteRosieStage({ phase, outcome, receiptId, newlyUnlocked, repla
   const player = playerPigProps(bridge.presentation);
   const restingAnim = player?.restingAnim;
   const pigMood: PigMood = restingAnim === "happy" || restingAnim === "sad" || restingAnim === "tired" ? restingAnim : "content";
-  const content = <PigStage pigId={(player?.pigId as "rosie") ?? "rosie"} pigAnimation={performance.animation}
+  const content = <PigStage pigId={player?.pigId ?? "rosie"} pigAnimation={performance.animation}
     pigMood={pigMood} pigReaction={reaction} pigFrozen={reduceMotion} pigFrameIdx={0} active={active}
-    equipped={player?.equipped as never} equippedBow={player?.equippedBow as never}
-    equippedGlasses={player?.equippedGlasses as never} equippedMask={player?.equippedMask as never}
-    equippedNeck={player?.equippedNeck as never} equippedAura={player?.equippedAura as never}
-    equippedHeld={player?.equippedHeld as never} prestigeLevel={player?.prestigeLevel as number | undefined} />;
+    equipped={player?.equipped} equippedBow={player?.equippedBow}
+    equippedGlasses={player?.equippedGlasses} equippedMask={player?.equippedMask}
+    equippedNeck={player?.equippedNeck} equippedAura={player?.equippedAura}
+    equippedHeld={player?.equippedHeld} equippedCostume={player?.equippedCostume}
+    prestigeLevel={player?.prestigeLevel} />;
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     testID="mote-rosie-stage" style={styles.safeZone} data-authored-reaction={performance.authored ?? "none"}>
     <View style={styles.scaledPig}>{content}</View>

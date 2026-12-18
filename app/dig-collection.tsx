@@ -34,7 +34,7 @@ import { LoadingBeat } from "../components/ui/EmptyState";
 import { Sticker } from "../components/ui/Sticker";
 import { ListRow } from "../components/ui/ListRow";
 import { T } from "../components/ui/Text";
-import { UNIQUE_POOL, UNIQUE_IMAGES } from "@/constants/uniques";
+import { UNIQUE_POOL, UNIQUE_IMAGES, type UniqueDef } from "@/constants/uniques";
 import { fetchMyUniques, type MyUnique } from "@/utils/uniques";
 import { FIELD_GUIDE_ENTRIES, type FieldGuideEntry } from "@/constants/fieldGuide";
 import {
@@ -180,7 +180,7 @@ function RelicCell({
 	mine,
 	index,
 }: {
-	def: { id: string; name: string; story: string };
+	def: UniqueDef;
 	mine: MyUnique | null;
 	index: number;
 }) {

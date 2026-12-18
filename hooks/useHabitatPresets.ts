@@ -279,5 +279,3 @@ export function useHabitatPresets(
     },
   };
 }
-
-export type PresetActivationResult = HabitatSnapshot;

@@ -14,8 +14,8 @@ import { useEffect, useRef, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import {
+	barnSlotWord,
 	HABITAT_CATALOG_BY_ID,
-	HABITAT_POSITION_META,
 	habitatItemAsset,
 } from "@/constants/habitat";
 import { ART_SIZE, RADII, SPACE, TILT } from "@/constants/theme";
@@ -32,19 +32,7 @@ import {
 } from "@/components/ui";
 import type { ClaimResult } from "@/hooks/useSeason";
 import type { TierRow } from "@/utils/seasonPass";
-import type { HabitatCategory } from "@/utils/habitat";
 import { rewardHabitatItemId } from "@/utils/rewardArt";
-
-// The Barn spot a furnishing category hangs in, in the words the Barn editor
-// uses for that spot (HABITAT_POSITION_META labels, lower-cased for the pill).
-// floor_decor has two spots; the pill says the plainer "floor".
-function barnSlotWord(category: HabitatCategory): string {
-	if (category === "floor_decor") return "floor";
-	const entry = Object.values(HABITAT_POSITION_META).find(
-		(meta) => meta.category === category
-	);
-	return (entry?.label ?? "barn").toLowerCase();
-}
 
 interface Props {
 	open: boolean;

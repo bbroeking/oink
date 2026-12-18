@@ -71,7 +71,7 @@ import { useRitualPresentationFor } from "@/hooks/useRitualPresentation";
 import type { PigFx } from "@/constants/ritualFx";
 import { ConfettiBurst, type ConfettiBurstHandle } from "@/components/ui/ConfettiBurst";
 import { PigRestTempoProvider } from "@/components/ui/PigRestingPose";
-import { PIG_BARN_REST_TEMPO } from "@/components/ui/pigRendererContract";
+import { PIG_BARN_REST_TEMPO, type PigFacing } from "@/components/ui/pigRendererContract";
 import { remainingMs } from "@/utils/duration";
 import {
 	AdaptiveModalScaffold,
@@ -872,11 +872,6 @@ function BarnVisitSession({
 				queuedTap.current = false;
 				schedule(() => void tickle(), 0, token);
 			}
-		} else if (r.reason === "tired" || r.reason === "no_tickles") {
-			// Neither reason is spoken by today's server (tickle_at_barn has no
-			// 'tired' branch at all); they are kept for a pre-20260646 build,
-			// where they meant the same thing the cap does now.
-			tireOut();
 		} else if (r.reason === "cooldown") {
 			// `cooldown` is the server's ONE word for two different refusals —
 			// tickle_at_barn returns `{ok:false, error:'cooldown', next_at}` both
@@ -1835,7 +1830,7 @@ function TapPig({
 	mood: "content" | "happy" | "tired";
 	/** Which way the pig turns to look: the guest right, the host left, so
 	 *  the two face each other (PigStage's three-quarter turn). */
-	facing?: "left" | "right";
+	facing?: PigFacing;
 	/** The host's tickles are spent: the press still lands (it wobbles the tag)
 	 *  but the screen reader hears it as disabled. */
 	spent?: boolean;

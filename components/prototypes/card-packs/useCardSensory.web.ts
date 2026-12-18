@@ -1,14 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
 import { Asset } from "expo-asset";
 import { isMuted, subscribeMuted } from "@/utils/sound";
+import type { CardSensoryCue, CardSensoryOptions } from "./cardSensoryTypes";
 
-export type CardSensoryCue = "pickup" | "tear" | "reveal" | "receipt" | "inspect";
-export interface CardSensoryOptions {
-  soundEnabled: boolean;
-  hapticsEnabled: boolean;
-  reduceMotion: boolean;
-  active: boolean;
-}
+export type { CardSensoryCue, CardSensoryOptions };
 
 // Same temporary material/UI mapping as native. No synthesized pig voice.
 const SOURCES: Record<CardSensoryCue, number | string> = {
@@ -38,7 +33,7 @@ export function useCardSensory(options: CardSensoryOptions) {
     generation.current += 1;
     for (const element of audio.current.values()) {
       element.pause();
-      try { element.currentTime = 0; } catch {}
+      try { element.currentTime = 0; } catch { /* older engines refuse a seek before media metadata loads */ }
     }
   }, []);
 
@@ -49,7 +44,7 @@ export function useCardSensory(options: CardSensoryOptions) {
     if (!element) return;
     const token = ++generation.current;
     element.pause();
-    try { element.currentTime = 0; } catch {}
+    try { element.currentTime = 0; } catch { /* older engines refuse a seek before media metadata loads */ }
     const play = element.play();
     void play.then(() => {
       const latest = settings.current;

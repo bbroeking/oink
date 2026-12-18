@@ -124,7 +124,7 @@ describe("cushion gating at the Bramble (segment 8)", () => {
 		// Walk to the Gate Snail (segment 3).
 		s = settle(withElapsed(s, 8), T0).state;
 		expect(s.wallEnemyId).toBe("gate_snail");
-		s = clearWall(s); // clear it
+		s = clearWall(s);
 		expect(s.bestiary.gate_snail).toBe("defeated");
 		// Walk to the Puddle Toad (segment 6).
 		s = settle(withElapsed(s, 8), T0).state;

@@ -85,6 +85,9 @@ export interface NextReward {
 // A tier's visual/claim state on a track.
 export type TierState = "claimed" | "ready" | "locked";
 
+// How many of a track's reward tiers sit in each state: the stats pills' tally.
+export type TierStats = Record<TierState, number>;
+
 // ── Keyed maps/sets from state ──────────────────────────────────────────────
 
 // Claimed tiers as a `${tier}:${track}` set for O(1) membership.
@@ -136,7 +139,7 @@ export function tierStatsFor(
 	currentTier: number,
 	claimed: Set<string>,
 	track: PassTrack
-): { claimed: number; ready: number; locked: number } {
+): TierStats {
 	let claimedN = 0,
 		ready = 0,
 		locked = 0;

@@ -3,14 +3,9 @@ import { AppState } from "react-native";
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 import * as Haptics from "expo-haptics";
 import { isMuted, subscribeMuted } from "@/utils/sound";
+import type { CardSensoryCue, CardSensoryOptions } from "./cardSensoryTypes";
 
-export type CardSensoryCue = "pickup" | "tear" | "reveal" | "receipt" | "inspect";
-export interface CardSensoryOptions {
-  soundEnabled: boolean;
-  hapticsEnabled: boolean;
-  reduceMotion: boolean;
-  active: boolean;
-}
+export type { CardSensoryCue, CardSensoryOptions };
 
 // Temporary reuse of existing one-shots. These are material/UI sounds, not a
 // claim that final paper, card flick, or pig-vocal performances are authored.
@@ -57,7 +52,7 @@ export function useCardSensory(options: CardSensoryOptions) {
     const player = players.current.get(kind);
     if (!player) return;
     const token = ++generation.current;
-    try { player.pause(); } catch {}
+    try { player.pause(); } catch { /* native output may already be gone */ }
     void player.seekTo(0).then(() => {
       const latest = settings.current;
       if (
@@ -71,30 +66,30 @@ export function useCardSensory(options: CardSensoryOptions) {
     mounted.current = true;
     let cancelled = false;
     const ownedPlayers = players.current;
-    try {
-      void setAudioModeAsync({
-        playsInSilentMode: false,
-        shouldPlayInBackground: false,
-        interruptionMode: "mixWithOthers",
-      }).then(() => {
-        if (cancelled) return;
-        for (const kind of Object.keys(SOURCES) as CardSensoryCue[]) {
-          if (ownedPlayers.has(kind)) continue;
-          try {
-            const player = createAudioPlayer(SOURCES[kind]);
-            player.loop = false;
-            player.volume = VOLUME[kind];
-            ownedPlayers.set(kind, player);
-          } catch { /* the card flow remains usable without native audio */ }
-        }
-      }).catch(() => undefined);
-    } catch { /* expo-audio may be unavailable in tests */ }
+    // setAudioModeAsync is async: its failure is a rejection, which the
+    // trailing .catch absorbs, so it needs no surrounding try.
+    void setAudioModeAsync({
+      playsInSilentMode: false,
+      shouldPlayInBackground: false,
+      interruptionMode: "mixWithOthers",
+    }).then(() => {
+      if (cancelled) return;
+      for (const kind of Object.keys(SOURCES) as CardSensoryCue[]) {
+        if (ownedPlayers.has(kind)) continue;
+        try {
+          const player = createAudioPlayer(SOURCES[kind]);
+          player.loop = false;
+          player.volume = VOLUME[kind];
+          ownedPlayers.set(kind, player);
+        } catch { /* the card flow remains usable without native audio */ }
+      }
+    }).catch(() => undefined);
     return () => {
       cancelled = true;
       mounted.current = false;
       stop();
       for (const player of ownedPlayers.values()) {
-        try { player.remove(); } catch {}
+        try { player.remove(); } catch { /* the native player may already be released */ }
       }
       ownedPlayers.clear();
     };

@@ -77,7 +77,7 @@ export function usePassEvents(opts: UsePassEventsOptions): UsePassEvents {
 				PASS_LINES[Math.floor(Math.random() * PASS_LINES.length)](name);
 			showToastRef.current(line, "Tap to see the leaderboard.", () => {
 				rpc("mark_pass_event_seen", { event_id: fresh.id });
-				router.push("/friends" as never);
+				router.push("/friends");
 			});
 			// Fire-and-forget: mark seen so the next poll doesn't return it.
 			rpc("mark_pass_event_seen", { event_id: fresh.id });

@@ -16,7 +16,6 @@ import {
   reconcileReceipt,
   nextThreshold,
   reduce,
-  replay,
   resolveDigFindTickles,
   restore,
   wakePercent,

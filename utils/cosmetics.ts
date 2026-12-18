@@ -67,6 +67,18 @@ interface EquipRpcResult {
 	reason?: string;
 }
 
+// Shape the buy_hat RPC returns, for the Shop tab and the Pop-up Stall alike:
+// {ok:true, remaining} on a purchase (`remaining` is the post-spend snout
+// counter), or {ok:false, reason} on a refusal; an `insufficient` refusal also
+// carries `need` and `have`.
+export interface BuyHatResult {
+	ok: boolean;
+	reason?: string;
+	need?: number;
+	have?: number;
+	remaining?: number;
+}
+
 // Effect wrapper: persist the equip via the server RPC and return the column
 // patch so the caller can apply the same change optimistically to local state.
 // Passing `itemId = null` unequips just the matching slot (needs `category`).

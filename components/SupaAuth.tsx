@@ -49,19 +49,17 @@ import {
 	Linking,
 	Platform,
 	ScrollView,
-	useWindowDimensions,
-	type LayoutChangeEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppleAuth } from "./AppleAuth";
 import { GoogleAuth } from "./GoogleAuth";
 import { Button, Hand, HandLg, Kicker, Sticker, T, TextField } from "./ui";
 import {
-	fitRosieHeight,
 	HERO_PAD_BOTTOM,
 	HERO_PAD_TOP,
 	ROSIE_ART,
 	ROSIE_GAP,
+	useRosieFit,
 } from "./rosieHero";
 import { supabase } from "../utils/supabase";
 import {
@@ -161,16 +159,11 @@ export default function SupaAuth() {
 	const insets = useSafeAreaInsets();
 
 	// Rosie fills what the scene can spare (see `fitRosieHeight`).
-	const { height: windowH } = useWindowDimensions();
-	const [wordsH, setWordsH] = useState(WORDS_H_GUESS);
-	const [cardH, setCardH] = useState(CARD_H_GUESS);
-	const rosieH = fitRosieHeight({
-		sceneH: windowH - insets.top - insets.bottom,
-		wordsH,
-		cardH,
+	const { rosieH, onWordsLayout, onCardLayout } = useRosieFit({
+		insets,
+		wordsGuess: WORDS_H_GUESS,
+		cardGuess: CARD_H_GUESS,
 	});
-	const onWordsLayout = (e: LayoutChangeEvent) => setWordsH(e.nativeEvent.layout.height);
-	const onCardLayout = (e: LayoutChangeEvent) => setCardH(e.nativeEvent.layout.height);
 
 	return (
 		<View style={[styles.bg, { paddingTop: insets.top }]}>

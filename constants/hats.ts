@@ -528,7 +528,7 @@ function attachmentFrame(anim: PigAnimationKey, frameIdx: number, pigId: PigId):
 const HEAD_FIT_SCALE = Object.fromEntries(Object.entries(PIG_ATTACHMENT_FRAMES).map(([pig, frames]) => [
 	pig,
 	Object.fromEntries(Object.keys(PIG_FRAME_ANCHORS).map(anim => {
-		const widths = Object.entries(frames).filter(([name]) => name.startsWith(`${anim}_`)).map(([, frame]) => frame.scale).sort((a, b) => a - b);
+		const widths = Object.entries<PigAttachmentFrame>(frames).filter(([name]) => name.startsWith(`${anim}_`)).map(([, frame]) => frame.scale).sort((a, b) => a - b);
 		const middle = Math.floor(widths.length / 2);
 		return [anim, widths.length % 2 ? widths[middle] : (widths[middle - 1] + widths[middle]) / 2];
 	})),

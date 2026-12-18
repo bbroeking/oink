@@ -47,7 +47,7 @@ const STEPS: {
 	body: string;
 }[] = [
 	{
-		animation: "wave", // celebratory wave — arms_up was removed when
+		animation: "wave", // celebratory wave
 		kicker: "care for rosie",
 		title: "Meet Rosie",
 		body: "Give Rosie a tickle in the Barn. Tickling earns snouts to spend in the Shop.",

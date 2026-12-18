@@ -18,8 +18,6 @@ function run(policy: Parameters<typeof simulateSnoutDeep>[1]): SimResult[] {
   return out;
 }
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-/** The share of digs that reached their tie depth without a wake. */
-const survival = (rs: SimResult[]) => 1 - rs.filter((r) => r.woke).length / rs.length;
 
 describe("simulateSnoutDeep over 2,000 seeds", () => {
   const nose = run({ style: "nose", rules: 1 });

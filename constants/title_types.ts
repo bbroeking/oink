@@ -18,3 +18,8 @@ export interface TitleRow {
 	placement: TitlePlacement;
 	description: string | null;
 }
+
+// A title as it is worn beside a name: the words and the side they sit on.
+// The `titles(name, placement)` embed on a profile read projects exactly this,
+// and ProfileIdentity renders it.
+export type TitleLabel = Pick<TitleRow, "name" | "placement">;

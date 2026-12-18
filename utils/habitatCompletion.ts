@@ -1,8 +1,7 @@
 import { rpcAction, type RpcResult } from "@/utils/rpc";
 import {
-  HABITAT_POSITION_KEYS,
+  parseHabitatPositionIds,
   parseHabitatSnapshot,
-  type HabitatPosition,
   type HabitatPositions,
   type HabitatSnapshot,
 } from "@/utils/habitat";
@@ -40,24 +39,6 @@ const invalid = <T>(): RpcResult<T> => ({
   reason: "invalid_response",
 });
 
-const parsePositions = (
-  raw: unknown,
-): HabitatPositions<string | null> | null => {
-  if (
-    !isObject(raw) ||
-    Object.keys(raw).length !== HABITAT_POSITION_KEYS.length ||
-    !HABITAT_POSITION_KEYS.every(
-      (key) =>
-        Object.prototype.hasOwnProperty.call(raw, key) &&
-        (raw[key] === null || typeof raw[key] === "string"),
-    )
-  )
-    return null;
-  return Object.fromEntries(
-    HABITAT_POSITION_KEYS.map((key) => [key, raw[key]]),
-  ) as Record<HabitatPosition, string | null>;
-};
-
 function parseHabitatJournal(raw: unknown): HabitatJournal | null {
   if (
     !isObject(raw) ||
@@ -65,7 +46,7 @@ function parseHabitatJournal(raw: unknown): HabitatJournal | null {
     !Array.isArray(raw.wishlist)
   )
     return null;
-  const acquisitions = raw.acquisitions.map((entry) => {
+  const acquisitions = raw.acquisitions.map((entry: unknown) => {
     if (
       !isObject(entry) ||
       typeof entry.id !== "string" ||
@@ -81,7 +62,7 @@ function parseHabitatJournal(raw: unknown): HabitatJournal | null {
   });
   if (
     acquisitions.some((entry) => !entry) ||
-    raw.wishlist.some((id) => typeof id !== "string")
+    raw.wishlist.some((id: unknown) => typeof id !== "string")
   )
     return null;
   return {
@@ -95,17 +76,18 @@ function parseHabitatPreset(raw: unknown): HabitatPreset | null {
     !isObject(raw) ||
     (raw.slot !== 1 && raw.slot !== 2) ||
     typeof raw.name !== "string" ||
+    typeof raw.revision !== "number" ||
     !Number.isSafeInteger(raw.revision) ||
-    (raw.revision as number) < 0
+    raw.revision < 0
   )
     return null;
-  const positions = parsePositions(raw.positions);
+  const positions = parseHabitatPositionIds(raw.positions);
   return positions
     ? {
         slot: raw.slot,
         name: raw.name,
         positions,
-        revision: raw.revision as number,
+        revision: raw.revision,
       }
     : null;
 }
@@ -145,9 +127,10 @@ export async function ackHabitatAcquisitions(
     p_kind: kind,
   });
   return result.ok &&
+    typeof result.updated === "number" &&
     Number.isSafeInteger(result.updated) &&
-    (result.updated as number) >= 0
-    ? { ok: true, updated: result.updated as number }
+    result.updated >= 0
+    ? { ok: true, updated: result.updated }
     : result.ok
       ? invalid()
       : result;
@@ -163,8 +146,8 @@ export async function setHabitatWishlist(
   });
   return result.ok &&
     Array.isArray(result.wishlist) &&
-    result.wishlist.every((id) => typeof id === "string")
-    ? { ok: true, wishlist: result.wishlist as string[] }
+    result.wishlist.every((id: unknown): id is string => typeof id === "string")
+    ? { ok: true, wishlist: result.wishlist }
     : result.ok
       ? invalid()
       : result;

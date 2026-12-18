@@ -29,7 +29,7 @@ import {
   UI_COLORS,
   WHIMSY,
 } from "@/constants/theme";
-import { Button, SectionHeader, Sticker, T, Tag } from "@/components/ui";
+import { Button, Ribbon, SectionHeader, Sticker, T, Tag } from "@/components/ui";
 
 // Drawing geometry for the mini-patch, not spacing: a 5-wide board of 16pt
 // tiles, and the little hoof mark that rides the cheer control.
@@ -143,6 +143,16 @@ export function DigPostcardInbox({
               rotate={index % 2 === 0 ? POSTCARD_TILT : -POSTCARD_TILT}
               pad
             >
+              {/* The direction stamp, top-left because the result line owns
+                  the top-right. It clips itself (`clipRadius`), so the card
+                  keeps its hard shadow. */}
+              <Ribbon
+                corner="topLeft"
+                tone="sun"
+                label={received ? "From" : "To"}
+                clipRadius={RADII.md}
+                testID={`postcard-ribbon-${card.id}`}
+              />
               <View
                 style={styles.cardTop}
                 accessible
@@ -211,9 +221,6 @@ const POSTCARD_TILT = 0.5;
 const styles = StyleSheet.create({
   section: { marginTop: SPACE.lg },
   list: { gap: SPACE.md, marginTop: SPACE.xs },
-  // The Ribbon is absolutely positioned and hangs off the card's edge, so the
-  // card it crosses has to clip.
-  card: { overflow: "hidden" },
   byline: { paddingLeft: STAMP_CLEARANCE },
   cardTop: {
     flexDirection: "row",

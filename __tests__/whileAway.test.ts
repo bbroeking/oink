@@ -5,9 +5,9 @@ import {
 	toWhileAwaySystemEvent,
 	visitGroupCopy,
 	visitorNameOf,
+	type WhileAwayEvent,
 	type WhileAwayVisitGroup,
 } from "../utils/whileAway";
-import type { WhileAwayEvent } from "../components/WhileAwayModal";
 
 describe("launchEventSourcesSucceeded — conservative away marker gate", () => {
 	test("accepts successful empty event sources", () => {

@@ -54,6 +54,21 @@ describe("parsePigRoster", () => {
     });
   });
 
+  test("skips a null or malformed pig entry instead of throwing", () => {
+    const roster = parsePigRoster({
+      is_member: true,
+      active_pig_id: "copper",
+      pigs: [null, 7, "pepper", { id: "not-a-pig" }, { id: "copper", owned: true }],
+    });
+    expect(roster.pigs.map((pig) => pig.id)).toEqual(DEFAULT_PIG_ROSTER.pigs.map((pig) => pig.id));
+    // The one well-formed entry still lands: Copper is owned and selected.
+    const copper = roster.pigs.find((pig) => pig.id === "copper");
+    expect(copper?.owned).toBe(true);
+    expect(copper?.selected).toBe(true);
+    // A bare id string is not an entry, so Pepper stays unowned.
+    expect(roster.pigs.find((pig) => pig.id === "pepper")?.owned).toBe(false);
+  });
+
   test("forces Rosie as effective active pig when membership is inactive", () => {
     const roster = parsePigRoster({
       is_member: false,

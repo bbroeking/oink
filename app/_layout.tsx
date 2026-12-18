@@ -15,6 +15,7 @@ import Constants from "expo-constants";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { AppState, LogBox, Linking, Platform } from "react-native";
 import "react-native-reanimated";
+import type { AchievementRow } from "@/constants/achievement_types";
 
 // Silence the bridgeless-Fabric "Unsupported dashed / dotted border
 // style" warning. RN's new architecture refuses dashed borders on
@@ -55,6 +56,7 @@ import {
 import {
   launchEventSourcesSucceeded,
   toWhileAwaySystemEvent,
+  type WhileAwayEvent,
 } from "@/utils/whileAway";
 import {
   AlignmentSchismModal,
@@ -64,10 +66,7 @@ import {
   JudgementDayModal,
   type FinaleResult,
 } from "@/components/JudgementDayModal";
-import {
-  WhileAwayModal,
-  type WhileAwayEvent,
-} from "@/components/WhileAwayModal";
+import { WhileAwayModal } from "@/components/WhileAwayModal";
 import {
   AchievementDigestModal,
   type UnlockedAchievement,
@@ -826,14 +825,7 @@ function RootLayoutInner() {
     if (!authChecked) return;
     let cancelled = false;
     const check = async () => {
-      const rows =
-        (await rpc<
-          (UnlockedAchievement & {
-            claimed: boolean;
-            viewed_at: string | null;
-            display_order: number;
-          })[]
-        >("my_achievements")) ?? [];
+      const rows = (await rpc<AchievementRow[]>("my_achievements")) ?? [];
       if (cancelled) return;
       const unseen = rows
         .filter((r) => r.claimed && !r.viewed_at)

@@ -80,8 +80,8 @@ export function unlockedPages(): FieldGuidePageId[] {
 
 function persistLocal(): void {
 	try {
-		const AsyncStorage =
-			require("@react-native-async-storage/async-storage").default;
+		const { default: AsyncStorage } =
+			require("@react-native-async-storage/async-storage") as typeof import("@react-native-async-storage/async-storage");
 		AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(unlockedPages())).catch(
 			() => {}
 		);
@@ -96,11 +96,11 @@ function persistLocal(): void {
  */
 export async function hydrateFieldGuideCache(): Promise<void> {
 	try {
-		const AsyncStorage =
-			require("@react-native-async-storage/async-storage").default;
+		const { default: AsyncStorage } =
+			require("@react-native-async-storage/async-storage") as typeof import("@react-native-async-storage/async-storage");
 		const raw = await AsyncStorage.getItem(STORAGE_KEY);
 		if (!raw) return;
-		const arr = JSON.parse(raw);
+		const arr: unknown = JSON.parse(raw);
 		if (Array.isArray(arr)) {
 			for (const id of arr) if (isFieldGuidePageId(id)) unlocked.add(id);
 		}

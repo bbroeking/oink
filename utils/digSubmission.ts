@@ -71,7 +71,7 @@ function withPendingLock<T>(
 
 function stringArray(value: unknown): value is string[] {
   return (
-    Array.isArray(value) && value.every((item) => typeof item === "string")
+    Array.isArray(value) && value.every((item: unknown) => typeof item === "string")
   );
 }
 

@@ -113,7 +113,9 @@ export function ReleaseNotesModal({
 	const handleClose = async () => {
 		try {
 			await AsyncStorage.setItem(RELEASE_SEEN_KEY, release.version);
-		} catch {}
+		} catch {
+			// A lost seen-flag only means the notes show again; closing must still work.
+		}
 		onClose();
 	};
 	return (

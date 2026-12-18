@@ -96,7 +96,6 @@ describe("motion-policy migration coverage", () => {
 	const root = path.resolve(__dirname, "..");
 	const namedSurfaces = [
 		"components/ui/AnimatedBackground.tsx",
-		"components/GreatHungerMeter.tsx",
 		"components/LuckyPigModal.tsx",
 		"components/BarnVisitModal.tsx",
 		"components/TruffleButton.tsx",

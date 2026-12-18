@@ -61,7 +61,7 @@ async function callRpc(
 // the 30s bounty_ready_count poll was raising five in a row through one
 // slow patch. (2026-09-12)
 const STATEMENT_TIMEOUT_SQLSTATE = "57014";
-function isTransientNetworkError(error: { message?: string; name?: string; code?: string } | null): boolean {
+function isTransientNetworkError(error: RpcFailure | null): boolean {
 	if (!error) return false;
 	if (error.name === "TypeError") return true;
 	if (error.code === STATEMENT_TIMEOUT_SQLSTATE) return true;
@@ -74,7 +74,7 @@ function isTransientNetworkError(error: { message?: string; name?: string; code?
 // yet surfaces as PostgREST's "Could not find the function …" (PGRST202).
 // Callers built for this (feature-dark fallbacks: hunger_meter, digoff_state)
 // render nothing on null — the miss is expected, not a bug.
-function isMissingFunctionError(error: { message?: string; code?: string } | null): boolean {
+function isMissingFunctionError(error: RpcFailure | null): boolean {
 	if (!error) return false;
 	if (error.code === "PGRST202") return true;
 	return /could not find the function/i.test(error.message ?? "");
@@ -82,7 +82,7 @@ function isMissingFunctionError(error: { message?: string; code?: string } | nul
 
 // Routes an RPC error to warn (transient network blip, unpushed function) or
 // error (everything else), so Sentry/LogBox don't treat routine failures as bugs.
-function logRpcError(name: string, error: { message?: string; name?: string; code?: string }): void {
+function logRpcError(name: string, error: RpcFailure): void {
 	if (isTransientNetworkError(error)) {
 		log.warn(`[rpc:${name}]`, error.message, "(transient network)");
 	} else if (isMissingFunctionError(error)) {

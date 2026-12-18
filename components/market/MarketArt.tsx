@@ -11,7 +11,7 @@ import { Image, StyleSheet, View } from "react-native";
 import Svg, { Circle, Line, Polygon, Polyline, Text as SvgText } from "react-native-svg";
 import { BORDER, FONTS, RADII, SPACE, TYPE, WHIMSY, inkAlpha } from "@/constants/theme";
 import { askAt, bidAt, fmtPrice, type MarketTuning } from "@/constants/market";
-import type { PricePoint, TradeKind } from "@/utils/market";
+import type { PriceMark, PricePoint } from "@/utils/market";
 import type { BullionPose } from "./marketCopy";
 
 const POSES: Readonly<Record<BullionPose, number>> = {
@@ -110,7 +110,7 @@ export interface PriceChartProps {
 	ask: number;
 	bid: number;
 	hist: PricePoint[];
-	marks?: { t: number; kind: TradeKind; price: number }[];
+	marks?: PriceMark[];
 	tuning: MarketTuning;
 	ticksPerDay: number;
 	/** A day's line on the onboarding card: shorter, no trade dots. */

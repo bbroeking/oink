@@ -77,6 +77,9 @@ export type EnemyDef = {
 
 export type StatKey = "bonk" | "cushion" | "sparkle";
 
+/** One number per stat family: a pig's totals, or the pips on a gear row or a Trick. */
+export type StatValues = Record<StatKey, number>;
+
 export type ExpeditionState = {
 	chapter: 1;
 	segment: number; // 0..12
@@ -554,11 +557,7 @@ function sumEffect(
 
 // ── Public: stat totals ──────────────────────────────────────────────────────
 
-export function statTotals(s: ExpeditionState): {
-	bonk: number;
-	cushion: number;
-	sparkle: number;
-} {
+export function statTotals(s: ExpeditionState): StatValues {
 	// Base pig.
 	let bonk = 1;
 	let cushion = 0;

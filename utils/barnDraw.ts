@@ -20,6 +20,7 @@
 // DEPENDENCY NOTE: the rpc chain is require()d lazily inside the async paths
 // (the mondayDraw/satchel idiom) so the pure helpers stay importable by any
 // test without dragging the supabase client in.
+import { rpcAction } from "@/utils/lazyRpc";
 import type { RpcResult } from "@/utils/rpc";
 
 export type BarnDrawTier = "common" | "uncommon" | "rare";
@@ -51,12 +52,11 @@ export const BARN_DRAW_TUNING: BarnDrawTuning = {
 
 // ── The featured-collection rotation ─────────────────────────────────────────
 
-/** The Monday the rotation starts from: collection position 1. */
-export const FEATURED_COLLECTION_EPOCH = "2026-09-14";
 /** Collections on the ladder (habitat_collections, ordered by display_order). */
 export const FEATURED_COLLECTION_COUNT = 10;
 
-const EPOCH_MS = Date.UTC(2026, 8, 14); // 2026-09-14, a Monday
+/** The Monday the rotation starts from (2026-09-14): collection position 1. */
+const EPOCH_MS = Date.UTC(2026, 8, 14);
 const DAY_MS = 86_400_000;
 
 /**
@@ -158,14 +158,6 @@ export function parseTroughRewardState(raw: unknown): TroughRewardState {
 }
 
 // ── RPCs ─────────────────────────────────────────────────────────────────────
-
-function rpcAction<T = Record<string, never>>(
-	name: string,
-	params?: Record<string, unknown>,
-): Promise<RpcResult<T>> {
-	const { rpcAction: call } = require("@/utils/rpc") as typeof import("@/utils/rpc");
-	return call<T>(name, params);
-}
 
 /** trough_reward_state() — has this week's giver reward been drawn yet? */
 export async function fetchTroughRewardState(): Promise<RpcResult<{ state: TroughRewardState }>> {

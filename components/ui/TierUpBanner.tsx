@@ -69,7 +69,9 @@ export const TierUpBanner = forwardRef<TierUpBannerHandle>(
         try {
           player.seekTo(0);
           player.play();
-        } catch {}
+        } catch {
+          // Sound is cosmetic: a native audio failure must not break the screen.
+        }
         Haptics.notificationAsync(
           Haptics.NotificationFeedbackType.Success,
         ).catch(() => {});
@@ -89,7 +91,6 @@ export const TierUpBanner = forwardRef<TierUpBannerHandle>(
               }),
             ])
           : Animated.sequence([
-              // Slide in + sparkle burst in parallel
               Animated.parallel([
                 Animated.spring(slide, {
                   toValue: 1,

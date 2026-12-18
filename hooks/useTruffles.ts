@@ -42,7 +42,7 @@ interface Wire {
 	restock_at?: string;
 	balance?: number;
 	heirloom_rested_until?: string | null;
-	items?: Array<{ id: string; name: string; price: number; rarity: string; owned: boolean }>;
+	items?: ExchangeItem[];
 }
 
 export type RedeemResult =

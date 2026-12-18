@@ -89,9 +89,6 @@ export function isCostumeAvailable(
 	return costumePigs(id, frames).length > 0;
 }
 
-/** @deprecated name kept for callers: a "known" costume is an available one. */
-export const isKnownCostumeId = (id: string | null | undefined) => isCostumeAvailable(id);
-
 /**
  * The pig a costume preview is drawn on: the viewer's own pig when the pair
  * exists, else the first pig the costume fits (Rosie, for the Halloween set).

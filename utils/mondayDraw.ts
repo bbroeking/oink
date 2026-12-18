@@ -21,6 +21,7 @@
 // DEPENDENCY NOTE: the rpc chain is require()d lazily inside the async paths
 // (the satchel idiom) so the pure helpers stay importable by any test without
 // dragging the supabase client in.
+import { rpcAction } from "@/utils/lazyRpc";
 import type { RpcResult } from "@/utils/rpc";
 
 export type MondayDrawTier = "common" | "good" | "rare" | "jackpot";
@@ -197,7 +198,7 @@ export function tierForAmount(
 
 export function parseMondayDrawTuning(raw: unknown): MondayDrawTuning {
 	const s = obj(raw);
-	const tiersRaw = Array.isArray(s.tiers) ? s.tiers : [];
+	const tiersRaw: unknown[] = Array.isArray(s.tiers) ? s.tiers : [];
 	const tiers: MondayDrawTierSpec[] = [];
 	for (const t of tiersRaw) {
 		const o = obj(t);
@@ -227,10 +228,10 @@ export function parseMondayDrawState(raw: unknown): MondayDrawState {
 	const amount = typeof s.amount === "number" && Number.isFinite(s.amount) ? s.amount : null;
 	const eligible = s.eligible === true;
 
-	// A pre-drum server sends no `balls`. An eligible week held at least one
-	// ball by definition, so map that much and leave the cap unknown (0), which
-	// the copy reads as "don't print the `of N`".
-	const balls = count(s.balls, eligible ? 1 : 0);
+	// Every payload parsed here carries the snapshot, `balls` and `cap` included
+	// (the not_eligible refusal too), so the 0 fallback is only defensive. A cap
+	// of 0 is the copy's cue to drop the `of N`.
+	const balls = count(s.balls, 0);
 	const cap = count(s.cap, 0);
 	const runningBalls = count(s.running_balls, 0);
 	const runningCap = count(s.running_cap, 0);
@@ -276,14 +277,6 @@ export function parseMondayDrawState(raw: unknown): MondayDrawState {
 }
 
 // ── RPCs ─────────────────────────────────────────────────────────────────────
-
-function rpcAction<T = Record<string, never>>(
-	name: string,
-	params?: Record<string, unknown>,
-): Promise<RpcResult<T>> {
-	const { rpcAction: call } = require("@/utils/rpc") as typeof import("@/utils/rpc");
-	return call<T>(name, params);
-}
 
 /** monday_draw_state() — the read. `ok:false` on a pre-push server. */
 export async function fetchMondayDrawState(): Promise<RpcResult<{ state: MondayDrawState }>> {

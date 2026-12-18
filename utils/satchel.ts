@@ -27,15 +27,8 @@ import {
 	type SatchelTuning,
 } from "@/constants/satchel";
 import { createConfigCell } from "@/utils/configCell";
+import { rpcAction } from "@/utils/lazyRpc";
 import type { RpcResult } from "@/utils/rpc";
-
-function rpcAction<T = Record<string, never>>(
-	name: string,
-	params?: Record<string, unknown>,
-): Promise<RpcResult<T>> {
-	const { rpcAction: call } = require("@/utils/rpc") as typeof import("@/utils/rpc");
-	return call<T>(name, params);
-}
 
 // ── Tuning cell ──────────────────────────────────────────────────────────────
 
@@ -56,7 +49,7 @@ export function sanitizeSatchelTuning(raw: unknown): SatchelTuning | null {
 	const odds = (r.find_odds ?? {}) as Record<string, unknown>;
 	const thresholds = Array.isArray(r.keepsake_thresholds)
 		? r.keepsake_thresholds
-				.filter((t): t is number => typeof t === "number" && Number.isFinite(t) && t > 0)
+				.filter((t: unknown): t is number => typeof t === "number" && Number.isFinite(t) && t > 0)
 				.map((t) => Math.floor(t))
 				.sort((a, b) => a - b)
 		: [];
@@ -171,11 +164,6 @@ export interface SatchelState {
 	/** Every find the player has ever carried — the silhouettes lift for these. */
 	met: SatchelFindId[];
 	wish: PigWish | null;
-	/** Always empty since the swaps migration folded the shelf into the bag;
-	 *  kept one build so a pre-swaps server still parses. */
-	shelf: { find_id: SatchelFindId; count: number }[];
-	/** @deprecated the old name for `swapsGiven`; kept one build. */
-	deliveries: number;
 	swapsGiven: number;
 	swapsReceived: number;
 	/** Swaps left today that still pay tickles, or null when unknown. */
@@ -188,8 +176,6 @@ export const EMPTY_SATCHEL: SatchelState = Object.freeze({
 	items: [],
 	met: [],
 	wish: null,
-	shelf: [],
-	deliveries: 0,
 	swapsGiven: 0,
 	swapsReceived: 0,
 	paidLeftToday: null,
@@ -211,8 +197,6 @@ function toWish(raw: unknown): PigWish | null {
 	};
 }
 
-/** Narrow a raw my_satchel() payload; unknown find ids (a catalog ahead of
- *  this build) are dropped rather than drawn blank. */
 /** Narrow a raw bag array (`my_satchel().items`, `swap_with_host().bag`). */
 export function toBag(raw: unknown): SatchelItem[] {
 	const items: SatchelItem[] = [];
@@ -229,35 +213,20 @@ export function toBag(raw: unknown): SatchelItem[] {
 	return items;
 }
 
+/** Narrow a raw my_satchel() payload; unknown find ids (a catalog ahead of
+ *  this build) are dropped rather than drawn blank. */
 export function toSatchelState(raw: Record<string, unknown>): SatchelState {
 	const items = toBag(raw.items);
-	const shelf: SatchelState["shelf"] = [];
-	for (const s of Array.isArray(raw.shelf) ? raw.shelf : []) {
-		const o = s as Record<string, unknown>;
-		if (isSatchelFindId(o.find_id) && typeof o.count === "number" && o.count > 0) {
-			shelf.push({ find_id: o.find_id, count: o.count });
-		}
-	}
-	const given =
-		typeof raw.swaps_given === "number"
-			? raw.swaps_given
-			: typeof raw.deliveries === "number"
-				? raw.deliveries
-				: 0;
 	return {
 		cap: typeof raw.cap === "number" && raw.cap > 0 ? Math.floor(raw.cap) : satchelTuning().cap,
 		items,
 		met: (Array.isArray(raw.met) ? raw.met : []).filter(isSatchelFindId),
 		wish: toWish(raw.wish),
-		shelf,
-		// `swaps_given` is the swaps migration's name; `deliveries` is what a
-		// pre-swaps server answers. Both fields stay populated for one build.
-		deliveries: given,
-		swapsGiven: given,
+		swapsGiven: typeof raw.swaps_given === "number" ? raw.swaps_given : 0,
 		swapsReceived: typeof raw.swaps_received === "number" ? raw.swaps_received : 0,
 		paidLeftToday: typeof raw.paid_left_today === "number" ? raw.paid_left_today : null,
 		keepsakes: (Array.isArray(raw.keepsakes) ? raw.keepsakes : []).filter(
-			(k): k is number => typeof k === "number",
+			(k: unknown): k is number => typeof k === "number",
 		),
 	};
 }
@@ -309,44 +278,6 @@ export function toOptions(raw: unknown): SatchelFindId[] {
 	return (Array.isArray(raw) ? raw : []).filter(isSatchelFindId);
 }
 
-export interface FulfilResult {
-	find_id: SatchelFindId;
-	tickles: number;
-	giver_tickled: number;
-	host_tickled: number;
-	deliveries: number;
-	/** The threshold a keepsake was just granted at, or null. */
-	keepsake: number | null;
-	next_wish: PigWish | null;
-	bag_count: number;
-}
-
-/** @deprecated The visit calls `swap_with_host` now (a gift is `p_take_find`
- *  null). Kept one build so the RPC's server-side alias has a client that
- *  still type-checks against it — delete with the T7 follow-up migration. */
-export async function fulfilPigWish(
-	hostId: string,
-	itemId: number,
-): Promise<RpcResult<FulfilResult>> {
-	const r = await rpcAction<Record<string, unknown>>("fulfil_pig_wish", {
-		p_host: hostId,
-		p_item_id: itemId,
-	});
-	if (!r.ok) {
-		return { ok: false, reason: r.reason, next_wish: toWish(r.wish) };
-	}
-	return {
-		ok: true,
-		find_id: isSatchelFindId(r.find_id) ? r.find_id : SATCHEL_FIND_FALLBACK,
-		tickles: typeof r.tickles === "number" ? r.tickles : satchelTuning().tickles,
-		giver_tickled: typeof r.giver_tickled === "number" ? r.giver_tickled : 0,
-		host_tickled: typeof r.host_tickled === "number" ? r.host_tickled : 0,
-		deliveries: typeof r.deliveries === "number" ? r.deliveries : 0,
-		keepsake: typeof r.keepsake === "number" ? r.keepsake : null,
-		next_wish: toWish(r.next_wish),
-		bag_count: typeof r.bag_count === "number" ? r.bag_count : 0,
-	};
-}
 const SATCHEL_FIND_FALLBACK: SatchelFindId = "river_pebble";
 
 // ── The swap ─────────────────────────────────────────────────────────────────
@@ -481,19 +412,15 @@ export async function fetchMySatchelSwaps(limit = 20): Promise<SatchelSwapRow[]>
 	return out;
 }
 
-/** The Board's "N swapped" slice. Tries the swaps RPC, then the one-build
- *  delivery alias, so both a pushed and an un-pushed server answer. */
+/** The Board's "N swapped" slice: `satchel_swaps_for`'s counts, or null. */
 export async function fetchSatchelSwapsFor(
 	targetIds: string[],
 ): Promise<Record<string, number> | null> {
 	if (targetIds.length === 0) return null;
-	for (const name of ["satchel_swaps_for", "satchel_deliveries_for"] as const) {
-		const r = await rpcAction<{ counts?: unknown }>(name, { p_targets: targetIds });
-		if (r.ok && r.counts && typeof r.counts === "object") {
-			return r.counts as Record<string, number>;
-		}
-	}
-	return null;
+	const r = await rpcAction<{ counts?: unknown }>("satchel_swaps_for", { p_targets: targetIds });
+	return r.ok && r.counts && typeof r.counts === "object"
+		? (r.counts as Record<string, number>)
+		: null;
 }
 
 // ── Pure rules ───────────────────────────────────────────────────────────────
@@ -530,12 +457,21 @@ export interface SatchelReceiptRoll {
 	cap: number | null;
 }
 
+/** The server's `receipt.satchel` as it arrives: unvetted, so every field is
+ *  `unknown` until `satchelReceiptRoll` narrows it. */
+export interface RawSatchelRoll {
+	found?: unknown;
+	lost?: unknown;
+	count?: unknown;
+	cap?: unknown;
+}
+
 /** The server's `receipt.satchel` ({found, lost, count, cap}) → the roll the
  *  receipt draws. Null when nothing was rolled (or a pre-Satchel server), so
  *  the sheet shows no bag at all rather than an empty one. Ids this build
  *  cannot name are dropped: a blank tile is worse than one fewer. */
 export function satchelReceiptRoll(
-	satchel: { found?: unknown; lost?: unknown; count?: unknown; cap?: unknown } | null | undefined,
+	satchel: RawSatchelRoll | null | undefined,
 ): SatchelReceiptRoll | null {
 	if (!satchel) return null;
 	const found = (Array.isArray(satchel.found) ? satchel.found : []).filter(isSatchelFindId);
@@ -551,7 +487,7 @@ export function satchelReceiptRoll(
  *  catalog ids the server rolled; `lost` is what stayed in the mud because
  *  the bag was full. */
 export function satchelReceiptLine(
-	satchel: { found?: unknown; lost?: unknown; count?: unknown; cap?: unknown } | null | undefined,
+	satchel: RawSatchelRoll | null | undefined,
 ): string | null {
 	const roll = satchelReceiptRoll(satchel);
 	if (!roll) return null;
@@ -599,16 +535,6 @@ function joinNames(names: string[]): string {
 	return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** @deprecated Superseded by `swapLine`; kept one build beside `fulfilPigWish`.
- *  The while-away / receipt sentence for a delivery — the HOST's gain first;
- *  the giver is never "earning". */
-export function deliveryLine(hostName: string, findId: SatchelFindId, tickles: number): string {
-	const f = satchelFind(findId);
-	const thing = f ? `the ${f.name}` : "the thing";
-	const her = `${hostName}'s pig got ${thing} it was hoping for`;
-	return tickles > 0 ? `${her}. You both got ${tickles} tickles.` : `${her}.`;
-}
-
 /** The swap's receipt sentence — the HOST's gain first, then what you took,
  *  then the tickles. The giver is never "earning" (docs/satchel-spec.md); a
  *  gift adds the generous tick, and a pair that has swapped past its daily
@@ -632,13 +558,19 @@ export function swapLine(
 		: `${half} You both got ${tickles} tickles, and a generous tick.`;
 }
 
+/** A refusal as its toast says it: a one-line title plus at most one sentence. */
+export interface RefusalCopy {
+	title: string;
+	text?: string;
+}
+
 /** Every §12 refusal, in the house voice. A refusal is a toast (the ruling of
  *  2026-09-11: refusals are toasts, decisions are ConfirmDialog), so each one
  *  is a one-line title plus at most one sentence. */
 export function swapRefusalCopy(
 	reason: string,
 	hostName?: string,
-): { title: string; text?: string } {
+): RefusalCopy {
 	const theirs = hostName ? `${hostName}'s pig` : "Their pig";
 	switch (reason) {
 		case "wish_changed":

@@ -32,6 +32,7 @@ import {
 	swapRefusalCopy,
 	swapWithHost,
 	type FriendWish,
+	type RefusalCopy,
 	type SatchelItem,
 	type SwapResult,
 } from "@/utils/satchel";
@@ -71,7 +72,7 @@ export function useSwap({
 	onWishChange: (patch: Partial<FriendWish>) => void;
 	onSwapped: (result: SwapResult, item: SatchelItem) => void;
 	/** Say a refusal once — the visit turns this into a toast. */
-	onRefused: (copy: { title: string; text?: string }, reason: string) => void;
+	onRefused: (copy: RefusalCopy, reason: string) => void;
 	/** False while the visit has no business swapping (a preview fixture). */
 	enabled?: boolean;
 }): UseSwap {

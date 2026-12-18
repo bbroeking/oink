@@ -16,7 +16,7 @@
 import { useEffect, useRef } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
-import { HABITAT_CATALOG_BY_ID, HABITAT_POSITION_META, habitatItemAsset } from "@/constants/habitat";
+import { barnSlotWord, HABITAT_CATALOG_BY_ID, habitatItemAsset } from "@/constants/habitat";
 import { ART_SIZE, RADII, SPACE, TILT } from "@/constants/theme";
 import {
 	Button,
@@ -31,13 +31,6 @@ import {
 	TickleIcon,
 } from "@/components/ui";
 import type { BarnPrize } from "@/utils/barnDraw";
-import type { HabitatCategory } from "@/utils/habitat";
-
-function barnSlotWord(category: HabitatCategory): string {
-	if (category === "floor_decor") return "floor";
-	const entry = Object.values(HABITAT_POSITION_META).find((meta) => meta.category === category);
-	return (entry?.label ?? "barn").toLowerCase();
-}
 
 export interface DrawRevealSheetProps {
 	open: boolean;

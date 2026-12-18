@@ -167,13 +167,15 @@ export async function applyFeedingStateTimeZone(
   }
   const changed = applyServerState(userId, state);
   try {
-    const AsyncStorage =
-      require("@react-native-async-storage/async-storage").default;
+    const { default: AsyncStorage } =
+      require("@react-native-async-storage/async-storage") as typeof import("@react-native-async-storage/async-storage");
     await AsyncStorage.setItem(
       `${CACHE_PREFIX}${userId}`,
       state.feeding_time_zone,
     );
-  } catch {}
+  } catch {
+    // The server zone is already applied; the cache only seeds the next cold start.
+  }
   return changed;
 }
 
@@ -182,8 +184,8 @@ export async function hydrateFeedingTimeZone(userId: string): Promise<boolean> {
   effectiveZone = DIG_TIME_ZONE;
   const revision = zoneRevision;
   try {
-    const AsyncStorage =
-      require("@react-native-async-storage/async-storage").default;
+    const { default: AsyncStorage } =
+      require("@react-native-async-storage/async-storage") as typeof import("@react-native-async-storage/async-storage");
     const cached = await AsyncStorage.getItem(`${CACHE_PREFIX}${userId}`);
     if (activeUserId !== userId || revision !== zoneRevision) return false;
     return applyEffectiveFeedingTimeZone(cached);
