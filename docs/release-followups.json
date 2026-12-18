@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-01T23:28:32.175Z",
+  "updatedAt": "2026-12-13T22:54:55.822Z",
   "items": [
     {
       "id": "sounder-capacity-eight",
@@ -908,6 +908,23 @@
       ],
       "status": "queued",
       "queuedAt": "2026-11-01T23:28:32.175Z",
+      "build": null,
+      "releaseVersion": null,
+      "releasedAt": null,
+      "notifiedAt": null
+    },
+    {
+      "id": "revenuecat-5-106-xcode27-lane",
+      "title": "RevenueCat 5.106 (react-native-purchases 10.16.2) in the first Xcode 27 build",
+      "summary": "Build lane for Xcode 27.2 (branch build/xcode27-lane): react-native-purchases 10.1.0 to 10.16.2, PurchasesHybridCommon 19.17.4, RevenueCat and RevenueCatUI 5.70.0 to 5.106.0, because RevenueCat 5.70 does not compile under Swift 6.4 (upstream fix purchases-ios PR 6949). Purchases, restores and the paywall run on a much newer SDK, and only production StoreKit traffic fully exercises it.",
+      "owner": "Brian",
+      "checks": [
+        "Slop Club purchase and restore succeed on the public build, and the RevenueCat dashboard shows no rise in purchase errors",
+        "The paywall opens and every result (purchased, restored, cancelled, error, not presented) lands where it should",
+        "Sentry shows no new RevenueCat or StoreKit crash or error group in the first 48 hours"
+      ],
+      "status": "queued",
+      "queuedAt": "2026-12-13T22:54:55.821Z",
       "build": null,
       "releaseVersion": null,
       "releasedAt": null,

@@ -186,8 +186,6 @@ PODS:
     - ExpoModulesCore
   - ExpoAudio (57.0.3):
     - ExpoModulesCore
-  - ExpoBlur (57.0.2):
-    - ExpoModulesCore
   - ExpoCamera (57.0.3):
     - ExpoModulesCore
   - ExpoCameraBarcodeScanning (57.0.3):
@@ -300,11 +298,11 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - PurchasesHybridCommon (18.4.0):
-    - RevenueCat (= 5.70.0)
-  - PurchasesHybridCommonUI (18.4.0):
-    - PurchasesHybridCommon (= 18.4.0)
-    - RevenueCatUI (= 5.70.0)
+  - PurchasesHybridCommon (19.17.4):
+    - RevenueCat (= 5.106.0)
+  - PurchasesHybridCommonUI (19.17.4):
+    - PurchasesHybridCommon (= 19.17.4)
+    - RevenueCatUI (= 5.106.0)
   - RCTDeprecation (0.86.2)
   - RCTRequired (0.86.2)
   - RCTSwiftUI (0.86.2)
@@ -2240,9 +2238,9 @@ PODS:
     - React-utils (= 0.86.2)
     - ReactNativeDependencies
   - ReactNativeDependencies (0.86.2)
-  - RevenueCat (5.70.0)
-  - RevenueCatUI (5.70.0):
-    - RevenueCat (= 5.70.0)
+  - RevenueCat (5.106.0)
+  - RevenueCatUI (5.106.0):
+    - RevenueCat (= 5.106.0)
   - RiveRuntime (6.21.1)
   - RNCAsyncStorage (2.2.0):
     - hermes-engine
@@ -2334,11 +2332,11 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNPaywalls (10.1.0):
-    - PurchasesHybridCommonUI (= 18.4.0)
+  - RNPaywalls (10.16.2):
+    - PurchasesHybridCommonUI (= 19.17.4)
     - React-Core
-  - RNPurchases (10.1.0):
-    - PurchasesHybridCommon (= 18.4.0)
+  - RNPurchases (10.16.2):
+    - PurchasesHybridCommon (= 19.17.4)
     - React-Core
   - RNReanimated (4.5.1):
     - hermes-engine
@@ -2666,7 +2664,6 @@ DEPENDENCIES:
   - "ExpoAppleAuthentication (from `../node_modules/.pnpm/expo-apple-authentication@57.0.1_expo@57.0.12_react-native@0.86.2_@babel+core@7.29.7_@r_f92d1060a207d85e05f41192c03cd4ba/node_modules/expo-apple-authentication/ios`)"
   - "ExpoAsset (from `../node_modules/.pnpm/expo-asset@57.0.10_expo@57.0.12_react-native@0.86.2_@babel+core@7.29.7_@react-native+je_e96eb36fecaeee602a4345a7a28c0b4a/node_modules/expo-asset/ios`)"
   - "ExpoAudio (from `../node_modules/.pnpm/expo-audio@57.0.3_expo-asset@57.0.10_expo@57.0.12_react-native@0.86.2_@babel+core@7.29._52e896aa0a9c747e9c282558e19af7b3/node_modules/expo-audio/ios`)"
-  - "ExpoBlur (from `../node_modules/.pnpm/expo-blur@57.0.2_expo@57.0.12_react-native@0.86.2_@babel+core@7.29.7_@react-native+jest_bd64cfcfb29a2715778f15eef56cfe27/node_modules/expo-blur/ios`)"
   - "ExpoCamera (from `../node_modules/.pnpm/expo-camera@57.0.3_@types+emscripten@1.41.5_expo@57.0.12_react-native-web@0.21.2_react-_acf7eb6e32dd310dd2afcee2486b8c1d/node_modules/expo-camera/ios/ExpoCamera.podspec`)"
   - "ExpoCameraBarcodeScanning (from `../node_modules/.pnpm/expo-camera@57.0.3_@types+emscripten@1.41.5_expo@57.0.12_react-native-web@0.21.2_react-_acf7eb6e32dd310dd2afcee2486b8c1d/node_modules/expo-camera/ios/ExpoCameraBarcodeScanning.podspec`)"
   - "ExpoClipboard (from `../node_modules/.pnpm/expo-clipboard@57.0.1_expo@57.0.12_react-native@0.86.2_@babel+core@7.29.7_@react-native_33c6d5b4434c978475874c06dbe7e6d4/node_modules/expo-clipboard/ios`)"
@@ -2776,8 +2773,8 @@ DEPENDENCIES:
   - "RNCMaskedView (from `../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_react-native@0.86.2_@babel+core@7.29.7_@rea_0653a5bf392f9df2046c0997b06c8da0/node_modules/@react-native-masked-view/masked-view`)"
   - "RNGestureHandler (from `../node_modules/.pnpm/react-native-gesture-handler@2.32.0_react-native@0.86.2_@babel+core@7.29.7_@react-nativ_c662bcada1b27c551574c17804ae3eba/node_modules/react-native-gesture-handler`)"
   - "RNGoogleMobileAds (from `../node_modules/.pnpm/react-native-google-mobile-ads@14.11.0_expo@57.0.12_react@19.2.3/node_modules/react-native-google-mobile-ads`)"
-  - "RNPaywalls (from `../node_modules/.pnpm/react-native-purchases-ui@10.1.0_react-native-purchases@10.1.0_react-native-web@0.21.2__77a2bcfc21b6986b9842977538aa69ec/node_modules/react-native-purchases-ui`)"
-  - "RNPurchases (from `../node_modules/.pnpm/react-native-purchases@10.1.0_react-native-web@0.21.2_react-dom@19.2.3_react@19.2.3__re_ad50902315ce8e9496d7cb6112fa7fa4/node_modules/react-native-purchases`)"
+  - "RNPaywalls (from `../node_modules/.pnpm/react-native-purchases-ui@10.16.2_react-native-purchases@10.16.2_react-native-web@0.21._e1080da627a217671c06e53cfc09f4b9/node_modules/react-native-purchases-ui`)"
+  - "RNPurchases (from `../node_modules/.pnpm/react-native-purchases@10.16.2_react-native-web@0.21.2_react-dom@19.2.3_react@19.2.3__r_577067a658c7861fe85f0ebf85761a88/node_modules/react-native-purchases`)"
   - "RNReanimated (from `../node_modules/.pnpm/react-native-reanimated@4.5.1_react-native-worklets@0.10.1_@babel+core@7.29.7_@react-na_a427ac16b746411ece328358288d2b37/node_modules/react-native-reanimated`)"
   - "RNRive (from `../node_modules/.pnpm/@rive-app+react-native@0.4.19_react-native-nitro-modules@0.35.10_react-native@0.86.2_@b_d486d34af50cfdb8a41e9bffdb6de135/node_modules/@rive-app/react-native`)"
   - "RNScreens (from `../node_modules/.pnpm/react-native-screens@4.26.2_react-native@0.86.2_@babel+core@7.29.7_@react-native+jest-p_17b34e643643a6e053878c0cd446091f/node_modules/react-native-screens`)"
@@ -2822,8 +2819,6 @@ EXTERNAL SOURCES:
     :path: "../node_modules/.pnpm/expo-asset@57.0.10_expo@57.0.12_react-native@0.86.2_@babel+core@7.29.7_@react-native+je_e96eb36fecaeee602a4345a7a28c0b4a/node_modules/expo-asset/ios"
   ExpoAudio:
     :path: "../node_modules/.pnpm/expo-audio@57.0.3_expo-asset@57.0.10_expo@57.0.12_react-native@0.86.2_@babel+core@7.29._52e896aa0a9c747e9c282558e19af7b3/node_modules/expo-audio/ios"
-  ExpoBlur:
-    :path: "../node_modules/.pnpm/expo-blur@57.0.2_expo@57.0.12_react-native@0.86.2_@babel+core@7.29.7_@react-native+jest_bd64cfcfb29a2715778f15eef56cfe27/node_modules/expo-blur/ios"
   ExpoCamera:
     :podspec: "../node_modules/.pnpm/expo-camera@57.0.3_@types+emscripten@1.41.5_expo@57.0.12_react-native-web@0.21.2_react-_acf7eb6e32dd310dd2afcee2486b8c1d/node_modules/expo-camera/ios/ExpoCamera.podspec"
   ExpoCameraBarcodeScanning:
@@ -3042,9 +3037,9 @@ EXTERNAL SOURCES:
   RNGoogleMobileAds:
     :path: "../node_modules/.pnpm/react-native-google-mobile-ads@14.11.0_expo@57.0.12_react@19.2.3/node_modules/react-native-google-mobile-ads"
   RNPaywalls:
-    :path: "../node_modules/.pnpm/react-native-purchases-ui@10.1.0_react-native-purchases@10.1.0_react-native-web@0.21.2__77a2bcfc21b6986b9842977538aa69ec/node_modules/react-native-purchases-ui"
+    :path: "../node_modules/.pnpm/react-native-purchases-ui@10.16.2_react-native-purchases@10.16.2_react-native-web@0.21._e1080da627a217671c06e53cfc09f4b9/node_modules/react-native-purchases-ui"
   RNPurchases:
-    :path: "../node_modules/.pnpm/react-native-purchases@10.1.0_react-native-web@0.21.2_react-dom@19.2.3_react@19.2.3__re_ad50902315ce8e9496d7cb6112fa7fa4/node_modules/react-native-purchases"
+    :path: "../node_modules/.pnpm/react-native-purchases@10.16.2_react-native-web@0.21.2_react-dom@19.2.3_react@19.2.3__r_577067a658c7861fe85f0ebf85761a88/node_modules/react-native-purchases"
   RNReanimated:
     :path: "../node_modules/.pnpm/react-native-reanimated@4.5.1_react-native-worklets@0.10.1_@babel+core@7.29.7_@react-na_a427ac16b746411ece328358288d2b37/node_modules/react-native-reanimated"
   RNRive:
@@ -3073,7 +3068,6 @@ SPEC CHECKSUMS:
   ExpoAppleAuthentication: 97d113f0f2680067e6e76d3c9249e7e1fc026b42
   ExpoAsset: 64e4684e2cb6c45a52009f91e18c45ff56ed4a09
   ExpoAudio: b69f36525132edba8d87a715b3a20c678ef78b30
-  ExpoBlur: 69e67b4fbfed6f7325377af2aefa8aa4f00cd2af
   ExpoCamera: a5e9d9ce2fc06689eb2dd676f1f8d5f22f8aa292
   ExpoCameraBarcodeScanning: b869ac87ebe30bb99b26c55b0e0471301383c90b
   ExpoClipboard: 95055b11758f339b61d4d8064dd799df1cf03b7f
@@ -3086,7 +3080,7 @@ SPEC CHECKSUMS:
   ExpoLinearGradient: 903b3f5fe566c666ff78b2599add51d094483613
   ExpoLinking: a516e12e2cb5af6eaeea32809c6a6ede1a7da8bb
   ExpoLogBox: 6bb73c341aca22e699bd4da6cc61afc844e1a648
-  ExpoModulesCore: 48038579fc006aa9a083344643412143afb93d1e
+  ExpoModulesCore: 72e007d8546cfee54c1c16872779c57f66446ca9
   ExpoModulesJSI: b20fefa4cdd9097e7e6b715466d1900b8c5d4711
   ExpoModulesWorklets: 53d4ca8d32225cb3ec4660b9f03496192b4f3cac
   ExpoModulesWorkletsAdapter: 149cc85249209cc636c878993f13a87592a42fa4
@@ -3103,10 +3097,10 @@ SPEC CHECKSUMS:
   FBLazyVector: 3c3be9a019176b5699455f7f66c5444b78a411c6
   Google-Mobile-Ads-SDK: 1dfb0c3cb46c7e2b00b0f4de74a1e06d9ea25d67
   GoogleUserMessagingPlatform: a8b56893477f67212fbc8411c139e61d463349f5
-  hermes-engine: ef633d9c0cf19864e07a282ea4abf038dd3e3cb5
+  hermes-engine: cb27d36db5c5e6765743c80b0229b505189c23c1
   NitroModules: 994eaa7fc39d1fb4b76bb61054312c9796c4a649
-  PurchasesHybridCommon: 2cd3e4b74c60f5a61603d78e4071274217cd9f6b
-  PurchasesHybridCommonUI: 3b62fb69d17b6f8b6855b38d26a4c62c269bff49
+  PurchasesHybridCommon: 4b136b9ef37be0861f8c407646473bd85584bf18
+  PurchasesHybridCommonUI: a8ef435959e9ccc5258de31b587e0503514646b7
   RCTDeprecation: bccb6545c26db881ecddfd83a3f9ea82aba1605f
   RCTRequired: b2f74764d596fc0051f00fee94b49bf41a6f7f5a
   RCTSwiftUI: c6d6a31b849b9dfa64c33b55dc91ac15dd55774c
@@ -3182,15 +3176,15 @@ SPEC CHECKSUMS:
   ReactCodegen: 888beb0bbf12c0334ed31cf4c1936ae5dff3f8cb
   ReactCommon: 9002f006f571256348994183f7d4387aa7cf84e8
   ReactNativeDependencies: 2bd6854ade79bf1b60586d1ab7813a389df1b6bf
-  RevenueCat: f30d8ee4fd36ce56afa40923d314239761eb58a2
-  RevenueCatUI: f7e36aa08d5d8de905c0c864c1523d4f39708be3
+  RevenueCat: e4aa063c471930257e5ca37ea9179b96d2e23512
+  RevenueCatUI: 607bcacd604181707977ad2adb77332e5c60624f
   RiveRuntime: b762bd437b7de47d34d0f8e670112d0b9143f8d6
   RNCAsyncStorage: 2ad919e88b8bc2cd80e8697ce66d04d006743283
   RNCMaskedView: eb2b2e538afa907f05a5848a1a1ac26092e6fec9
   RNGestureHandler: 92172e79df6e88e0e93b6341f9dcd8b5a02746ba
   RNGoogleMobileAds: f90d2efb741fcf49e7e7399123c5c72a2d349ce3
-  RNPaywalls: 651d12fc88480154f47b91877e230e171d531bc2
-  RNPurchases: d62a8adb6ab45858042eaedfb8f4933cefcd4b1a
+  RNPaywalls: c0ee6bdd52b719de618fad3eeb7953cef2a663e3
+  RNPurchases: b2788e5fa63156abf0b00e9912967da79769e7b5
   RNReanimated: 73621875bc4608f47f02e200a557eaba44f08be3
   RNRive: 9e0955a22cd58e561d9b4d062672aeb0cc95c5c5
   RNScreens: c1a06fd73d0581a2a28a160577be393f579662b9
