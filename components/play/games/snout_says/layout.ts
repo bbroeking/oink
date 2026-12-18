@@ -463,8 +463,8 @@ export interface RevealInput {
 	width: number;
 	height?: number;
 	s: number;
-	/** The word on each bubble in the recap (a clue's short name, or "great
-	 *  minds" for a picture that tore). */
+	/** The word on each bubble in the recap: a clue's short name, once per
+	 *  picture (matching clues are one). */
 	bubbles: readonly string[];
 	/** The line said when no clue was shown, or null when there were bubbles. */
 	nothing: string | null;

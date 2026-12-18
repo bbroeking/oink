@@ -13,7 +13,7 @@ Dots and Boxes (Lucas, 1889; public domain), in the yard. Rules module: `rules.t
 
 | Knob | Value | Note |
 |------|-------|------|
-| seats | 2 to 4 | turn order is seat order; seat 0 (shuffled by the room) draws first |
+| seats | 2 to 4 | turn order is seat order; seat 0 (shuffled by the room) draws first. Offered for two only for now: the registry's `SEAT_CAPS` (`multiplayer/games/index.ts`) caps it, because at three and four who wins is mostly seat order and kingmaking (fun audit 2026-10-07). The rules and their tests keep all three sizes |
 | `BOARD_SIDE` | live 4×4 pens, async 3×3 | from `pace` in `setup`: 5×5 posts and 40 fences live (13 to 15 hand-offs each at two seats), 4×4 posts and 24 fences by post (about 8 each); the rules do not change |
 | `decisionMs` | live 20 s, async 24 h | the same clock after an extra move: the room re-arms a fresh deadline whenever the mover owes another fence |
 | practice pig | one ply, beginner chain sense | takes the fence that closes the most pens (lowest first); else a random safe fence; else the fence that hands the next pig the shortest run, ties by the rng it is handed |

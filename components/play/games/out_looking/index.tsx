@@ -14,10 +14,14 @@ export const outLookingUi: GameUI<OlView> = {
 	Board: OutLookingBoard,
 	howTo: {
 		sentence: out_looking.tagline,
+		// Every rule a first game needs (fun audit 2026-10-07): up to one find
+		// when pigs meet, today's line decides who takes which, the line moves,
+		// finds weigh different amounts, and hearts only break a tie at three
+		// or four pigs (at two, both pigs always earn them together).
 		steps: [
 			"Every day, pick one place for your pig. Everyone picks at once, and a pick is final.",
-			"Alone, your pig takes the whole pile. Pigs who meet take one find each and get a heart.",
-			"Every pile grows by one each night, but a pile taken whole rests a night. The heaviest pouch after the last day wins; hearts break a tie.",
+			"Alone, your pig takes the whole pile. Pigs who meet take up to one find each, oldest first, in today's line, and each gets a heart. The line moves every day.",
+			"Every pile grows by one each night, but a pile taken whole rests a night. Finds weigh different amounts: the heaviest pouch after the last day wins. With three or four pigs, hearts break a tie.",
 		],
 	},
 	seatStatus: (view, seat) => seatStatusLine(view.weights[seat] ?? 0, view.hearts[seat] ?? 0),

@@ -598,6 +598,9 @@ export class RoomManager {
 			const seat = seatOf(s, userId);
 			if (seat === null) return fail("not_found");
 			if (m.rematchRoomId) return ok({ roomId: m.rematchRoomId });
+			// A pace the tables no longer offer (by post resting, see
+			// multiplayer/games/index.ts) forms no new table.
+			if (!m.game.paces.includes(s.pace)) return fail("game_unavailable");
 			if (s.pace === "live" && this.liveTableOf(userId, m.id)) return fail("busy");
 			const vote = voteRematch(s, seat, this.deps.clock.now(), this.deps.engine);
 			if (!vote.ok) return fail(vote.error);

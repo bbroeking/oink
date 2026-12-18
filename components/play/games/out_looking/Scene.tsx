@@ -133,7 +133,9 @@ function PlaceCard({
 }) {
 	const id = view.places[index].id;
 	const name = PLACE_NAME[id];
-	const pile = heap.bare ? "bare today" : heap.finds.length === 0 ? "nothing there" : `${listFinds(heap.finds)}, weight ${heap.weight}`;
+	// Named oldest first: the order pigs who meet here take them in.
+	const order = heap.finds.length >= 2 && heap.finds.length <= 3 ? ", oldest first" : "";
+	const pile = heap.bare ? "bare today" : heap.finds.length === 0 ? "nothing there" : `${listFinds(heap.finds)}${order}, weight ${heap.weight}`;
 	return (
 		<Sticker
 			color={highlighted ? "sun" : "paper"}

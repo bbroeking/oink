@@ -171,8 +171,19 @@ export interface GameDefinition<S = unknown, A = unknown, V = unknown> {
 	 *  for that seat (bank the pot, a fallback lane, pass). Must always return
 	 *  a state in which that seat no longer owes this decision, so a match can
 	 *  never stall. The room also calls this, immediately, for every decision
-	 *  of a seat that has left a 3–4 seat match. */
+	 *  of a seat that has left a 3–4 seat match. It is not called for a miss
+	 *  that `leavesOnTimeout` reads as leaving. */
 	onTimeout(state: S, seat: Seat, ctx: StepContext): StepResult<S>;
+
+	/** Optional: true when missing the deadline in this state means the pig
+	 *  has left, because no default move would be honest (a day's sealed
+	 *  envelope is the whole match; inventing one would play it for them).
+	 *  The room then skips `onTimeout` for that seat and applies its leaving
+	 *  rules at once: a competitive table with one pig left is that pig's by
+	 *  forfeit, and a table where nobody is home ends as a no contest. (At a
+	 *  table that plays on after a pig leaves, `onTimeout` still clears that
+	 *  pig's decisions, as for any departure.) */
+	leavesOnTimeout?(state: S, pace: Pace): boolean;
 
 	/** Optional server-driven clock for light real-time beats (≤ 10 Hz). Most
 	 *  games leave it out; turn and simultaneous-choice games never need it. */

@@ -12,10 +12,13 @@ export const fenceThePenUi: GameUI<FenceView> = {
 	Board: FenceBoard,
 	howTo: {
 		sentence: fence_the_pen.tagline,
+		// Every rule a first game needs (fun audit 2026-10-07): two taps to
+		// draw, the fourth fence claims the pen whoever drew the rest, the
+		// extra fence is a must, and the truffles are only this game's score.
 		steps: [
-			"On your turn, draw one fence between two posts.",
-			"Close a pen and its truffle is yours. Then you draw again.",
-			"When every fence is up, the most pens wins. Equal pens share it.",
+			"On your turn, tap a gap between two posts to see the fence, then tap it again to draw it.",
+			"The fourth fence round a pen claims it and its truffle, even if another pig drew the other three. Claim a pen and you must fence again.",
+			"When every fence is up, the most pens wins, and equal pens share it. The truffles count only in this game.",
 		],
 	},
 	// "5 pens" under a pig; nothing at all until it has one (never "0 pens").

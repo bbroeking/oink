@@ -4,15 +4,18 @@
 // Nose (GameUI.seatBubble), so the signal sits on the pig it belongs to;
 // the reveal reuses the bubble, tail-less, to recap a scored round.
 // Three states, one shape:
-//   picked  a check: chosen, and the picture stays secret
-//   said    the picture and its name: a clue that landed (drops in)
-//   torn    another Nose showed the same picture: it shows for a beat,
-//           tears away with a giggle and leaves a dashed "great minds"
-// Reduce Motion: no travel and no tear, each bubble simply in its state.
+//   picked   a check: chosen, and the picture stays secret
+//   said     the picture and its name: a clue that landed (drops in)
+//   matched  another Nose showed the same picture: same thought! It lands
+//            in peach on every Nose who showed it and pops on the overshoot
+//            spring (peach, because sun is the answer's ring and the seat
+//            strip's turn, and lilac its bots). Matching clues become one
+//            clue (rulesVersion 2), so nothing tears away any more.
+// Reduce Motion: no travel and no pop, each bubble simply in its state.
 import { useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
-import { ART_SIZE, BORDER, CHROME_TYPE_CAP, MOTION, MOTION_SPRING, OPACITY, RADII, SPACE, UI_COLORS, WHIMSY } from "@/constants/theme";
-import { MOTION_DURATION, useMotionPolicy } from "@/hooks/useMotionPolicy";
+import { ART_SIZE, BORDER, CHROME_TYPE_CAP, MOTION_SPRING, RADII, SPACE, UI_COLORS, WHIMSY } from "@/constants/theme";
+import { useMotionPolicy } from "@/hooks/useMotionPolicy";
 import type { RoomSnapshot } from "@/multiplayer/protocol";
 import type { SnoutSaysView } from "@/multiplayer/games/snout_says/rules";
 import type { PictureId } from "@/multiplayer/games/snout_says/deck";
@@ -20,10 +23,10 @@ import type { Seat } from "@/multiplayer/types";
 import { Glyph, Icon, Sticker, T } from "@/components/ui";
 import { pictureArt, seatName, theName } from "./pictures";
 
-export type BubbleState = "picked" | "said" | "torn";
+export type BubbleState = "picked" | "said" | "matched";
 
-/** What a torn bubble says once its picture has gone. */
-export const GREAT_MINDS = "great minds";
+/** Said (to VoiceOver, and in the board's lines) when Noses think alike. */
+export const SAME_THOUGHT = "same thought!";
 
 export interface BubbleEntry {
 	state: BubbleState;
@@ -31,14 +34,13 @@ export interface BubbleEntry {
 }
 
 // Drawing geometry: the tail's two dots, the bubble's floor (so all three
-// states share one size), how far a landing clue drops in, and the tear.
+// states share one size), how far a landing clue drops in, and how small a
+// matched clue starts its pop.
 const TAIL_LG = 10;
 const TAIL_SM = 6;
 const BUBBLE_MIN = 56;
 const ARRIVE_TRAVEL = 12;
-const TEAR_TILT_DEG = 14;
-const TEAR_DROP = 10;
-const GIGGLE_FROM = 0.7;
+const POP_FROM = 0.85;
 
 export function ClueBubble({
 	entry,
@@ -53,8 +55,8 @@ export function ClueBubble({
 	label: string;
 	/** Draw the two dots that step down toward a pig below. */
 	tail?: boolean;
-	/** Write the picture's name (or "great minds") under it. A recap on a
-	 *  short board draws the picture alone; `label` still says it all. */
+	/** Write the picture's name under it. A recap on a short board draws
+	 *  the picture alone; `label` still says it all. */
 	named?: boolean;
 	reduceMotion?: boolean;
 	testID?: string;
@@ -62,15 +64,14 @@ export function ClueBubble({
 	const policy = useMotionPolicy();
 	const still = reduceMotion || policy.reduceMotion;
 	const { state, picture } = entry;
-	const [arrive] = useState(() => new Animated.Value(still || state !== "said" ? 1 : 0));
-	const [tear] = useState(() => new Animated.Value(still || state !== "torn" ? 1 : 0));
-	const [giggle] = useState(() => new Animated.Value(still || state !== "torn" ? 1 : GIGGLE_FROM));
+	const landing = state === "said" || state === "matched";
+	const [arrive] = useState(() => new Animated.Value(still || !landing ? 1 : 0));
+	const [pop] = useState(() => new Animated.Value(still || state !== "matched" ? 1 : POP_FROM));
 
 	useEffect(() => {
 		if (still) {
 			arrive.setValue(1);
-			tear.setValue(1);
-			giggle.setValue(1);
+			pop.setValue(1);
 			return;
 		}
 		if (state === "said") {
@@ -78,85 +79,47 @@ export function ClueBubble({
 			run.start();
 			return () => run.stop();
 		}
-		if (state === "torn") {
+		if (state === "matched") {
+			// Lands like any clue, then pops: two pigs thought the same thing.
 			const run = Animated.sequence([
-				Animated.delay(MOTION.beat),
-				Animated.timing(tear, { toValue: 1, duration: MOTION_DURATION.state, useNativeDriver: true }),
-				Animated.spring(giggle, { toValue: 1, useNativeDriver: true, ...MOTION_SPRING.overshoot }),
+				Animated.spring(arrive, { toValue: 1, useNativeDriver: true, ...MOTION_SPRING.settle }),
+				Animated.spring(pop, { toValue: 1, useNativeDriver: true, ...MOTION_SPRING.overshoot }),
 			]);
 			run.start();
 			return () => run.stop();
 		}
-	}, [state, still, arrive, tear, giggle]);
+	}, [state, still, arrive, pop]);
 
 	const art = picture ? pictureArt(picture) : null;
 
 	return (
 		<View style={styles.wrap} accessible accessibilityRole="text" accessibilityLabel={label} testID={testID}>
-			{state === "torn" && art ? (
-				<View>
-					<Sticker color="cream2" radius={RADII.xl} borderStyle="dashed" shadow="none" rotate={0} style={styles.bubble}>
-						<Glyph name={art.glyph} size={ART_SIZE.glyphMd} style={[styles.silhouette, { tintColor: WHIMSY.ink }]} />
-						{named ? (
-							<Animated.View style={{ transform: [{ scale: giggle }] }}>
-								<T role="kicker" tone="secondary" align="center" numberOfLines={2} maxFontSizeMultiplier={CHROME_TYPE_CAP}>
-									{GREAT_MINDS}
-								</T>
-							</Animated.View>
-						) : null}
-					</Sticker>
-					{/* The picture itself, for a beat, then torn off the page. */}
-					<Animated.View
-						pointerEvents="none"
-						style={[
-							StyleSheet.absoluteFill,
-							{
-								opacity: tear.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-								transform: [
-									{ translateY: tear.interpolate({ inputRange: [0, 1], outputRange: [0, TEAR_DROP] }) },
-									{ rotate: tear.interpolate({ inputRange: [0, 1], outputRange: ["0deg", `${TEAR_TILT_DEG}deg`] }) },
-								],
-							},
-						]}
-					>
-						<Sticker color="paper" radius={RADII.xl} shadow="sm" rotate={0} style={[styles.bubble, styles.fill]}>
+			<Animated.View
+				style={{
+					opacity: arrive,
+					transform: [{ translateY: arrive.interpolate({ inputRange: [0, 1], outputRange: [-ARRIVE_TRAVEL, 0] }) }, { scale: pop }],
+				}}
+			>
+				<Sticker color={state === "matched" ? "peach" : "paper"} radius={RADII.xl} shadow="sm" rotate={0} style={styles.bubble}>
+					{landing && art ? (
+						<>
 							<Glyph name={art.glyph} size={ART_SIZE.glyphMd} />
 							{named ? (
 								<T role="kicker" align="center" numberOfLines={2} maxFontSizeMultiplier={CHROME_TYPE_CAP}>
 									{art.short}
 								</T>
 							) : null}
-						</Sticker>
-					</Animated.View>
-				</View>
-			) : (
-				<Animated.View
-					style={{
-						opacity: arrive,
-						transform: [{ translateY: arrive.interpolate({ inputRange: [0, 1], outputRange: [-ARRIVE_TRAVEL, 0] }) }],
-					}}
-				>
-					<Sticker color="paper" radius={RADII.xl} shadow="sm" rotate={0} style={styles.bubble}>
-						{state === "said" && art ? (
-							<>
-								<Glyph name={art.glyph} size={ART_SIZE.glyphMd} />
-								{named ? (
-									<T role="kicker" align="center" numberOfLines={2} maxFontSizeMultiplier={CHROME_TYPE_CAP}>
-										{art.short}
-									</T>
-								) : null}
-							</>
-						) : (
-							<>
-								<Icon name="check" size={ART_SIZE.glyphSm} />
-								<T role="kicker" tone="secondary" align="center" numberOfLines={1} maxFontSizeMultiplier={CHROME_TYPE_CAP}>
-									picked
-								</T>
-							</>
-						)}
-					</Sticker>
-				</Animated.View>
-			)}
+						</>
+					) : (
+						<>
+							<Icon name="check" size={ART_SIZE.glyphSm} />
+							<T role="kicker" tone="secondary" align="center" numberOfLines={1} maxFontSizeMultiplier={CHROME_TYPE_CAP}>
+								picked
+							</T>
+						</>
+					)}
+				</Sticker>
+			</Animated.View>
 			{tail ? (
 				<>
 					<View style={[styles.tail, styles.tailLg]} />
@@ -169,12 +132,13 @@ export function ClueBubble({
 
 /** What floats over one seat's pig right now: nothing for the Guesser or a
  *  Nose still thinking; a seal once a Nose has picked; once the clue beat
- *  closes, the picture that landed or the one that tore away. */
+ *  closes, the picture that landed (in peach, on every Nose who showed it,
+ *  when Noses thought alike). */
 export function seatEntry(view: SnoutSaysView, seat: Seat): BubbleEntry | null {
 	if (view.phase === "over" || seat === view.guesser) return null;
 	if (view.said) {
 		const said = view.said.find((c) => c.seat === seat);
-		return said ? { state: said.cancelled ? "torn" : "said", picture: said.picture } : null;
+		return said ? { state: said.matched === true ? "matched" : "said", picture: said.picture } : null;
 	}
 	const nose = view.noses.find((n) => n.seat === seat);
 	return nose?.status === "picked" ? { state: "picked" } : null;
@@ -192,7 +156,7 @@ export function SnoutSaysSeatBubble({ view, seat, room }: { view: SnoutSaysView;
 			: entry.picture && entry.state === "said"
 				? `${who} showed ${theName(entry.picture)}`
 				: entry.picture
-					? `${who} showed ${theName(entry.picture)}, and so did another nose. Great minds: it tore away`
+					? `${who} showed ${theName(entry.picture)}, and so did another nose. Same thought!`
 					: who;
 	return (
 		<ClueBubble
@@ -217,7 +181,6 @@ const styles = StyleSheet.create({
 		paddingVertical: SPACE.xs,
 		paddingHorizontal: SPACE.sm,
 	},
-	fill: { flex: 1 },
 	tail: {
 		borderRadius: RADII.pill,
 		borderWidth: BORDER.thin,
@@ -226,5 +189,4 @@ const styles = StyleSheet.create({
 	},
 	tailLg: { width: TAIL_LG, height: TAIL_LG, marginTop: SPACE.xxs },
 	tailSm: { width: TAIL_SM, height: TAIL_SM, marginTop: SPACE.xxs },
-	silhouette: { opacity: OPACITY.ghost },
 });

@@ -39,7 +39,7 @@ import { useTextScale } from "../fit";
 import { FOOT, PIP, nosePlan, revealPlan, spreadPlan, type SpreadPlan } from "./layout";
 import { PictureTile, type TileState } from "./PictureTile";
 import { bandFor, guessPrompt, leftBand, listWords, outcomeLine, pictureArt, seatName, tallyLine, theName } from "./pictures";
-import { GREAT_MINDS } from "./ClueBubble";
+import { SAME_THOUGHT } from "./ClueBubble";
 import { MiniSpread, NOTHING_SAID, Reveal } from "./Reveal";
 
 /** How long the board plays a scored round: the server's live reveal pad. */
@@ -138,7 +138,7 @@ export function SnoutSaysBoard({ view, room, you, yourTurn, act, pending, reduce
 								width,
 								height,
 								s,
-								bubbles: [...revealing.clues.map(shortName), ...revealing.cancelled.map(() => GREAT_MINDS)],
+								bubbles: revealing.clues.map(shortName),
 								nothing: revealing.said.length === 0 ? NOTHING_SAID : null,
 								outcome: outcomeLine(revealing),
 							})
@@ -382,8 +382,8 @@ function NoseBeat({ view, nameOf, you, yourTurn, act, pending, reduceMotion, wid
 	if (view.phase === "guess") {
 		const mine = view.said?.find((c) => c.seat === you) ?? null;
 		const landed = mine
-			? mine.cancelled
-				? `your ${pictureArt(mine.picture).short} tore away: great minds.`
+			? mine.matched === true
+				? `your ${pictureArt(mine.picture).short} landed: ${SAME_THOUGHT}`
 				: `your ${pictureArt(mine.picture).short} landed.`
 			: (view.clues ?? []).length === 0
 				? "nothing landed, so three tiles fogged over."

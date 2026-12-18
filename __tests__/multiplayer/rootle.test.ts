@@ -131,8 +131,14 @@ describe("rootle · the definition", () => {
 		expect(rootle.tagline).not.toContain("\u2014");
 	});
 
-	it("is the game the registry serves", () => {
-		expect(GAMES.rootle).toBe(rootle);
+	it("is the game the registry serves, offered live while by post rests", () => {
+		// The registry narrows what is offered (multiplayer/games/index.ts);
+		// everything else is this rules module, untouched.
+		const { paces, ...served } = GAMES.rootle;
+		const { paces: supported, ...rules } = rootle;
+		expect(served).toEqual(rules);
+		expect(paces).toEqual(["live"]);
+		expect(supported).toEqual(["live", "async"]);
 	});
 });
 

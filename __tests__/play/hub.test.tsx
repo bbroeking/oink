@@ -301,7 +301,25 @@ describe("PlayHub", () => {
 		expect(mockHub.play.leaveQueue).toHaveBeenCalled();
 	});
 
-	it("after the practice offer: an open seat by post, or a bot pig", async () => {
+	// By post is resting for all five (multiplayer/games/index.ts), so the
+	// registry the hub falls back on offers no open seat.
+	it("after the practice offer, while by post rests: a bot pig, and no open seat", async () => {
+		searching(DEFAULT_TIMING.practiceOfferMs + 4_000, ["rootle"]);
+		const r = await render();
+		const text = textOf(r.root);
+		expect(text).toContain("Still sniffing around. Practice while you wait?");
+		expect(text).not.toContain("by post");
+		expect(hosts(r.root, "searching-open-seat")).toHaveLength(0);
+		expect(text).toContain("Practice with a bot pig");
+		clean(text);
+		await act(async () => press(r.root, "searching-practice"));
+		expect(mockHub.play.leaveQueue).toHaveBeenCalled();
+		expect(mockHub.play.startPractice).toHaveBeenCalledWith({ gameId: "rootle" });
+	});
+
+	it("after the practice offer, with a server that offers by post: an open seat by post, or a bot pig", async () => {
+		const server = ALL.map(localEntry).map((e) => ({ ...e, paces: ["live", "async"] as CatalogEntry["paces"] }));
+		mockHub.catalog = { ...mockHub.catalog, catalog: server, playable: server };
 		searching(DEFAULT_TIMING.practiceOfferMs + 4_000, ["rootle"]);
 		const r = await render();
 		const text = textOf(r.root);
@@ -390,13 +408,13 @@ describe("PlayHub", () => {
 		expect(mockHub.play.joinQueue).toHaveBeenCalledWith(["rootle", "fence_the_pen", "snout_says", "out_looking"], "live");
 	});
 
-	it("a game's sheet: how it goes, then Find a pig, by post, and Practice with bot pigs", async () => {
+	it("a game's sheet: how it goes, then Find a pig and Practice with bot pigs, and no by post while it rests", async () => {
 		jest.useFakeTimers();
 		const r = await render();
 		await act(async () => press(r.root, "game-card-fence_the_pen"));
 		const text = textOf(r.root);
 		expect(text).toContain("how it goes");
-		expect(text).toContain("On your turn, draw one fence between two posts.");
+		expect(text).toContain("On your turn, tap a gap between two posts to see the fence, then tap it again to draw it.");
 		expect(text).toContain("Practice · 1 bot pig");
 		clean(text);
 		// Timed by default, like a live table.
@@ -413,6 +431,15 @@ describe("PlayHub", () => {
 		await act(async () => press(r.root, "game-card-rootle"));
 		await act(async () => press(r.root, "game-sheet-find"));
 		expect(mockHub.play.joinQueue).toHaveBeenCalledWith(["rootle"], "live");
+		await act(async () => press(r.root, "game-card-snout_says"));
+		expect(hosts(r.root, "game-sheet-find").length).toBeGreaterThan(0);
+		expect(hosts(r.root, "game-sheet-post")).toHaveLength(0);
+	});
+
+	it("a game's sheet offers by post again once the server's catalog does", async () => {
+		const server = ALL.map(localEntry).map((e) => ({ ...e, paces: ["live", "async"] as CatalogEntry["paces"] }));
+		mockHub.catalog = { ...mockHub.catalog, catalog: server, playable: server };
+		const r = await render();
 		await act(async () => press(r.root, "game-card-snout_says"));
 		await act(async () => press(r.root, "game-sheet-post"));
 		expect(mockHub.play.joinQueue).toHaveBeenCalledWith(["snout_says"], "async");

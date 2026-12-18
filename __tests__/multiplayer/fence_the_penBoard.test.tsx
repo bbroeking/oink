@@ -521,6 +521,14 @@ describe("Fence the Pen board · fit and words", () => {
 		expect(fenceThePenUi.seatStrip).toBe("pigs");
 		expect(fenceThePenUi.howTo.sentence).toBe(fence_the_pen.tagline);
 		expect(fenceThePenUi.howTo.steps.length).toBeGreaterThanOrEqual(2);
+		// Every rule a first game needs (fun audit 2026-10-07): two taps, the
+		// fourth fence claims, the extra fence is a must, truffles stay here.
+		const text = fenceThePenUi.howTo.steps.join(" ");
+		expect(text).toContain("then tap it again to draw it");
+		expect(text).toContain("The fourth fence round a pen claims it");
+		expect(text).toContain("even if another pig drew the other three");
+		expect(text).toContain("you must fence again");
+		expect(text).toContain("The truffles count only in this game");
 	});
 
 	it("speaks the yard by its posts and pens", () => {

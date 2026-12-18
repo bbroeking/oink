@@ -234,9 +234,10 @@ describe("Rootle board · your turn", () => {
 		act(() => r.unmount());
 	});
 
-	it("names the consequence when trotting home now reaches 50", () => {
+	it("names the consequence when trotting home now reaches 50, and never tells the pig to", () => {
 		const r = mount(view(2, { basket: 9, faces: [4, 5], barn: [44, 30] }));
-		expect(textById(r, "rootle-status")).toBe("Trot home now to reach 50");
+		expect(textById(r, "rootle-status")).toBe("A barn of 53 starts the last round");
+		expect(textById(r, "rootle-status")).not.toMatch(/now/i);
 		act(() => r.unmount());
 	});
 
@@ -738,6 +739,16 @@ describe("Rootle board · seat strip, copy and cues", () => {
 			expect(line).not.toMatch(EMOJI);
 		}
 		expect(rootleUi.howTo).toBe(ROOTLE_HOW_TO);
+	});
+
+	// Fun audit 2026-10-07: every rule a first game needs.
+	it("teaches every rule a first game needs", () => {
+		const text = ROOTLE_HOW_TO.steps.join(" ");
+		expect(text).toContain("The Hungerer is the 1 on the die");
+		expect(text).toContain("your barn is safe");
+		expect(text).toContain("Once you have rolled, you can trot home");
+		expect(text).toContain("50 or more starts the last round");
+		expect(text).toContain("equal barns share it");
 	});
 
 	it("reads a revision's cues and skips anything malformed", () => {

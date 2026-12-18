@@ -1,8 +1,9 @@
 // Mud Volley · Wind-up: the rules. Spec: docs/multiplayer/explorations/
 // 02-arcade-and-party.md §2.1 and §4.1, with the lead's 2026-10-04 review
-// (no tick; the next toss opens in the same step; seeded-random fallbacks;
-// the room engine owns emotes, presence, idling and forfeits). README.md
-// beside this file has the rules in four lines, the timing and the deviations.
+// (no tick; the next toss opens in the same step; seeded-random fallbacks for
+// a missed live lane; the room engine owns emotes, presence, idling and
+// forfeits). README.md beside this file has the rules in four lines, the
+// timing and the deviations.
 //
 // Two pigs, six tosses, the tosser alternating (the first tosser is dealt
 // from the seed). Every toss the tosser is dealt a PUBLIC wind-up lane; then
@@ -18,7 +19,9 @@
 // lanes are in, and the next toss opens in the same step (its window starts
 // after the settle + reveal beat the boards play). Async ("the envelope"):
 // each pig seals all six decisions in one action; the match resolves when the
-// second envelope arrives.
+// second envelope arrives. An envelope is never filled in for a pig: a pig
+// who lets the day pass has left the table (`leavesOnTimeout`), so the pig
+// who sealed takes it by forfeit, and with nobody sealed it is a no contest.
 //
 // Secrets, and the markers the test kit hunts for: every sealed lane, every
 // envelope and every wind-up carries a `seal` string in state that no view
@@ -112,6 +115,9 @@ export interface VolleyEnvelope {
 
 interface SealedEnvelope extends VolleyEnvelope {
 	seal: string;
+	/** Always false since rulesVersion 2: an envelope is only ever the pig's
+	 *  own (a missed one is a departure, never a fill). Kept so the state and
+	 *  the rows keep their shape. */
 	fallback: boolean;
 }
 
@@ -416,12 +422,12 @@ function resolveEnvelopes(s: VolleyState, now: number, lead: GameEvent[]): StepR
 	return { state, events: [...lead, ...history.map(revealEvent), finalEvent(score)] };
 }
 
-function seal(s: VolleyState, seat: Seat, env: VolleyEnvelope, fallback: boolean, ctx: StepContext): StepResult<VolleyState> {
+function seal(s: VolleyState, seat: Seat, env: VolleyEnvelope, ctx: StepContext): StepResult<VolleyState> {
 	const envelopes = s.envelopes.slice();
 	const copy = { tosses: env.tosses.slice(), catches: env.catches.slice() };
-	envelopes[seat] = { ...copy, seal: envelopeSeal(seat, copy), fallback };
+	envelopes[seat] = { ...copy, seal: envelopeSeal(seat, copy), fallback: false };
 	const next: VolleyState = { ...s, envelopes };
-	const lead: GameEvent[] = fallback ? [] : [{ type: "sealed", seat }];
+	const lead: GameEvent[] = [{ type: "sealed", seat }];
 	if (envelopes.some((e) => e === null)) return { state: next, events: lead };
 	return resolveEnvelopes(next, ctx.now, lead);
 }
@@ -467,7 +473,8 @@ export const mud_volley: GameDefinition<VolleyState, VolleyAction, VolleyView> =
 	title: "Mud Volley",
 	tagline:
 		"Everyone sees where your pig winds up: follow through for a big splat, flick it for a small one, and a catch scores for the catcher.",
-	rulesVersion: 1,
+	// 2: a missed envelope is a departure, never six invented lanes.
+	rulesVersion: 2,
 	seats: { min: 2, max: 2 },
 	kind: "competitive",
 	paces: ["live", "async"],
@@ -524,7 +531,14 @@ export const mud_volley: GameDefinition<VolleyState, VolleyAction, VolleyView> =
 		if (s.mode !== "envelope") return { ok: false, error: "illegal_move" };
 		const mine = s.envelopes[seat];
 		if (mine) return sameEnvelope(mine, action) ? { ok: true, state: s } : { ok: false, error: "illegal_move" };
-		return { ok: true, ...seal(s, seat, action, false, ctx) };
+		return { ok: true, ...seal(s, seat, action, ctx) };
+	},
+
+	// The envelope is the whole match: a pig who lets its day pass has left,
+	// and the room's leaving rules settle the table (a forfeit to the pig who
+	// sealed; a no contest when nobody did). A live toss keeps its fallback.
+	leavesOnTimeout(s) {
+		return s.mode === "envelope" && s.phase === "commit";
 	},
 
 	onTimeout(s, seat, ctx) {
@@ -535,12 +549,10 @@ export const mud_volley: GameDefinition<VolleyState, VolleyAction, VolleyView> =
 			// hand its rival a known answer.
 			return lock(s, seat, randomLane(ctx.rng), true, ctx);
 		}
-		if (s.envelopes[seat] !== null) return { state: s };
-		const env = {
-			tosses: Array.from({ length: TOSSES_EACH }, () => randomLane(ctx.rng)),
-			catches: Array.from({ length: TOSSES_EACH }, () => randomLane(ctx.rng)),
-		};
-		return seal(s, seat, env, true, ctx);
+		// Never an invented envelope. The room reads a missed envelope as
+		// leaving (leavesOnTimeout) and never asks for a default, so the
+		// state comes back as it was.
+		return { state: s };
 	},
 
 	view(s, seat) {

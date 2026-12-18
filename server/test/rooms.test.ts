@@ -7,10 +7,10 @@ import assert from "node:assert/strict";
 import type { RoomSnapshot } from "../../multiplayer/protocol";
 import type { RoomState } from "../../multiplayer/engine";
 import { ManualClock } from "../src/clock";
-import { outcomeFor, ratedPair, resultRows } from "../src/results";
+import { actedAt, outcomeFor, ratedPair, resultRows } from "../src/results";
 import { MemoryStore } from "../src/store/memory";
 import { periodOf } from "../src/store/types";
-import { beat, dig, nim, race, sealed } from "./fixtures/games";
+import { FIXTURE_GAMES, beat, dig, nim, race, sealed } from "./fixtures/games";
 import { playOut, startServer, type TestClient, type TestServer } from "./helpers";
 
 let ts: TestServer | null = null;
@@ -89,6 +89,12 @@ describe("reconnect grace", () => {
 		const { x, y, room } = await liveTable(ts, "fence_the_pen");
 		const yId = y.userId as string;
 		const ySeat = room.seats.find((s) => s.userId === yId)?.seat as number;
+		// Both pigs make a move first: a forfeit between two pigs who played
+		// moves ratings.
+		await holder([x, y], room, 0).request({ t: "room.action", roomId: room.roomId, rev: room.rev, action: { type: "take", n: 1 } });
+		const second = await x.room((r) => r.roomId === room.roomId && r.activeSeats[0] === 1);
+		await holder([x, y], room, 1).request({ t: "room.action", roomId: room.roomId, rev: second.rev, action: { type: "take", n: 1 } });
+		await x.room((r) => r.roomId === room.roomId && r.rev > second.rev);
 		y.terminate();
 		await ts.waitOffline(yId);
 		await ts.advance(ts.server.config.timing.reconnectGraceMs);
@@ -104,6 +110,27 @@ describe("reconnect grace", () => {
 		]);
 		assert.equal(ts.store.ratingOf(x.userId as string, "fence_the_pen")?.rating, 1012);
 		assert.equal(ts.store.ratingOf(yId, "fence_the_pen")?.rating, 988);
+	});
+
+	it("writes a no contest and moves no rating when the pig who left never made a move", async () => {
+		ts = await startServer();
+		const { x, y, room } = await liveTable(ts, "fence_the_pen");
+		const yId = y.userId as string;
+		const ySeat = room.seats.find((s) => s.userId === yId)?.seat as number;
+		y.terminate();
+		await ts.waitOffline(yId);
+		await ts.advance(ts.server.config.timing.reconnectGraceMs);
+		const ended = await x.room((r) => r.roomId === room.roomId && r.phase === "ended");
+		assert.equal(ended.result?.reason, "forfeit");
+		assert.deepEqual(ended.result?.winners, [1 - ySeat]);
+		await ts.settle();
+		const rows = ts.store.allResults().filter((r) => r.matchId === room.roomId);
+		assert.deepEqual(rows.map((r) => [r.userId === yId ? "y" : "x", r.outcome]).sort(), [
+			["x", "no_contest"],
+			["y", "no_contest"],
+		]);
+		assert.equal(ts.store.ratingOf(x.userId as string, "fence_the_pen"), null);
+		assert.equal(ts.store.ratingOf(yId, "fence_the_pen"), null);
 	});
 
 	it("ends a co-op table early when it drops below its minimum", async () => {
@@ -165,6 +192,37 @@ describe("rematch", () => {
 		await ts.advance(ts.server.config.timing.countdownMs);
 		const ended = await playOut(nim, [x, y], nextId, ts);
 		assert.equal(ended.result?.reason, "complete");
+	});
+
+	// By post can rest (multiplayer/games/index.ts) while a by-post table is
+	// running: it plays on, but its rematch forms no new by-post table.
+	it("forms no by-post rematch once by post rests for the game, and records no vote", async () => {
+		const store = new MemoryStore();
+		const clock = new ManualClock();
+		ts = await startServer({ store, clock });
+		const [p1, p2] = [ts.pig(1), ts.pig(2)];
+		const a = await ts.connect(p1);
+		const ack = await a.request({ t: "queue.join", games: ["fence_the_pen"], pace: "async" });
+		const roomId = (ack.ok && (ack.data as { roomId: string }).roomId) as string;
+		const b = await ts.connect(p2);
+		await b.request({ t: "queue.join", games: ["fence_the_pen"], pace: "async" });
+		await a.room((r) => r.roomId === roomId && r.seats.length === 2);
+		const ended = await playOut(nim, [a, b], roomId, ts);
+		assert.equal(ended.result?.reason, "complete");
+		await ts.close();
+
+		// The same rules (rulesVersion 1), now offered live only.
+		const resting = FIXTURE_GAMES.map((g) => (g === nim ? { ...nim, paces: ["live" as const] } : g));
+		ts = await startServer({ store, clock, games: resting });
+		const a2 = await ts.connect(p1);
+		const b2 = await ts.connect(p2);
+		for (const c of [a2, b2]) {
+			const res = await c.request({ t: "room.rematch", roomId });
+			assert.equal(!res.ok && res.error, "game_unavailable");
+		}
+		await ts.settle();
+		assert.equal((store.peekMatch(roomId) as RoomState).rematch?.votes.length ?? 0, 0, "no vote was recorded");
+		assert.equal(store.allResults().filter((r) => r.matchId !== roomId).length, 0, "no new table was played");
 	});
 });
 
@@ -314,7 +372,11 @@ describe("result rows", () => {
 			{ userId: "a", name: "A", look: {}, connected: true, gone: false, missed: 0 },
 			{ userId: "b", name: "B", look: {}, connected: true, gone: false, missed: 0 },
 		];
-		const table = (result: object) => ({ seats, game: {}, result }) as unknown as RoomState;
+		const played = [
+			{ rev: 1, seat: 0, kind: "action", at: 1 },
+			{ rev: 2, seat: 1, kind: "action", at: 2 },
+		];
+		const table = (result: object, log: object[] = played) => ({ seats, game: {}, result, log }) as unknown as RoomState;
 		const base = { scores: [1, 1], summary: "" };
 		assert.equal(ratedPair(table({ ...base, kind: "win", winners: [1], reason: "forfeit" }), nim)?.scoreA, 0);
 		assert.equal(ratedPair(table({ ...base, kind: "draw", winners: [0, 1], reason: "complete" }), nim)?.scoreA, 0.5);
@@ -322,6 +384,47 @@ describe("result rows", () => {
 		assert.equal(ratedPair(table({ ...base, kind: "no_contest", winners: [], reason: "server" }), nim), null);
 		assert.equal(ratedPair(table({ ...base, kind: "coop", winners: [0, 1], reason: "complete", success: true }), dig), null);
 		assert.equal(ratedPair({ ...table({ ...base, kind: "win", winners: [0], reason: "complete" }), seats: [...seats, seats[0]] } as RoomState, race), null);
+	});
+
+	it("rates a table only when both pigs made a move of their own", () => {
+		const seats = [
+			{ userId: "a", name: "A", look: {}, connected: true, gone: false, missed: 0 },
+			{ userId: "b", name: "B", look: {}, connected: true, gone: false, missed: 0 },
+		];
+		const win = { kind: "win", winners: [0], scores: [1, 0], summary: "", reason: "complete" };
+		const forfeit = { ...win, reason: "forfeit" };
+		const table = (result: object, log: object[]) => ({ seats, game: {}, result, log }) as unknown as RoomState;
+		const action = (seat: number, rev: number) => ({ rev, seat, kind: "action", at: rev });
+		const timeout = (seat: number, rev: number) => ({ rev, seat, kind: "timeout", at: rev });
+		const gone = (seat: number, rev: number) => ({ rev, seat, kind: "gone", at: rev });
+		assert.equal(actedAt(table(win, [action(1, 1)]), 1), true);
+		assert.equal(actedAt(table(win, [action(1, 1)]), 0), false);
+		// Both played: rated, by play or by forfeit.
+		assert.equal(ratedPair(table(win, [action(0, 1), action(1, 2)]), nim)?.scoreA, 1);
+		assert.equal(ratedPair(table(forfeit, [action(0, 1), action(1, 2), gone(1, 3)]), nim)?.scoreA, 1);
+		// An absent pig: its timeouts are not moves, so nothing is rated.
+		assert.equal(ratedPair(table(win, [action(0, 1), timeout(1, 2), timeout(1, 3), timeout(1, 4)]), nim), null);
+		assert.equal(ratedPair(table(forfeit, [action(0, 1), timeout(1, 2), gone(1, 2)]), nim), null);
+		// Nobody played: a result written by the clock alone rates nobody.
+		assert.equal(ratedPair(table(win, [timeout(0, 1), timeout(1, 1)]), nim), null);
+		assert.equal(ratedPair(table(win, []), nim), null);
+	});
+
+	it("counts a forfeit on the board only against a pig who played", () => {
+		const seats = [
+			{ userId: "a", name: "A", look: {}, connected: true, gone: false, missed: 0 },
+			{ userId: "b", name: "B", look: {}, connected: true, gone: false, missed: 0 },
+		];
+		const forfeit = { kind: "win", winners: [0], scores: [1, 0], summary: "", reason: "forfeit" };
+		const table = (log: object[]) => ({ roomId: "r", gameId: "nim", seats, game: {}, result: forfeit, log }) as unknown as RoomState;
+		const action = (seat: number, rev: number) => ({ rev, seat, kind: "action", at: rev });
+		const timeout = (seat: number, rev: number) => ({ rev, seat, kind: "timeout", at: rev });
+		const gone = (seat: number, rev: number) => ({ rev, seat, kind: "gone", at: rev });
+		const outcomes = (log: object[]) => resultRows(table(log), nim, Date.UTC(2026, 11, 13)).map((r) => r.outcome);
+		// The leaver played, then left: a real forfeit, on the board.
+		assert.deepEqual(outcomes([action(0, 1), action(1, 2), gone(1, 3)]), ["win", "loss"]);
+		// The leaver never moved: nobody played anybody, so nobody wins.
+		assert.deepEqual(outcomes([action(0, 1), timeout(1, 2), gone(1, 2)]), ["no_contest", "no_contest"]);
 	});
 
 	it("writes nothing for a table that never began", () => {

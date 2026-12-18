@@ -36,7 +36,7 @@ import { bandFor, guessPrompt, leftBand, listWords, outcomeLine, pictureArt, the
 import { cluesLine } from "@/components/play/games/snout_says/ResultDetail";
 import { NOTHING_SAID } from "@/components/play/games/snout_says/Reveal";
 import { PictureTile } from "@/components/play/games/snout_says/PictureTile";
-import { GREAT_MINDS } from "@/components/play/games/snout_says/ClueBubble";
+import { SAME_THOUGHT } from "@/components/play/games/snout_says/ClueBubble";
 import {
 	nosePlan,
 	revealPlan,
@@ -201,7 +201,8 @@ describe("the Guesser's board", () => {
 	});
 
 	it("dims a wrong tap and fogs the free sniff, and neither takes a tap", () => {
-		const fogged = step(step(known(3), 1, "clue", "apple"), 2, "clue", "apple");
+		// The free sniff fogs only when no Nose showed a clue (rulesVersion 2).
+		const fogged = snout_says.onTimeout(snout_says.onTimeout(known(3), 1, ctx()).state, 2, ctx()).state;
 		const once = step(fogged, 0, "guess", fogged.round!.spread.find((x) => x !== TARGET && !fogged.round!.sniffed.includes(x)) as PictureId);
 		const r = render(props(once, 0));
 		expect(textOf(r.root)).toContain("nothing landed, so three tiles fogged over.");
@@ -255,6 +256,13 @@ describe("a Nose's board", () => {
 		expect(textOf(r.root)).toContain("Rosie is guessing. your honeycomb landed.");
 		expect(byId(r.root, `snout-spread-${TARGET}`)[0].findAll((n) => n.props.accessibilityLabel === "red berries, the answer").length).toBeGreaterThan(0);
 		for (const p of SPREAD) expect(pressOf(r.root, `snout-spread-${p}`)).toBeNull();
+	});
+
+	it("tells a Nose whose clue matched another that it landed: same thought", () => {
+		const s = step(step(known(3), 1, "clue", "apple"), 2, "clue", "apple");
+		const r = render(props(s, 2));
+		expect(textOf(r.root)).toContain(`Rosie is guessing. your apple landed: ${SAME_THOUGHT}`);
+		expect(textOf(r.root)).not.toContain("fogged");
 	});
 });
 
@@ -357,6 +365,20 @@ describe("the end", () => {
 });
 
 describe("the copy", () => {
+	// Fun audit 2026-10-07: every rule a first game needs, the tray apart
+	// from the answers and the merge (rulesVersion 2) included.
+	it("teaches every rule a first game needs", () => {
+		const text = snoutSaysUi.howTo.steps.join(" ");
+		expect(snoutSaysUi.howTo.steps).toHaveLength(3);
+		expect(text).toContain("its own tray of twelve clue pictures");
+		expect(text).toContain("Show this one locks it in");
+		expect(text).toContain("Matching clues become one");
+		expect(text).toContain("If no Nose shows a clue, three wrong answers fog over");
+		expect(text).toContain("Each guess tap is final");
+		expect(text).toContain("a new pig guesses each round");
+		expect(text).not.toMatch(/cancel/i);
+	});
+
 	it("prompts by how many clues landed", () => {
 		expect(guessPrompt(["apple"], null)).toBe("which one reminds them of an apple?");
 		expect(guessPrompt(["red_berries"], "Clover")).toBe("which one reminds Clover of some red berries?");
@@ -379,7 +401,8 @@ describe("the copy", () => {
 		expect(outcomeLine({ outcome: "nearly", score: 1 })).toBe("on the second sniff. +1");
 		expect(outcomeLine({ outcome: "got_away", score: 0 })).toBe("that one got away.");
 		expect(outcomeLine({ outcome: "mud", score: 0 })).toBe("no guess this round.");
-		expect(cluesLine({ clues: [], cancelled: ["acorn"] })).toBe("great minds: acorn tore away");
+		expect(cluesLine({ clues: ["acorn", "bow"] })).toBe("clue: acorn · bow");
+		expect(cluesLine({ clues: [] })).toBe("nothing landed: three tiles fogged");
 	});
 
 	it("puts a short line under each pig, never a picture before the clue beat closes", () => {
@@ -412,10 +435,13 @@ describe("the pigs in the seat strip", () => {
 		expect(reactions(events, snapshot(s, 0))).toEqual({ 1: { kind: "jump" } });
 	});
 
-	it("giggles for two Noses who thought alike", () => {
+	it("beams for two Noses who thought alike: same thought", () => {
 		const one = eventsOf(known(3), 1, "clue", "apple").state;
 		const { events } = eventsOf(one, 2, "clue", "apple");
-		expect(reactions(events, snapshot(one, 0))).toEqual({ 1: { kind: "surprise" }, 2: { kind: "surprise" } });
+		expect(reactions(events, snapshot(one, 0))).toEqual({ 1: { kind: "happy" }, 2: { kind: "happy" } });
+		// A version 1 server's event (`cancelled`, no `matched`) moves nobody.
+		const old: GameEvent[] = [{ type: "cluesRevealed", said: [{ seat: 1, picture: "apple", cancelled: true }] }];
+		expect(reactions(old, snapshot(one, 0))).toEqual({});
 	});
 
 	it("answers a scored round as one table: happy, jump, or a hiccup, never sad", () => {
@@ -492,16 +518,18 @@ describe("the clue bubble over each pig", () => {
 		expect(labelOf(r, 0)).toBeNull();
 	});
 
-	it("tears away a picture two Noses both showed", () => {
+	it("lands a picture two Noses both showed on both, as one clue: same thought", () => {
 		const s = step(step(step(known(4), 1, "clue", "acorn"), 2, "clue", "bow"), 3, "clue", "acorn");
 		const r = bubbles(s, 0);
-		expect(labelOf(r, 1)).toContain("Great minds: it tore away");
-		expect(labelOf(r, 3)).toContain("Great minds: it tore away");
+		expect(labelOf(r, 1)).toBe("Clover showed the clockwork acorn, and so did another nose. Same thought!");
+		expect(labelOf(r, 3)).toBe("Bun showed the clockwork acorn, and so did another nose. Same thought!");
 		expect(labelOf(r, 2)).toBe("Pip showed the pink bow");
-		expect(textOf(r.root)).toContain("great minds");
+		// The picture stays: nothing tears away.
+		expect(textOf(r.root)).toContain(pictureArt("acorn").short);
+		expect(textOf(r.root)).not.toContain("great minds");
 	});
 
-	it("plays the drop-in and the tear with motion on, and clears when the game is over", () => {
+	it("plays the drop-in and the same-thought pop with motion on, and clears when the game is over", () => {
 		jest.useFakeTimers();
 		try {
 			const s = step(step(step(known(4), 1, "clue", "acorn"), 2, "clue", "bow"), 3, "clue", "acorn");
@@ -622,7 +650,7 @@ describe("the board fits the height it is given", () => {
 			labels: TRAY_NAMES,
 		});
 	const reveal = (width: number, height: number | undefined, s: number) =>
-		revealPlan({ width, height, s, bubbles: ["snout stone", GREAT_MINDS, "bottle cap"], nothing: null, outcome: outcomeLine({ outcome: "nearly", score: 1 }) });
+		revealPlan({ width, height, s, bubbles: ["snout stone", "acorn", "bottle cap"], nothing: null, outcome: outcomeLine({ outcome: "nearly", score: 1 }) });
 	const silentReveal = (width: number, height: number | undefined, s: number) =>
 		revealPlan({ width, height, s, bubbles: [], nothing: NOTHING_SAID, outcome: outcomeLine({ outcome: "got_away", score: 0 }) });
 

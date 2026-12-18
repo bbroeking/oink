@@ -49,6 +49,8 @@ export const SEARCH_COPY = Object.freeze({
 	stop: "Stop looking",
 	stopHint: "Stops looking for a pig",
 	offer: "Still sniffing around. Practice while you wait, or play by post?",
+	/** The offer while by post is resting (multiplayer/games/index.ts). */
+	offerPractice: "Still sniffing around. Practice while you wait?",
 	openSeat: "Leave an open seat",
 	openSeatHint: "Starts a table by post now. The next pig who looks takes the other chair",
 	practice: "Practice with a bot pig",

@@ -1,9 +1,9 @@
 // The reveal: the round just scored, played as a three-second story before
 // the next beat (the server pads the next clue beat by the same time, and
 // the match screen holds the result sheet for it after the last round).
-//   1. what was said: the clues that landed drop in; a picture two Noses
-//      both showed tears away with a giggle (no seat named: the bubbles
-//      over the pigs already said whose was whose)
+//   1. what was said: the clues that landed drop in, once each; a picture
+//      two Noses both showed lands once, in peach: same thought! (no seat
+//      named: the bubbles over the pigs already said whose was whose)
 //   2. what it was: the answer rings in sun on the small spread, the wrong
 //      taps dimmed and the fog still on
 //   3. how it went: the outcome word (knew · nearly · got away · in the
@@ -152,24 +152,19 @@ export function Reveal({
 					<Kicker star={false} maxFontSizeMultiplier={CHROME_TYPE_CAP}>{`round ${record.index + 1} of ${rounds}`}</Kicker>
 				)}
 				<View style={styles.said} testID="snout-reveal-said">
-					{record.clues.map((p) => (
-						<ClueBubble
-							key={`said:${record.index}:${p}`}
-							entry={{ state: "said", picture: p }}
-							label={`${theName(p)} landed`}
-							named={plan?.names ?? true}
-							reduceMotion={still}
-						/>
-					))}
-					{record.cancelled.map((p) => (
-						<ClueBubble
-							key={`torn:${record.index}:${p}`}
-							entry={{ state: "torn", picture: p }}
-							label={`${theName(p)} tore away: two noses showed it`}
-							named={plan?.names ?? true}
-							reduceMotion={still}
-						/>
-					))}
+					{record.clues.map((p) => {
+						// A record from a version 1 table has no `matched`.
+						const matched = (record.matched ?? []).includes(p);
+						return (
+							<ClueBubble
+								key={`said:${record.index}:${p}`}
+								entry={{ state: matched ? "matched" : "said", picture: p }}
+								label={matched ? `${theName(p)} landed: same thought, more than one nose showed it` : `${theName(p)} landed`}
+								named={plan?.names ?? true}
+								reduceMotion={still}
+							/>
+						);
+					})}
 					{record.said.length === 0 ? (
 						<Hand tone="secondary" maxFontSizeMultiplier={CHROME_TYPE_CAP} style={styles.nothing}>
 							{NOTHING_SAID}

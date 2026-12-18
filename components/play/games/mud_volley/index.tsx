@@ -15,10 +15,12 @@ export const mudVolleyUi: GameUI<VolleyView> = {
 	Board: MudVolleyBoard,
 	howTo: {
 		sentence: mud_volley.tagline,
+		// Every rule a first game needs (fun audit 2026-10-07): the picks are
+		// secret and at once, what each lane pays, the swap, the end, the draw.
 		steps: [
-			"Both pigs can see which way the tosser winds up.",
-			"Tossing: follow through for a big splat (2), or flick it another way for a splat (1).",
-			"Catching: pick a lane. A clean catch is 1 for you.",
+			"The tosser winds up toward one lane for everyone to see: that lane is worth 2. Then both pigs pick a lane in secret, at the same time.",
+			"Same lane: a clean catch, 1 to the catcher. Otherwise the tosser splats for 2 on the wind-up lane, or 1 on either other lane.",
+			"You swap jobs after every toss. After six tosses the higher score wins, and equal scores draw.",
 		],
 	},
 	// Nothing live once the table has ended, even mid-toss (a pig left).

@@ -270,11 +270,20 @@ export function applyTimeouts(room: RoomState, game: AnyGame, now: number, opts 
 	const seats = room.seats.slice();
 	let log = room.log;
 	const due = room.activeSeats.filter((s) => seats[s] !== null);
+	// A miss the game reads as leaving (GameDefinition.leavesOnTimeout) plays
+	// no default move: those seats leave by the rules below, at once.
+	const leaves = game.leavesOnTimeout?.(room.game, room.pace) ?? false;
+	const leaving: Seat[] = [];
 	for (const seat of due) {
 		if (!game.activeSeats(state).includes(seat)) continue;
-		const res = game.onTimeout(state, seat, stepCtx(room, now, `t${seat}`));
-		state = res.state;
-		events.push({ type: "timeout", seat }, ...(res.events ?? []));
+		if (leaves) {
+			leaving.push(seat);
+			events.push({ type: "timeout", seat });
+		} else {
+			const res = game.onTimeout(state, seat, stepCtx(room, now, `t${seat}`));
+			state = res.state;
+			events.push({ type: "timeout", seat }, ...(res.events ?? []));
+		}
 		const occupant = seats[seat];
 		if (occupant) seats[seat] = { ...occupant, missed: occupant.missed + 1 };
 		log = appendLog(log, { rev: room.rev + 1, seat, kind: "timeout", at: now });
@@ -288,7 +297,8 @@ export function applyTimeouts(room: RoomState, game: AnyGame, now: number, opts 
 	const limit = opts.maxMissedInARow[room.pace];
 	for (const seat of due) {
 		const occupant = next.seats[seat];
-		if (next.phase !== "playing" || !occupant || occupant.gone || occupant.missed < limit) continue;
+		if (next.phase !== "playing" || !occupant || occupant.gone) continue;
+		if (occupant.missed < limit && !leaving.includes(seat)) continue;
 		const others = presentSeats(next).filter((s) => s !== seat);
 		const nobodyHome = others.length > 0 && others.every((s) => (next.seats[s]?.missed ?? 0) > 0);
 		if (nobodyHome) {
