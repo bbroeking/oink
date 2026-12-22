@@ -29,7 +29,22 @@ struct YardProgressTests {
         return yard
     }
 
+    static func checkUnreadableSave() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let invalid = Data("incomplete".utf8)
+        try invalid.write(to: url)
+        do {
+            _ = try YardSave(url: url).load()
+            fatalError("An unreadable save must not be treated as a fresh yard")
+        } catch is DecodingError {
+            let original = try Data(contentsOf: url)
+            precondition(original == invalid)
+        }
+    }
+
     static func main() throws {
+        try checkUnreadableSave()
         var fresh = YardProgress(now: time(0))
         precondition(fresh.sound && !fresh.hire(at: time(0)))
         fresh.simulateTenMinutes()
@@ -46,6 +61,12 @@ struct YardProgressTests {
         precondition(active.tickle(multiplier: 2, at: time(0)) == 6)
         precondition(active.charge == 0 && active.fitUntil == time(8))
         active = try reload(active)
+        var corrected = active
+        precondition(corrected.returnToYard(at: time(-60)) == 0)
+        precondition(!corrected.inFit(at: time(-60)))
+        precondition(corrected.tickle(multiplier: 1, at: time(-59)) == 1)
+        precondition(corrected.advance(to: time(0)) == 0)
+        precondition(corrected.advance(to: time(2)) == 1)
         var away = active
         precondition(away.returnToYard(at: time(6)) == 3 && away.bank == 33)
         precondition(active.advance(to: time(10)) == 8 && active.bank == 38)

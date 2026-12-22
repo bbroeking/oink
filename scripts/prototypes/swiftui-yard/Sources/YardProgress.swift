@@ -3,6 +3,8 @@ import Foundation
 struct YardProgress: Codable, Equatable {
     static let price = 15
     static let fitGoal = 40
+    static let depositInterval: TimeInterval = 2
+    private static let fitDuration: TimeInterval = 8
     private static let pileAfter: TimeInterval = 5 * 60
 
     private(set) var bank = 0
@@ -21,23 +23,30 @@ struct YardProgress: Codable, Equatable {
         settledAt = now
     }
 
+    var canHire: Bool { !helper && bank >= Self.price }
+
+    func inFit(at now: Date) -> Bool {
+        let remaining = fitUntil.timeIntervalSince(now)
+        return remaining > 0 && remaining <= Self.fitDuration
+    }
+
     mutating func tickle(multiplier: Int, at now: Date) -> Int {
         // Finish any overdue deposits before this touch can start a new Fit.
         advance(to: now)
-        if settledAt >= fitUntil {
+        if !inFit(at: now) {
             charge += multiplier
             if charge >= Self.fitGoal {
                 charge = 0
-                fitUntil = settledAt.addingTimeInterval(8)
+                fitUntil = now.addingTimeInterval(Self.fitDuration)
             }
         }
-        let earned = multiplier * (settledAt < fitUntil ? 3 : 1)
+        let earned = multiplier * (inFit(at: now) ? 3 : 1)
         bank += earned
         return earned
     }
 
     mutating func hire(at now: Date) -> Bool {
-        guard !helper, bank >= Self.price else { return false }
+        guard canHire else { return false }
         bank -= Self.price
         helper = true
         settledAt = max(now, settledAt)
@@ -51,7 +60,10 @@ struct YardProgress: Codable, Equatable {
 
     @discardableResult
     mutating func returnToYard(at now: Date) -> Int {
-        settle(to: now, away: true)
+        // A clock correction cannot replay a Fit or already-paid time. Taps
+        // keep working while the Feather waits for the last paid instant.
+        if now < settledAt { fitUntil = .distantPast }
+        return settle(to: now, away: true)
     }
 
     private mutating func settle(to now: Date, away: Bool) -> Int {
@@ -63,12 +75,12 @@ struct YardProgress: Codable, Equatable {
 
         let work = away ? Self.awayWork(elapsed) : elapsed
         let seconds = partialSeconds + work
-        let deposits = Int(seconds / 2)
+        let deposits = Int(seconds / Self.depositInterval)
         // A delayed frame can straddle the end of a Fit. Count only deposits
         // due strictly before expiry, never the one exactly at the boundary.
-        let beforeExpiry = max(0, Int(ceil((partialSeconds + fitSeconds) / 2)) - 1)
+        let beforeExpiry = max(0, Int(ceil((partialSeconds + fitSeconds) / Self.depositInterval)) - 1)
         let earned = deposits + (away ? 0 : min(deposits, beforeExpiry))
-        partialSeconds = seconds - Double(deposits * 2)
+        partialSeconds = seconds - Double(deposits) * Self.depositInterval
 
         if away && elapsed >= Self.pileAfter {
             pile += earned
@@ -94,6 +106,6 @@ struct YardProgress: Codable, Equatable {
 
     mutating func simulateTenMinutes() {
         guard helper, pile == 0 else { return }
-        pile = Int(Self.awayWork(10 * 60) / 2)
+        pile = Int(Self.awayWork(10 * 60) / Self.depositInterval)
     }
 }

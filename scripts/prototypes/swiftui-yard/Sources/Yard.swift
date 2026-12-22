@@ -17,7 +17,20 @@ struct YardPrototype: App {
     }
 }
 
+// SwiftUI equivalents of the WHIMSY, SPACE, RADII and SHADOW_SM roles
+// in constants/theme.ts. The prototype has no JavaScript runtime.
 private enum Paper {
+    enum Space {
+        static let xxs: CGFloat = 2, xs: CGFloat = 4, sm: CGFloat = 8
+        static let md: CGFloat = 12, lg: CGFloat = 16, xl: CGFloat = 24
+    }
+    enum Radius {
+        static let sm: CGFloat = 8, md: CGFloat = 12, lg: CGFloat = 14, xxl: CGFloat = 22
+    }
+    static let stroke: CGFloat = 2
+    static let minTap: CGFloat = 44
+    static let shadowOffset: CGFloat = 2
+
     static let ink = Color(red: 42/255, green: 31/255, blue: 21/255)
     static let white = Color(red: 1, green: 250/255, blue: 240/255)
     static let cream = Color(red: 251/255, green: 238/255, blue: 226/255)
@@ -40,6 +53,32 @@ private enum Paper {
         default: 17
         }
         return .custom("Nunito-Bold", size: size, relativeTo: style)
+    }
+}
+
+// The two speaker paths from components/ui/Icon.tsx on its 24-point grid.
+private struct Speaker: View {
+    let on: Bool
+
+    var body: some View {
+        Path { path in
+            path.addLines([CGPoint(x: 4, y: 9.5), CGPoint(x: 8, y: 9.5), CGPoint(x: 13, y: 5),
+                           CGPoint(x: 13, y: 19), CGPoint(x: 8, y: 14.5), CGPoint(x: 4, y: 14.5)])
+            path.closeSubpath()
+            if on {
+                path.move(to: CGPoint(x: 16, y: 9.5))
+                path.addQuadCurve(to: CGPoint(x: 16, y: 14.5), control: CGPoint(x: 18, y: 12))
+                path.move(to: CGPoint(x: 18.5, y: 7.5))
+                path.addQuadCurve(to: CGPoint(x: 18.5, y: 16.5), control: CGPoint(x: 22, y: 12))
+            } else {
+                path.move(to: CGPoint(x: 16, y: 9.5))
+                path.addLine(to: CGPoint(x: 21, y: 14.5))
+                path.move(to: CGPoint(x: 21, y: 9.5))
+                path.addLine(to: CGPoint(x: 16, y: 14.5))
+            }
+        }
+        .stroke(Paper.ink, style: StrokeStyle(lineWidth: Paper.stroke, lineCap: .round, lineJoin: .round))
+        .frame(width: Paper.Space.xl, height: Paper.Space.xl)
     }
 }
 
@@ -123,19 +162,23 @@ private struct Yard: View {
     @State private var now = Date()
     private let timer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
 
-    private var inFit: Bool { now < progress.fitUntil }
+    private var inFit: Bool { progress.inFit(at: now) }
+    private var helperRate: String {
+        let rate = (inFit ? 2.0 : 1.0) / YardProgress.depositInterval
+        return "+\(rate.formatted())/sec" + (inFit ? " during fit" : "")
+    }
     private var reacting: Bool { now.timeIntervalSince(touchedAt) < 0.34 }
 
     var body: some View {
         GeometryReader { full in
             ScrollView {
-                VStack(spacing: 13) {
+                VStack(spacing: Paper.Space.md) {
                     if saveFailed {
                         Button(loaded ? "Couldn’t save your yard. Try again" : "Couldn’t open your yard. Try again") {
                             if loaded { checkpoint() } else { resume() }
                         }
                         .font(Paper.type(.body))
-                        .padding(12).sticker(Paper.rose, radius: 12)
+                        .padding(Paper.Space.md).sticker(Paper.rose, radius: Paper.Radius.md)
                     }
                     if loaded {
                         header
@@ -144,8 +187,8 @@ private struct Yard: View {
                         pileButton
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.horizontal, Paper.Space.lg)
+                .padding(.vertical, Paper.Space.sm)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
@@ -172,7 +215,7 @@ private struct Yard: View {
 
     private var header: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Paper.Space.xxs) {
                 Text("Rosie’s Yard").font(Paper.title)
                     .accessibilityAddTraits(.isHeader)
                 Text("SwiftUI prototype").font(Paper.kicker)
@@ -183,10 +226,10 @@ private struct Yard: View {
                 if !progress.sound { audio.stop() }
                 checkpoint()
             } label: {
-                Image(systemName: progress.sound ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                    .frame(width: 44, height: 44)
+                Speaker(on: progress.sound)
+                    .frame(width: Paper.minTap, height: Paper.minTap)
                     .background(Paper.white, in: Circle())
-                    .overlay(Circle().strokeBorder(Paper.ink, lineWidth: 1.5))
+                    .overlay(Circle().strokeBorder(Paper.ink, lineWidth: Paper.stroke))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(progress.sound ? "Mute sound" : "Unmute sound")
@@ -202,6 +245,7 @@ private struct Yard: View {
             ZStack(alignment: .bottom) {
                 artwork("homestead_barn")
                     .scaledToFill()
+                    .accessibilityHidden(true)
                     .frame(width: width, height: height, alignment: .bottom)
                 Circle()
                     .strokeBorder(Paper.white.opacity(0.8), lineWidth: 7)
@@ -211,55 +255,54 @@ private struct Yard: View {
                             .rotationEffect(.degrees(-90))
                     }
                     .frame(width: pigSize * 1.10, height: pigSize * 1.10)
-                    .padding(.bottom, 20)
                     .accessibilityHidden(true)
-                pig(size: pigSize, frame: frame)
-                    .padding(.bottom, 27)
+                    .overlay { pig(size: pigSize, frame: frame) }
+                    .padding(.bottom, Paper.Space.lg)
                 if progress.helper {
-                    VStack(spacing: 2) {
+                    VStack(spacing: Paper.Space.xxs) {
                         artwork("blue_feather").scaledToFit().frame(width: 40, height: 40)
                         Text(now.timeIntervalSince(helperAt) < 0.40 ? "+\(inFit ? 2 : 1)" : "Feather")
                             .font(Paper.type(.caption2))
                     }
-                    .padding(8)
-                    .sticker(Paper.sage, radius: 13)
+                    .padding(Paper.Space.sm)
+                    .sticker(Paper.sage, radius: Paper.Radius.lg)
                     .rotationEffect(.degrees(7))
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding([.trailing, .bottom], 12)
+                    .padding([.trailing, .bottom], Paper.Space.md)
                     .accessibilityHidden(true)
                 }
 
                 VStack {
                     HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Paper.Space.xxs) {
                             Text("\(progress.bank.formatted()) Giggles")
                                 .font(Paper.counter).monospacedDigit()
                                 .accessibilityIdentifier("yard.giggles")
                             if quickReturn > 0 && now.timeIntervalSince(returnedAt) < 5 {
                                 Text("Feather added +\(quickReturn) while away").font(Paper.type(.caption))
                             } else {
-                                Text(progress.helper ? (inFit ? "+1/sec during fit" : "+0.5/sec") : "Tap or hold Rosie")
+                                Text(progress.helper ? helperRate : "Tap or hold Rosie")
                                     .font(Paper.type(.caption))
                             }
                         }
-                        .padding(.horizontal, 12).padding(.vertical, 8).sticker(Paper.white, radius: 12)
-                        Spacer(minLength: 3)
+                        .padding(.horizontal, Paper.Space.md).padding(.vertical, Paper.Space.sm).sticker(Paper.white, radius: Paper.Radius.md)
+                        Spacer(minLength: Paper.Space.xs)
                         if inFit {
                             Text("Giggle fit!").font(Paper.type(.subheadline))
-                                .padding(8).sticker(Paper.gold, radius: 12)
+                                .padding(Paper.Space.sm).sticker(Paper.gold, radius: Paper.Radius.md)
                                 .accessibilityAddTraits(.updatesFrequently)
                         }
                     }
                     Spacer()
                 }
-                .padding(12)
+                .padding(Paper.Space.md)
                 .allowsHitTesting(false)
             }
         }
         .frame(height: height)
-        .clipShape(.rect(cornerRadius: 22))
+        .clipShape(.rect(cornerRadius: Paper.Radius.xxl))
         .overlay {
-            RoundedRectangle(cornerRadius: 22)
+            RoundedRectangle(cornerRadius: Paper.Radius.xxl)
                 .strokeBorder(inFit ? Paper.gold : Paper.ink, lineWidth: inFit ? 5 : 2)
                 .allowsHitTesting(false)
         }
@@ -272,11 +315,11 @@ private struct Yard: View {
                 .scaleEffect(x: reacting && !reduceMotion ? 1.035 : 1, y: reacting && !reduceMotion ? 0.96 : 1, anchor: .bottom)
                 .animation(reduceMotion ? nil : .spring(duration: 0.23, bounce: 0.4), value: reacting)
             if reacting {
-                HStack(spacing: 4) {
+                HStack(spacing: Paper.Space.xs) {
                     artwork(lastSpot.icon).scaledToFit().frame(width: 21, height: 21)
                     Text("\(lastSpot.rawValue) +\(touchValue)").font(Paper.type(.subheadline))
                 }
-                .padding(7).sticker(Paper.gold, radius: 10)
+                .padding(Paper.Space.sm).sticker(Paper.gold, radius: Paper.Radius.sm)
                 .offset(x: lastSpot == .ears ? -30 : 32, y: lastSpot == .trotters ? size * 0.36 : -size * 0.34)
                 .accessibilityHidden(true)
             }
@@ -310,33 +353,33 @@ private struct Yard: View {
     }
 
     private var shop: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Paper.Space.sm) {
             Text("Helpers").font(Paper.sectionTitle).accessibilityAddTraits(.isHeader)
             Button {
                 guard progress.hire(at: .now) else { return }
                 checkpoint()
                 audio.celebrate("equip", sound: progress.sound)
             } label: {
-                HStack(spacing: 10) {
-                    artwork("blue_feather").scaledToFit().padding(3).frame(width: 38, height: 38)
+                HStack(spacing: Paper.Space.sm) {
+                    artwork("blue_feather").scaledToFit().padding(Paper.Space.xs).frame(width: 38, height: 38)
                         .background(progress.helper ? Paper.sage : Paper.rose, in: Circle())
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Paper.Space.xxs) {
                         Text("Feather on a String").font(Paper.type(.subheadline))
-                        Text(progress.helper ? "Working in the yard" : "Earns 1 Giggle every 2 sec")
+                        Text(progress.helper ? "Working in the yard" : "Earns 1 Giggle every \(YardProgress.depositInterval.formatted()) sec")
                             .font(Paper.type(.caption))
                     }
                     Spacer(minLength: 0)
                     Text(progress.helper ? "Hired" : "Buy · \(YardProgress.price)")
                         .font(Paper.type(.subheadline))
-                        .padding(7)
-                        .sticker(progress.helper ? Paper.sage : progress.bank >= YardProgress.price ? Paper.gold : Paper.cream, radius: 10)
+                        .padding(Paper.Space.sm)
+                        .sticker(progress.helper ? Paper.sage : progress.canHire ? Paper.gold : Paper.cream, radius: Paper.Radius.sm)
                 }
-                .padding(10)
-                .sticker(Paper.white, radius: 15)
+                .padding(Paper.Space.sm)
+                .sticker(Paper.white, radius: Paper.Radius.lg)
             }
             .buttonStyle(.plain)
-            .disabled(progress.helper || progress.bank < YardProgress.price)
+            .disabled(!progress.canHire)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("yard.feather")
             .accessibilityHint(progress.helper ? "Already hired" : "Costs \(YardProgress.price) Giggles")
@@ -353,8 +396,8 @@ private struct Yard: View {
         } label: {
             Text(progress.pile > 0 ? "Welcome-back pile · +\(progress.pile.formatted()) Giggles" : "Test · Jump ahead 10 min")
                 .font(Paper.type(.subheadline))
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .sticker(progress.pile > 0 ? Paper.gold : Paper.rose, radius: 13)
+                .frame(maxWidth: .infinity, minHeight: Paper.minTap)
+                .sticker(progress.pile > 0 ? Paper.gold : Paper.rose, radius: Paper.Radius.lg)
         }
         .buttonStyle(.plain)
         .disabled(!progress.helper)
@@ -365,7 +408,7 @@ private struct Yard: View {
 
     private var welcomeBack: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(spacing: Paper.Space.md) {
                 Text("Welcome back!").font(Paper.title)
                     .accessibilityAddTraits(.isHeader)
                 Text("Your Feather kept tickling while you were away.")
@@ -381,16 +424,16 @@ private struct Yard: View {
                 } label: {
                     Text("Claim pile").font(Paper.type(.headline))
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .sticker(Paper.gold, radius: 14)
+                        .sticker(Paper.gold, radius: Paper.Radius.lg)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("yard.claim")
                 Button("Close") { showPile = false }
-                    .font(Paper.type(.subheadline)).frame(minHeight: 44)
+                    .font(Paper.type(.subheadline)).frame(minHeight: Paper.minTap)
                     .buttonStyle(.plain)
             }
             .multilineTextAlignment(.center)
-            .padding(22)
+            .padding(Paper.Space.xl)
             .frame(maxWidth: 440)
             .frame(maxWidth: .infinity)
         }
@@ -464,7 +507,10 @@ private let pictures: [String: UIImage] = {
 }()
 
 private func artwork(_ name: String) -> Image {
-    guard let image = pictures[name] else { return Image(systemName: "photo") }
+    guard let image = pictures[name] else {
+        assertionFailure("Missing yard artwork: \(name)")
+        return Image(uiImage: UIImage())
+    }
     return Image(uiImage: image).resizable()
 }
 
@@ -473,8 +519,8 @@ private extension View {
         background {
             RoundedRectangle(cornerRadius: radius)
                 .fill(fill)
-                .shadow(color: Paper.ink.opacity(0.8), radius: 0, x: 0, y: 2)
+                .shadow(color: Paper.ink, radius: 0, x: Paper.shadowOffset, y: Paper.shadowOffset)
         }
-        .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(Paper.ink, lineWidth: 1.4) }
+        .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(Paper.ink, lineWidth: Paper.stroke) }
     }
 }

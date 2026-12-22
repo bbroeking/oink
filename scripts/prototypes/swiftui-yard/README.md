@@ -24,7 +24,7 @@ With several simulators running, use `xcrun simctl list devices booted` and pass
 4. Close the sheet without claiming. Reopen it from the gold button or relaunch the app. Claim once, then relaunch again. The credit should still be in the bank and the claimed pile should be gone. Later trips can grow a pile you left unclaimed.
 5. For a shortcut, **Test · Jump ahead 10 min** makes a sample pile. It never overwrites a waiting pile and leaves the real clock alone.
 
-The Feather earns its base rate for the first eight hours away and a quarter rate for the next sixteen. One uninterrupted absence can earn up to 21,600 Giggles. Fit time elapses while away. The clock is local, so this model is only suitable for a prototype.
+The Feather earns its base rate for the first eight hours away and a quarter rate for the next sixteen. One uninterrupted absence can earn up to 21,600 Giggles. Fit time elapses while away. If the device clock goes backward across a return, a running Fit ends and the Feather waits until the last paid instant. Taps still work. The clock is local, so this model is only suitable for a prototype.
 
 [YardProgress](Sources/YardProgress.swift) calculates earnings from the last settled instant and carries partial deposits. [YardSave](Sources/YardSave.swift) writes the balance, pending pile, ring, Fit expiry, Feather, sound preference and clock together to `Library/Application Support/yard-v1.json` in the prototype sandbox. Removing the prototype app removes its save. The [tests](Tests/YardProgressTests.swift) use a temporary file and a controlled clock.
 
