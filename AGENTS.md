@@ -2,6 +2,10 @@
 
 Single-developer React Native 0.86 / Expo 57 game with Supabase backend. Ships to iOS via TestFlight / App Store. Notes here orient Codex sessions in this repo; the domain glossary lives in `CONTEXT.md` next to this file.
 
+## Game artwork
+
+Use **ChatGPT image generation** for new and revised game images and artwork, including characters, poses, scenery, items, and illustrated icons. Reuse approved assets where they fit. Give ChatGPT the closest approved reference and follow [the game's art direction](docs/design/taste-standard.md). Check the result at gameplay size in the local app, including transparency, silhouette, and pose alignment where relevant.
+
 ## Build + ship
 
 - **Every distributable build follows `docs/RELEASE_CHECKLIST.md`.** This means

@@ -10,7 +10,11 @@ Single-developer React Native / Expo 57 game with Supabase backend (Expo 52 unti
 
 `docs/design/taste-standard.md` is the **craft lens** — the visual-quality companion to `SKILL.md`'s product lens. Consult it before any layout, component, color, type, spacing, or motion decision, and ask its two questions together: *which pillar does this serve?* and *would a designer who knows this game make this exact choice?* TTP's "slop" is **governance erosion** — the intentional tokens in `constants/theme.ts` (`WHIMSY`, `FONTS`, `RADII`, `SPACE`, `TYPE`, the sticker shadows) silently bypassed — not a generic-SaaS look. "Better frontend" means enforcing the taste that already exists. Reach for tokens, never inline a raw hex / size / radius / pad; use the shared primitives (`Sticker`, `Button`, `SectionHeader`, `EmptyState`/`LoadingBeat`, `Glyph`/`Icon`). Append important visual decisions to the standard's decision log.
 
-## Cosmetic art regeneration
+## Game artwork
+
+Use **ChatGPT image generation** for new and revised game images and artwork. Follow the [shared artwork guidance](AGENTS.md#game-artwork) for references and in-game review.
+
+### Cosmetic art regeneration
 
 `tools/regen_studio.py` (→ `http://127.0.0.1:8131/`) reviews + regenerates item art through the Codex CLI ImageGen lane (`codex exec --enable image_generation`, prompt via stdin — `-i` is variadic and eats positional prompts). Master-detail UI: OK / Redo-with-prompt / Fresh / Decline / Undo / Deprecate per item, inline drag-to-place (saves through placement studio's save-rel endpoint — single writer stays intact), optional Rosie-as-reference attach. The flat-sticker law for worn items: front silhouette only, no wrap-around/back-of-head parts; "flat" means the camera angle, never the rendering — revise prompts must be fidelity-first or they strip the art's character. Deprecations maintain a rebuild-all `..._deprecate_items.sql`. Needs placement studio (8124) running for placement saves.
 

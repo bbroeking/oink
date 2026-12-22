@@ -1,4 +1,8 @@
-# Welcome to your Expo app 👋
+# Tickle the Pig
+
+The shipping app uses Expo. [Rosie’s Yard](scripts/prototypes/swiftui-yard/README.md) is a separate SwiftUI prototype for testing how tickling, hiring a helper, and returning feel on an iPhone.
+
+Read the [game experience audit and PR queue](docs/audits/2026-12-22-player-journey.md) before picking the next change. Use **ChatGPT image generation** for new and revised game artwork and follow the [artwork guidance](AGENTS.md#game-artwork).
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 

@@ -73,6 +73,7 @@ tmp/
 .quality/
 
 # Authoring sources, reports, and recordings are not build inputs.
+/scripts/prototypes/swiftui-yard/
 /docs/
 /artifacts/
 /assets/concepts/

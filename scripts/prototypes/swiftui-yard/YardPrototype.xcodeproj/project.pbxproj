@@ -1,0 +1,456 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0750F8C0CC5CDF46F9FCFE43 /* YardSave.swift in Sources */ = {isa = PBXBuildFile; fileRef = B339C91805744B1E7B809986 /* YardSave.swift */; };
+		1041112B85A9422E882210FD /* caprasimo.txt in Resources */ = {isa = PBXBuildFile; fileRef = F205EF9B6A4DA5A625FC9DBD /* caprasimo.txt */; };
+		1632C581A7B92E32E39B0F58 /* blue_feather.png in Resources */ = {isa = PBXBuildFile; fileRef = CD09A5E960ECEAB7E472D7A7 /* blue_feather.png */; };
+		25404D001DB173B30769C20D /* happy_2.png in Resources */ = {isa = PBXBuildFile; fileRef = 5F419E1319734E84CE37F78F /* happy_2.png */; };
+		2FFB885A669324F8B0A12321 /* idle_4.png in Resources */ = {isa = PBXBuildFile; fileRef = 6BEFC7BD398B8C1D27AC51B3 /* idle_4.png */; };
+		35D279230B7C8EE3770FD09B /* Caprasimo_400Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 78133EC271F81E1FA3371410 /* Caprasimo_400Regular.ttf */; };
+		3DAD00300F5991B72CA6D67C /* claim.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = DC26FC39A7933EE14F2F7D16 /* claim.mp3 */; };
+		45FB81EEDE4702B00EA6A541 /* nunito.txt in Resources */ = {isa = PBXBuildFile; fileRef = 2A71EA5E992BB12CC1F09DE5 /* nunito.txt */; };
+		4A684242A7C35A5BBE4DA441 /* happy_1.png in Resources */ = {isa = PBXBuildFile; fileRef = B44ECBFF462EFC8974DDDD56 /* happy_1.png */; };
+		60BE52FEB00654945DD2EC70 /* Fredoka_700Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = DDB5BB4C5183338D055B8186 /* Fredoka_700Bold.ttf */; };
+		62D5BC9224052A75FBCAB7CA /* heart.png in Resources */ = {isa = PBXBuildFile; fileRef = EC0022471289848D653359A7 /* heart.png */; };
+		63479851B4EBD31B4F190818 /* Yard.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECA295033031D8E7736C03DF /* Yard.swift */; };
+		6537991E447177401979B503 /* homestead_barn.jpg in Resources */ = {isa = PBXBuildFile; fileRef = B61D6D5C7A8AAB27C909A771 /* homestead_barn.jpg */; };
+		771B42DA23788FD3178517FB /* Nunito_700Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0167AEB422847B749AA8B9C8 /* Nunito_700Bold.ttf */; };
+		7CD924CC43F44CEDE0A9C34A /* star.png in Resources */ = {isa = PBXBuildFile; fileRef = C02E99A693BBC70DA6BEBC55 /* star.png */; };
+		8CD0169D4E845132314A5CFB /* laugh_2.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 5167411DFEC2FCBD3D8F0850 /* laugh_2.mp3 */; };
+		AAF26BF708F3078FA36B416F /* YardProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02686242C0FB538FEA0B077B /* YardProgress.swift */; };
+		BFCC539360ED2911A0B3D627 /* idle_2.png in Resources */ = {isa = PBXBuildFile; fileRef = CBCB2AE69E3022E0EA399973 /* idle_2.png */; };
+		CC080F3CE73E43C673D758BB /* PatrickHand_400Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 3261ADA9B973E1215774B8A8 /* PatrickHand_400Regular.ttf */; };
+		CD8CEEE2E549D65548E2705C /* laugh_1.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = C0D3AA8CCEB571ED019C8AC7 /* laugh_1.mp3 */; };
+		CFB56B511B77BD4DB5D1D663 /* happy_3.png in Resources */ = {isa = PBXBuildFile; fileRef = 706A4B27B8D5D97BB2692971 /* happy_3.png */; };
+		D14F4668F856BAC310FE7B7D /* idle_3.png in Resources */ = {isa = PBXBuildFile; fileRef = 2D0F8E27CD9F9EC0E3D3B21D /* idle_3.png */; };
+		D224088FF0AB7BDDB6B38C92 /* happy_4.png in Resources */ = {isa = PBXBuildFile; fileRef = EB3BEBD71E899A1007180C69 /* happy_4.png */; };
+		D33638CE17486D3689A8BE9C /* patrick-hand.txt in Resources */ = {isa = PBXBuildFile; fileRef = 62D640D50EA8E5200BD99FF0 /* patrick-hand.txt */; };
+		E37DF52ABA8F1BB7D06BC6CA /* fredoka.txt in Resources */ = {isa = PBXBuildFile; fileRef = 5A89B4437ABF7DFAC11A4AFD /* fredoka.txt */; };
+		EC8AE9A6809D0D4BF2E6EB2F /* equip.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = D27E72609C20F86E94172172 /* equip.mp3 */; };
+		FAB0D6093978F6F4D130CBEA /* idle_1.png in Resources */ = {isa = PBXBuildFile; fileRef = 6F848ACFD596FA40D0C03063 /* idle_1.png */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0167AEB422847B749AA8B9C8 /* Nunito_700Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Nunito_700Bold.ttf; sourceTree = "<group>"; };
+		02686242C0FB538FEA0B077B /* YardProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YardProgress.swift; sourceTree = "<group>"; };
+		2A71EA5E992BB12CC1F09DE5 /* nunito.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = nunito.txt; sourceTree = "<group>"; };
+		2D0F8E27CD9F9EC0E3D3B21D /* idle_3.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = idle_3.png; sourceTree = "<group>"; };
+		3261ADA9B973E1215774B8A8 /* PatrickHand_400Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = PatrickHand_400Regular.ttf; sourceTree = "<group>"; };
+		5167411DFEC2FCBD3D8F0850 /* laugh_2.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = laugh_2.mp3; sourceTree = "<group>"; };
+		5A89B4437ABF7DFAC11A4AFD /* fredoka.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = fredoka.txt; sourceTree = "<group>"; };
+		5F419E1319734E84CE37F78F /* happy_2.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = happy_2.png; sourceTree = "<group>"; };
+		62D640D50EA8E5200BD99FF0 /* patrick-hand.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "patrick-hand.txt"; sourceTree = "<group>"; };
+		64FAC47E6BF1C950E9CF3998 /* YardPrototype.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = YardPrototype.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6BEFC7BD398B8C1D27AC51B3 /* idle_4.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = idle_4.png; sourceTree = "<group>"; };
+		6F848ACFD596FA40D0C03063 /* idle_1.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = idle_1.png; sourceTree = "<group>"; };
+		706A4B27B8D5D97BB2692971 /* happy_3.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = happy_3.png; sourceTree = "<group>"; };
+		78133EC271F81E1FA3371410 /* Caprasimo_400Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Caprasimo_400Regular.ttf; sourceTree = "<group>"; };
+		B339C91805744B1E7B809986 /* YardSave.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YardSave.swift; sourceTree = "<group>"; };
+		B44ECBFF462EFC8974DDDD56 /* happy_1.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = happy_1.png; sourceTree = "<group>"; };
+		B61D6D5C7A8AAB27C909A771 /* homestead_barn.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = homestead_barn.jpg; sourceTree = "<group>"; };
+		C02E99A693BBC70DA6BEBC55 /* star.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = star.png; sourceTree = "<group>"; };
+		C0D3AA8CCEB571ED019C8AC7 /* laugh_1.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = laugh_1.mp3; sourceTree = "<group>"; };
+		CBCB2AE69E3022E0EA399973 /* idle_2.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = idle_2.png; sourceTree = "<group>"; };
+		CD09A5E960ECEAB7E472D7A7 /* blue_feather.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = blue_feather.png; sourceTree = "<group>"; };
+		D27E72609C20F86E94172172 /* equip.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = equip.mp3; sourceTree = "<group>"; };
+		DC26FC39A7933EE14F2F7D16 /* claim.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = claim.mp3; sourceTree = "<group>"; };
+		DDB5BB4C5183338D055B8186 /* Fredoka_700Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Fredoka_700Bold.ttf; sourceTree = "<group>"; };
+		EB3BEBD71E899A1007180C69 /* happy_4.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = happy_4.png; sourceTree = "<group>"; };
+		EC0022471289848D653359A7 /* heart.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = heart.png; sourceTree = "<group>"; };
+		ECA295033031D8E7736C03DF /* Yard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Yard.swift; sourceTree = "<group>"; };
+		F205EF9B6A4DA5A625FC9DBD /* caprasimo.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = caprasimo.txt; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		1999712C83CC3AE708DF74A2 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				78133EC271F81E1FA3371410 /* Caprasimo_400Regular.ttf */,
+				F205EF9B6A4DA5A625FC9DBD /* caprasimo.txt */,
+				DDB5BB4C5183338D055B8186 /* Fredoka_700Bold.ttf */,
+				5A89B4437ABF7DFAC11A4AFD /* fredoka.txt */,
+				0167AEB422847B749AA8B9C8 /* Nunito_700Bold.ttf */,
+				2A71EA5E992BB12CC1F09DE5 /* nunito.txt */,
+				62D640D50EA8E5200BD99FF0 /* patrick-hand.txt */,
+				3261ADA9B973E1215774B8A8 /* PatrickHand_400Regular.ttf */,
+			);
+			path = Fonts;
+			sourceTree = "<group>";
+		};
+		4931FCB7BB17A70495AA5861 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				64FAC47E6BF1C950E9CF3998 /* YardPrototype.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4E3DBC282841714823E767CF = {
+			isa = PBXGroup;
+			children = (
+				DDF650AFC3E5D47573BC0C4F /* backgrounds */,
+				859EE21AC2D86722CDB9407B /* finds */,
+				1999712C83CC3AE708DF74A2 /* Fonts */,
+				ECDCA63A585852AEF7B36043 /* rosie */,
+				A9C24BC39722443DB8F7D5BA /* sounds */,
+				DF5FF3C2CBE97A70054F579D /* Sources */,
+				690860DF6A25B265F439EC5D /* tickle-particles */,
+				4931FCB7BB17A70495AA5861 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		690860DF6A25B265F439EC5D /* tickle-particles */ = {
+			isa = PBXGroup;
+			children = (
+				EC0022471289848D653359A7 /* heart.png */,
+				C02E99A693BBC70DA6BEBC55 /* star.png */,
+			);
+			name = "tickle-particles";
+			path = "../../../assets/images/tickle-particles";
+			sourceTree = "<group>";
+		};
+		859EE21AC2D86722CDB9407B /* finds */ = {
+			isa = PBXGroup;
+			children = (
+				CD09A5E960ECEAB7E472D7A7 /* blue_feather.png */,
+			);
+			name = finds;
+			path = ../../../assets/images/glyphs/finds;
+			sourceTree = "<group>";
+		};
+		A9C24BC39722443DB8F7D5BA /* sounds */ = {
+			isa = PBXGroup;
+			children = (
+				DC26FC39A7933EE14F2F7D16 /* claim.mp3 */,
+				D27E72609C20F86E94172172 /* equip.mp3 */,
+				C0D3AA8CCEB571ED019C8AC7 /* laugh_1.mp3 */,
+				5167411DFEC2FCBD3D8F0850 /* laugh_2.mp3 */,
+			);
+			name = sounds;
+			path = ../../../assets/sounds;
+			sourceTree = "<group>";
+		};
+		DDF650AFC3E5D47573BC0C4F /* backgrounds */ = {
+			isa = PBXGroup;
+			children = (
+				B61D6D5C7A8AAB27C909A771 /* homestead_barn.jpg */,
+			);
+			name = backgrounds;
+			path = ../../../assets/images/backgrounds;
+			sourceTree = "<group>";
+		};
+		DF5FF3C2CBE97A70054F579D /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				ECA295033031D8E7736C03DF /* Yard.swift */,
+				02686242C0FB538FEA0B077B /* YardProgress.swift */,
+				B339C91805744B1E7B809986 /* YardSave.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		ECDCA63A585852AEF7B36043 /* rosie */ = {
+			isa = PBXGroup;
+			children = (
+				B44ECBFF462EFC8974DDDD56 /* happy_1.png */,
+				5F419E1319734E84CE37F78F /* happy_2.png */,
+				706A4B27B8D5D97BB2692971 /* happy_3.png */,
+				EB3BEBD71E899A1007180C69 /* happy_4.png */,
+				6F848ACFD596FA40D0C03063 /* idle_1.png */,
+				CBCB2AE69E3022E0EA399973 /* idle_2.png */,
+				2D0F8E27CD9F9EC0E3D3B21D /* idle_3.png */,
+				6BEFC7BD398B8C1D27AC51B3 /* idle_4.png */,
+			);
+			name = rosie;
+			path = ../../../assets/images/sprites/rosie;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6DE49A2FA3AED36EF2624368 /* YardPrototype */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA70B094BB45D8665937316D /* Build configuration list for PBXNativeTarget "YardPrototype" */;
+			buildPhases = (
+				14BBB4A993574B9FB555B1E9 /* Sources */,
+				F31286D507F158307E81EEA5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = YardPrototype;
+			packageProductDependencies = (
+			);
+			productName = YardPrototype;
+			productReference = 64FAC47E6BF1C950E9CF3998 /* YardPrototype.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E9B66F0E5D48EEE92FECC983 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 03FEECF335D638FD8EE4733F /* Build configuration list for PBXProject "YardPrototype" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 4E3DBC282841714823E767CF;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 4931FCB7BB17A70495AA5861 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				6DE49A2FA3AED36EF2624368 /* YardPrototype */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F31286D507F158307E81EEA5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				35D279230B7C8EE3770FD09B /* Caprasimo_400Regular.ttf in Resources */,
+				60BE52FEB00654945DD2EC70 /* Fredoka_700Bold.ttf in Resources */,
+				771B42DA23788FD3178517FB /* Nunito_700Bold.ttf in Resources */,
+				CC080F3CE73E43C673D758BB /* PatrickHand_400Regular.ttf in Resources */,
+				1632C581A7B92E32E39B0F58 /* blue_feather.png in Resources */,
+				1041112B85A9422E882210FD /* caprasimo.txt in Resources */,
+				3DAD00300F5991B72CA6D67C /* claim.mp3 in Resources */,
+				EC8AE9A6809D0D4BF2E6EB2F /* equip.mp3 in Resources */,
+				E37DF52ABA8F1BB7D06BC6CA /* fredoka.txt in Resources */,
+				4A684242A7C35A5BBE4DA441 /* happy_1.png in Resources */,
+				25404D001DB173B30769C20D /* happy_2.png in Resources */,
+				CFB56B511B77BD4DB5D1D663 /* happy_3.png in Resources */,
+				D224088FF0AB7BDDB6B38C92 /* happy_4.png in Resources */,
+				62D5BC9224052A75FBCAB7CA /* heart.png in Resources */,
+				6537991E447177401979B503 /* homestead_barn.jpg in Resources */,
+				FAB0D6093978F6F4D130CBEA /* idle_1.png in Resources */,
+				BFCC539360ED2911A0B3D627 /* idle_2.png in Resources */,
+				D14F4668F856BAC310FE7B7D /* idle_3.png in Resources */,
+				2FFB885A669324F8B0A12321 /* idle_4.png in Resources */,
+				CD8CEEE2E549D65548E2705C /* laugh_1.mp3 in Resources */,
+				8CD0169D4E845132314A5CFB /* laugh_2.mp3 in Resources */,
+				45FB81EEDE4702B00EA6A541 /* nunito.txt in Resources */,
+				D33638CE17486D3689A8BE9C /* patrick-hand.txt in Resources */,
+				7CD924CC43F44CEDE0A9C34A /* star.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		14BBB4A993574B9FB555B1E9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				63479851B4EBD31B4F190818 /* Yard.swift in Sources */,
+				AAF26BF708F3078FA36B416F /* YardProgress.swift in Sources */,
+				0750F8C0CC5CDF46F9FCFE43 /* YardSave.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0631CB5285AE50EFAAAF6F30 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		CABC49AF468DA3A8B27F4F5A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D17162EC2A53D67E2192AD1A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Yard Prototype";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.broeking.ttp.yardprototype;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		FAB39E95154334C7EEC4C0E5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Yard Prototype";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.broeking.ttp.yardprototype;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		03FEECF335D638FD8EE4733F /* Build configuration list for PBXProject "YardPrototype" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CABC49AF468DA3A8B27F4F5A /* Debug */,
+				0631CB5285AE50EFAAAF6F30 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DA70B094BB45D8665937316D /* Build configuration list for PBXNativeTarget "YardPrototype" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FAB39E95154334C7EEC4C0E5 /* Debug */,
+				D17162EC2A53D67E2192AD1A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E9B66F0E5D48EEE92FECC983 /* Project object */;
+}
