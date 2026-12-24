@@ -72,13 +72,15 @@ import { HERO_SURFACES, seasonHeroSurface, seasonPrimaryAction } from "@/utils/s
 import { VerbTabStrip } from "@/components/season1/almanac/VerbTabStrip";
 import { TAB_LIST_ROLE, TAB_ROLE } from "@/components/ui/tabRoles";
 import { FeedPanel } from "@/components/season1/almanac/FeedPanel";
+import { helpRows } from "@/components/mudwar/SnoutDeepSheets";
 import { PassPanel } from "@/components/season1/almanac/PassPanel";
 import { REWARD_KIND_TONE } from "@/components/season1/almanac/LadderRow";
-import { rewardKind } from "@/utils/rewardArt";
+import { resolveRewardArt, rewardKind } from "@/utils/rewardArt";
 import { MONDAY_DRAW_TUNING, type MondayDrawState } from "@/utils/mondayDraw";
 import type { FeedingCta } from "@/components/mudwar/useFeedingCta";
 import type { TierRow, TiersByNumber } from "@/utils/seasonPass";
 import { WHIMSY } from "@/constants/theme";
+import { HABITAT_CHROME_ASSETS } from "@/constants/habitat";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SeasonGuideModal } from "@/components/season1/SeasonGuideModal";
 import { SeasonInfoModal } from "@/components/season1/SeasonInfoModal";
@@ -698,7 +700,7 @@ describe("the Season page's chrome (source guards)", () => {
 
 	test("the whole ladder asks for Slop Club once, and honestly when no store is behind it", () => {
 		expect(src).toContain("<PremiumLockedBanner canJoin={IAP_ENABLED} onUnlock={onUnlockPremium} />");
-		expect(src).toContain("const showVip = !premium && !prestigeMode && !premiumBanner;");
+		expect(src).toContain("const showVip = hasPremiumTrack && !premium && !prestigeMode && !premiumBanner;");
 		expect(src).not.toContain("Coming Soon");
 		// One ready tier claims from its own row; the bar is for sweeping two or more.
 		expect(src).toContain("{readyTiers.length >= 2 && (");
@@ -791,6 +793,86 @@ describe("the season's fiction, by season id", () => {
 		expect(s2Text).not.toContain("Starve the Hungerer");
 		expect(s2Text).not.toContain("Gorged");
 		act(() => s2Guide.unmount());
+	});
+
+	test("the Farm shows Valley Growth on Feed and truffle goals in the guide", async () => {
+		const theme = seasonTheme("snout_season_3");
+		const feed = await render(
+			<FeedPanel cta={cta({ phaseOpen: true })} stageIndex={3} seasonDays={56} draw={draw()} theme={theme} />
+		);
+		const feedText = textOf(feed.root);
+		expect(feedText).toContain("Dug truffles power Valley Growth for the whole herd.");
+		expect(feedText).toContain("patch open");
+		expect(feedText).not.toMatch(/feeding/i);
+		const meter = feed.root.find((n) => n.props.testID === "feed-stage-meter" && typeof n.props.accessibilityLabel === "string");
+		expect(meter.props.accessibilityLabel).toBe("The valley is Leafy. 2 stages to Abundant.");
+		act(() => feed.unmount());
+
+		const guide = await render(
+			<SafeAreaProvider initialMetrics={GUIDE_METRICS}>
+				<SeasonGuideModal visible onDismiss={jest.fn()} theme={theme} />
+			</SafeAreaProvider>
+		);
+		const text = textOf(guide.root);
+		expect(text).toContain("Rosie's Farm");
+		expect(text).toContain("25");
+		expect(text).toContain("200");
+		expect(text).toContain("County Fair entry earn Pass XP");
+		expect(text).not.toContain("9,000");
+		expect(text).not.toMatch(/Larder|Hungerer|Dungeon|crown/i);
+		act(() => guide.unmount());
+	});
+
+	test.each([
+		"strawberry_jam_jar", "folded_quilt_bench", "barrel_side_table",
+		"harvest_moon_print", "calico_dance_banner", "mini_fiddle_case",
+	])("the %s heirloom resolves to illustrated pass art", (id) => {
+		const art = resolveRewardArt(tierRow(5, "habitat", id, {
+			track: "premium", reward_value: { item_id: id },
+		}));
+		expect(art.kind).toBe("habitat");
+		if (art.kind === "habitat") expect(art.source).not.toEqual(HABITAT_CHROME_ASSETS.missingItem);
+	});
+
+	test("farm dig help explains the same pressure mechanic without the Hungerer", () => {
+		const rows = helpRows(2, true);
+		expect(rows.map((row) => row.mark)).toEqual(helpRows(2).map((row) => row.mark));
+		expect(rows.find((row) => row.mark === "meter")?.title).toBe("Watch the ground");
+		expect(rows.find((row) => row.mark === "wake")?.sub).toContain("Tied finds stay yours.");
+		expect(rows.map((row) => row.sub).join(" ")).not.toMatch(/he wakes|he sleeps|his face/i);
+	});
+
+	test("the Farm calls the dig panel Patch", async () => {
+		const strip = await render(
+			<VerbTabStrip
+				values={{ feed: "Open", draw: "Monday", pass: "Tier 5" }}
+				todo={{ feed: true, draw: false, pass: false }}
+				selected="feed"
+				onSelect={jest.fn()}
+				patchLabel="Patch"
+			/>
+		);
+		expect(strip.root.findAll((node) => node.props.accessibilityLabel === "Patch: Open, dig now").length).toBeGreaterThan(0);
+		act(() => strip.unmount());
+	});
+
+	test("a locked premium preview cannot advertise a ready heirloom claim", async () => {
+		const onClaimHabitat = jest.fn();
+		const panel = await render(
+			<PassPanel
+				xp={500} xpPerTier={100} currentTier={6} totalTiers={30}
+				tiersByNumber={{ 5: { premium: {
+					tier: 5, track: "premium", reward_type: "habitat",
+					display_label: "Strawberry Jam Jar", reward_value: { item_id: "strawberry_jam_jar" },
+				} } }}
+				claimedSet={new Set()} track="premium" premiumUnlocked={false}
+				busy={false} onClaim={jest.fn()} onClaimHabitat={onClaimHabitat}
+				onOpenTrack={jest.fn()} quests={null} onClaimQuest={jest.fn()}
+			/>
+		);
+		expect(textOf(panel.root)).toContain("Slop Club unlocks premium rewards");
+		expect(panel.root.findAll((node) => node.props.accessibilityLabel === "Claim Strawberry Jam Jar")).toHaveLength(0);
+		act(() => panel.unmount());
 	});
 
 	test("the Season tab reads its title, kicker and sprite from the theme, never a literal", () => {

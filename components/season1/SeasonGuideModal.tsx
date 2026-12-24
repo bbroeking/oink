@@ -66,6 +66,7 @@ export function SeasonGuideModal({
 	// — the #50152 wedge (issue #4).
 	useUnmanagedModalHold(visible);
 	const meter = useHungerMeter();
+	const goals = theme.valleyTruffleGoals ?? HUNGER_LEVEL_CREDIT_PREVIEW;
 
 	return (
 		<AdaptiveModalScaffold
@@ -98,9 +99,7 @@ export function SeasonGuideModal({
 				</View>
 			))}
 
-			{/* The ladder — gorged → famished, counted in tickles
-			    reclaimed. He ate the valley's tickles; the barnyard
-			    steals every last one back. */}
+			{/* The ladder pairs each stage name with its season's goal. */}
 			<Kicker align="center" style={styles.ladderKicker}>
 				{theme.ladderKicker}
 			</Kicker>
@@ -121,7 +120,7 @@ export function SeasonGuideModal({
 							}
 							trailing={
 								<Tag
-									label={formatCredit(HUNGER_LEVEL_CREDIT_PREVIEW[i])}
+									label={formatCredit(goals[i])}
 									tone={here ? "sun" : "paper"}
 								/>
 							}

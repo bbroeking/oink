@@ -15,6 +15,8 @@ export interface HomeTickleMutationResult {
   balance: number;
   lucky_won: number | null;
   global_counter: number;
+  /** Set only when a confirmed manual tickle advanced a growing bed. */
+  farm_revision?: number;
 }
 
 type HomeTicklePatch =

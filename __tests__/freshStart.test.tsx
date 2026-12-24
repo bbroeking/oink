@@ -10,12 +10,15 @@ import { join } from "path";
 jest.mock("@/components/ui/Icon", () => ({
 	Icon: () => null,
 }));
+const mockReset = jest.fn();
+jest.mock("@/utils/rpc", () => ({ rpc: (name: string) => mockReset(name) }));
 
 import {
 	FRESH_START_KEEPS,
 	freshStartLine,
 	freshStartSeenKey,
 	parseFreshStart,
+	useFreshStart,
 } from "@/hooks/useFreshStart";
 import { FreshStartCard } from "@/components/season1/almanac/FreshStartCard";
 import { seasonTheme } from "@/utils/seasonTheme";
@@ -74,10 +77,40 @@ describe("freshStartLine", () => {
 });
 
 describe("the theme decides who announces a fresh start", () => {
-	it("only The Feast does; Season 1 and unknown ids never do", () => {
+	it("only The Feast uses the Feed card", () => {
 		expect(seasonTheme("snout_season_2").announcesFreshStart).toBe(true);
 		expect(seasonTheme("snout_season_1").announcesFreshStart).toBe(false);
+		expect(seasonTheme("snout_season_3").announcesFreshStart).toBe(false);
 		expect(seasonTheme("snout_season_9").announcesFreshStart).toBe(false);
+	});
+
+	it.each([
+		["snout_season_3", "harvest-a", 1],
+		["snout_season_2", "harvest-b", 2],
+	] as const)("never renders the previous receipt after switching to %s / %s", async (season, player, reads) => {
+		const seen: ReturnType<typeof useFreshStart>["kinds"][] = [];
+		function Probe({ id, uid }: { id: string; uid: string }) {
+			const { kinds } = useFreshStart(id, uid);
+			React.useLayoutEffect(() => { seen.push(kinds); });
+			return null;
+		}
+		mockReset.mockReset().mockResolvedValueOnce({
+			ok: true, season_id: "snout_season_2", kinds: ["tickle_bank"],
+		}).mockResolvedValue(null);
+		let tree!: TestRenderer.ReactTestRenderer;
+		await act(async () => {
+			tree = TestRenderer.create(<Probe id="snout_season_2" uid="harvest-a" />);
+		});
+		try {
+			expect(seen.at(-1)).toEqual(["tickle_bank"]);
+			seen.length = 0;
+			await act(async () => tree.update(<Probe id={season} uid={player} />));
+			expect(seen[0]).toBeNull();
+			expect(seen.every((kinds) => kinds === null)).toBe(true);
+			expect(mockReset).toHaveBeenCalledTimes(reads);
+		} finally {
+			act(() => tree.unmount());
+		}
 	});
 });
 

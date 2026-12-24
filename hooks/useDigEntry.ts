@@ -81,10 +81,11 @@ export function useDigEntry(
   onDug?: () => void,
   /** The Barn's earned total, for the tally's before → now; null until loaded. */
   tickledBefore: number | null = null,
+  /** A live farm snapshot confirms Season 3 independently of the Season 1 flag. */
+  farmActive = false,
 ): DigEntry {
-  // The same Season-1 switch the Season tab + Sounder segment + launch nudge
-  // use. Loading/failure reads false, so no surface flashes pre-confirm.
-  const coopDig = useSeason1Active();
+  // Match the Season tab. The server still decides who can open the Patch.
+  const coopDig = useSeason1Active() || farmActive;
 
   // The path hook does the one-shot crew read and distinguishes the crewless
   // onboarding doors from the normal, crewed digging loop.

@@ -178,7 +178,7 @@ export function InviteSheet({ open, onClose, game, asyncAllowed, onCreate, onCre
 							testID={`invite-game-${id}`}
 						>
 							<Image source={GAME_ICONS[id]} resizeMode="contain" style={styles.tileIcon} />
-							<T role="kicker" align="center" numberOfLines={2}>
+							<T role="kicker" align="center">
 								{GAMES[id].title}
 							</T>
 						</Sticker>
@@ -276,7 +276,7 @@ function FriendPicker({
 						disabled={!on && full}
 						leading={<PigAvatar size={AVATAR_SIZE[1]} pigId={pig.pigId} hatId={friend.look.hat} bowId={friend.look.bow} mode="worn" />}
 						title={
-							<T role="cardTitleSm" numberOfLines={1}>
+							<T role="cardTitleSm">
 								{friend.name}
 							</T>
 						}

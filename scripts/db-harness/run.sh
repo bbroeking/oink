@@ -351,6 +351,18 @@ cat scripts/db-harness/00_stub.sql "${CHAIN[@]}" "$@" \
 		scripts/db-harness/A7_great_hunger_ends_smoke.sql \
 		supabase/migrations/20261029280000_costumes_all_pigs.sql \
 		scripts/db-harness/A8_costumes_all_pigs_smoke.sql \
+		supabase/migrations/20260916140000_my_drives_opener_pig.sql \
+		supabase/migrations/20261213190000_extend_the_feast_to_0301.sql \
+		supabase/migrations/20261224010000_season_3_flip.sql \
+		scripts/db-harness/D0_season_3_flip_smoke.sql \
+		supabase/migrations/20261224011000_season_3_rpc_permissions.sql \
+		scripts/db-harness/00zg_season3_prep.sql \
+		<(sed -n '/^CREATE OR REPLACE FUNCTION public.grant_season_xp(/,/^\$function\$;$/p' supabase/migrations/20260613000000_xp_for_social_actions.sql) \
+		<(sed -n '/^REVOKE ALL ON FUNCTION public.grant_season_xp(/,/;$/p' supabase/migrations/20260780500000_prestige_security_hotfix.sql) \
+		<(sed -n '/^CREATE OR REPLACE FUNCTION public.update_home_tickle(/,/^\$\$;$/p; /^REVOKE .*public.update_home_tickle(/p; /^GRANT .*public.update_home_tickle(/p' supabase/migrations/20260803000000_rewarded_ads.sql) \
+		supabase/migrations/20261224020000_season_3_farm.sql \
+		scripts/db-harness/D1_season_3_farm_smoke.sql \
+		scripts/db-harness/D2_season_3_concurrency_smoke.sql \
 	| docker exec -i "$NAME" psql -U postgres -v ON_ERROR_STOP=1 > /tmp/db-harness.out 2>&1 \
 	|| { echo "HARNESS FAILED — tail of /tmp/db-harness.out:"; tail -25 /tmp/db-harness.out; exit 1; }
 

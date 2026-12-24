@@ -64,18 +64,20 @@ export interface FreshStart {
 }
 
 export function useFreshStart(seasonId: string | null | undefined, uid: string | null): FreshStart {
-	const [kinds, setKinds] = useState<FreshStartKind[] | null>(null);
+	const key = seasonId && uid && seasonTheme(seasonId).announcesFreshStart
+		? freshStartSeenKey(seasonId, uid) : null;
+	const [receipt, setReceipt] = useState<{ key: string; kinds: FreshStartKind[] } | null>(null);
 
 	useEffect(() => {
-		setKinds(null);
-		if (!seasonId || !uid || !seasonTheme(seasonId).announcesFreshStart) return;
+		setReceipt(null);
+		if (!key || !seasonId) return;
 		let alive = true;
 		(async () => {
 			try {
-				if (await AsyncStorage.getItem(freshStartSeenKey(seasonId, uid))) return;
+				if (await AsyncStorage.getItem(key) || !alive) return;
 				const raw = await rpc<Record<string, unknown>>("my_season_reset");
 				const parsed = parseFreshStart(raw, seasonId);
-				if (alive && parsed.length > 0) setKinds(parsed);
+				if (alive && parsed.length > 0) setReceipt({ key, kinds: parsed });
 			} catch {
 				// fail-soft: no card
 			}
@@ -83,14 +85,15 @@ export function useFreshStart(seasonId: string | null | undefined, uid: string |
 		return () => {
 			alive = false;
 		};
-	}, [seasonId, uid]);
+	}, [key, seasonId]);
 
 	const dismiss = useCallback(() => {
-		setKinds(null);
-		if (seasonId && uid) {
-			AsyncStorage.setItem(freshStartSeenKey(seasonId, uid), "1").catch(() => {});
-		}
-	}, [seasonId, uid]);
+		if (!key) return;
+		setReceipt((prior) => prior?.key === key ? null : prior);
+		void AsyncStorage.setItem(key, "1").catch(() => {});
+	}, [key]);
 
-	return { kinds, dismiss };
+	// Effects run after paint. Check identity during render so switching accounts
+	// or opening the farm cannot briefly show the previous Feast receipt.
+	return { kinds: receipt?.key === key ? receipt.kinds : null, dismiss };
 }

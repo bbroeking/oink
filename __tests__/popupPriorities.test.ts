@@ -26,9 +26,11 @@ const SLOT_SOURCE_FILES = [
   "app/_layout.tsx",
   "app/(tabs)/season.tsx",
   "components/Barn.tsx",
+  "components/FarmHomeScene.tsx",
   "components/MysteryHatReveal.tsx",
   "components/habitat/HabitatExpansionDiscovery.tsx",
   "hooks/useStallOnboarding.ts",
+  "hooks/useSeason3Opening.ts",
 ];
 
 const ROOT = path.join(__dirname, "..");

@@ -274,9 +274,9 @@ export function TroughSection({
 								<View style={styles.itemImg} />
 							)}
 							<View style={styles.cardTopText}>
-								<CardTitle numberOfLines={1}>{troughName}</CardTitle>
+								<CardTitle>{troughName}</CardTitle>
 								{d.item_name && (
-									<Label tone="accent" numberOfLines={1}>
+									<Label tone="accent">
 										Unlocking: {d.item_name}
 									</Label>
 								)}

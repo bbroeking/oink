@@ -21,7 +21,7 @@
 // receipt names the roll, when that comes later), so the eye reads tickles
 // first and things second. A find the full bag turned away sits on a ghost
 // tile: the catalog's never-carried grammar, because it is not yours.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { AdaptiveModalScaffold, Button, Glyph, Hand, Icon, Kicker, KickerPill, PageTitle, Shovel, Snout, Sticker, T, Trotter } from "../ui";
 import type { SatchelFindId } from "@/constants/satchel";
@@ -37,6 +37,9 @@ import { satchelReceiptCopy, type SatchelReceiptRoll } from "@/utils/satchel";
 import { FindTile } from "../satchel/FindTile";
 import { FindMark } from "./FindMark";
 import { Hungerer } from "./Hungerer";
+
+// The caller sets this from the live season. A preview never changes dig fiction.
+export const FarmDigContext = createContext(false);
 
 // --- ART -------------------------------------------------------------------
 // The reveal family's one width, and the ledger's fixed columns: the mark
@@ -89,7 +92,6 @@ function LedgerRow({
   sub,
   value,
   valueNode,
-  clampSub = true,
   onPress,
   pressLabel,
   pressHint,
@@ -101,8 +103,6 @@ function LedgerRow({
   value?: string;
   /** The value column drawn as a node (the tally's numeral); wins over `value`. */
   valueNode?: ReactNode;
-  /** Receipt rows clamp their sub to two lines; an explanation says it all. */
-  clampSub?: boolean;
   /** The row is a door (the uncrewed truffle row's join line). */
   onPress?: () => void;
   pressLabel?: string;
@@ -112,18 +112,18 @@ function LedgerRow({
     <>
       {mark}
       <View style={styles.words}>
-        <T role="body" numberOfLines={2}>
+        <T role="body">
           {title}
         </T>
         {sub ? (
-          <Hand tone={onPress ? "accent" : "secondary"} numberOfLines={clampSub ? 2 : undefined}>
+          <Hand tone={onPress ? "accent" : "secondary"}>
             {sub}
           </Hand>
         ) : null}
       </View>
       {valueNode ??
         (value ? (
-          <Hand numberOfLines={1} align="right" style={styles.value}>
+          <Hand align="right" style={styles.value}>
             {value}
           </Hand>
         ) : null)}
@@ -209,7 +209,7 @@ function LedgerSheet({
       closeRowContent={
         <View style={styles.heading}>
           <Kicker>{kicker}</Kicker>
-          <PageTitle numberOfLines={2}>{title}</PageTitle>
+          <PageTitle>{title}</PageTitle>
         </View>
       }
       contentContainerStyle={styles.sheet}
@@ -235,20 +235,20 @@ function receiptRowMark(row: DigReceiptRow) {
 function tallyValue(row: DigReceiptRow): ReactNode {
   if (row.lost) {
     return (
-      <Hand tone="secondary" numberOfLines={1} align="right" style={styles.value}>
+      <Hand tone="secondary" align="right" style={styles.value}>
         {row.value}
       </Hand>
     );
   }
   if (row.tickles != null) {
     return (
-      <T role="numeral" tone="accent" numberOfLines={1} align="right" style={styles.value}>
+      <T role="numeral" tone="accent" align="right" style={styles.value}>
         +{row.tickles}
       </T>
     );
   }
   return (
-    <Hand numberOfLines={1} align="right" style={styles.value}>
+    <Hand align="right" style={styles.value}>
       {row.value}
     </Hand>
   );
@@ -519,7 +519,7 @@ function TallyBody({
       >
         {before == null ? (
           <View style={styles.countCell}>
-            <T role="hero" numberOfLines={1} style={styles.countNum}>
+            <T role="hero" style={styles.countNum}>
               {nowLabel}
             </T>
             <KickerPill star={false}>this dig</KickerPill>
@@ -527,14 +527,14 @@ function TallyBody({
         ) : (
           <>
             <View style={styles.countCell}>
-              <T role="hero" numberOfLines={1} style={styles.countNum}>
+              <T role="hero" style={styles.countNum}>
                 {before}
               </T>
               <KickerPill star={false}>before</KickerPill>
             </View>
             <Icon name="arrowRight" size={ARROW} color={WHIMSY.ink} />
             <View style={styles.countCell}>
-              <T role="hero" numberOfLines={1} style={styles.countNum}>
+              <T role="hero" style={styles.countNum}>
                 {nowLabel}
               </T>
               <KickerPill star={false}>tickled now</KickerPill>
@@ -549,7 +549,7 @@ function TallyBody({
       </Ledger>
       <View style={styles.foot} accessibilityRole="text" accessibilityLabel={`the dig, +${total}`}>
         <T role="body">the dig</T>
-        <T role="sectionTitle" tone={paid ? "accent" : "secondary"} numberOfLines={1}>
+        <T role="sectionTitle" tone={paid ? "accent" : "secondary"}>
           +{total}
         </T>
       </View>
@@ -594,6 +594,20 @@ export function DigReceiptSheet({
   onDismiss?: () => void;
   animationType?: "slide" | "none";
 }) {
+  const farm = useContext(FarmDigContext);
+  const display = farm && receipt.kind === "woke"
+    ? {
+        ...receipt,
+        kicker: "the truffle patch",
+        title: "The ground gave way",
+        countLine: "Tied finds are yours. Any loose finds were lost.",
+        wokeLine: receipt.meter ? `Ground pressure reached ${receipt.meter.attention}.` : undefined,
+        nextTimeLine: "Tie off before the ground gives way next time.",
+        rows: receipt.rows.map((row) => row.lost && row.value === "his"
+          ? { ...row, sub: "Returns gilded when the patch next opens", value: "lost" }
+          : row),
+      }
+    : receipt;
   return (
     <LedgerSheet
       visible={visible}
@@ -602,12 +616,12 @@ export function DigReceiptSheet({
       animationType={animationType}
       // A close is a "Close"; the gold button below is the named way back.
       closeLabel="Close"
-      kicker={receipt.kicker}
-      title={receipt.title}
+      kicker={display.kicker}
+      title={display.title}
     >
       {/* Keyed on visibility: every opening is a fresh tally. */}
-      <TallyBody key={visible ? "open" : "shut"} receipt={receipt} onJoin={onJoin} />
-      {receipt.nextTimeLine ? <Hand tone="accent">{receipt.nextTimeLine}</Hand> : null}
+      <TallyBody key={visible ? "open" : "shut"} receipt={display} onJoin={onJoin} />
+      {display.nextTimeLine ? <Hand tone="accent">{display.nextTimeLine}</Hand> : null}
       <Button
         variant="gold"
         size="md"
@@ -661,21 +675,30 @@ export const HELP_ROWS: readonly { mark: "sniff" | "rub" | "shove" | "meter" | "
   { mark: "things", title: "The pouch", sub: "booms, acorns, tea, charms and the like are loose until you tie it off. keepsakes, furnishings, relics and bows are yours the moment they surface", value: "loose" },
 ];
 
-function HelpMark({ mark }: { mark: (typeof HELP_ROWS)[number]["mark"] }) {
+function HelpMark({ mark, farm }: { mark: (typeof HELP_ROWS)[number]["mark"]; farm: boolean }) {
   if (mark === "sniff") return <MarkDisc tone="paper"><Snout size={MARK_ART} /></MarkDisc>;
   if (mark === "rub") return <MarkDisc tone="paper"><Trotter size={MARK_ART} /></MarkDisc>;
   if (mark === "shove") return <MarkDisc tone="sun"><Shovel size={MARK_ART} /></MarkDisc>;
-  if (mark === "meter") return <MarkDisc tone="sun"><Hungerer state="stirring" size={MARK_ART} /></MarkDisc>;
+  if (mark === "meter") return <MarkDisc tone="sun">{farm ? <Glyph name="truffle" size={MARK_ART} /> : <Hungerer state="stirring" size={MARK_ART} />}</MarkDisc>;
   if (mark === "layers") return <MarkDisc tone="sage"><Icon name="chevronDown" size={MARK_ART} color={WHIMSY.ink} /></MarkDisc>;
   if (mark === "tie") return <MarkDisc tone="sage"><Icon name="check" size={MARK_ART} color={WHIMSY.ink} /></MarkDisc>;
-  if (mark === "wake") return <MarkDisc tone="rose"><Hungerer state="awake" size={MARK_ART} /></MarkDisc>;
+  if (mark === "wake") return <MarkDisc tone="rose">{farm ? <Glyph name="bell" size={MARK_ART} /> : <Hungerer state="awake" size={MARK_ART} />}</MarkDisc>;
   return <MarkDisc tone="lilac"><FindMark kind="boom" size={MARK_ART} /></MarkDisc>;
 }
 
 /** The ledger a dig under `rules` reads: the meter's row belongs to rules 2,
  *  where there is a meter to explain. */
-export function helpRows(rules: 1 | 2): typeof HELP_ROWS {
-  return rules === 2 ? HELP_ROWS : HELP_ROWS.filter((r) => r.mark !== "meter");
+const FARM_HELP: Partial<Record<(typeof HELP_ROWS)[number]["mark"], { title?: string; sub: string; value?: string }>> = {
+  sniff: { sub: "Check how many finds touch a tile without moving mud. The first five sniffs per board are free." },
+  shove: { sub: "Clear a tile and half the four around it. Hold any tile to shove. Shoving raises the risk of a cave-in." },
+  meter: { title: "Watch the ground", sub: "Each action raises the meter. Within the dark band, the ground can give way. At the far end it always does. Digging deeper resets the meter." },
+  layers: { sub: "Topsoil, mud and roots. Deeper layers hold rarer finds, but the ground gives way more easily." },
+  wake: { title: "If the ground gives way", sub: "Loose finds are lost across all layers. The loose truffle returns gilded when the patch next opens. Tied finds stay yours.", value: "loose" },
+};
+
+export function helpRows(rules: 1 | 2, farm = false): typeof HELP_ROWS {
+  const rows = rules === 2 ? HELP_ROWS : HELP_ROWS.filter((r) => r.mark !== "meter");
+  return farm ? rows.map((row) => ({ ...row, ...FARM_HELP[row.mark] })) : rows;
 }
 
 export function SnoutDeepHelpSheet({
@@ -688,12 +711,13 @@ export function SnoutDeepHelpSheet({
   /** Which dig this explains — rules 1 has no meter to name. */
   rules?: 1 | 2;
 }) {
+  const farm = useContext(FarmDigContext);
   return (
     <LedgerSheet visible={visible} onClose={onClose} closeLabel="Close" kicker="how it works" title="Snout Deep">
-      <Hand tone="secondary">sniff to know, rub to take, dig as deep as you dare. tie off before he wakes.</Hand>
+      <Hand tone="secondary">{farm ? "Sniff, rub and dig deeper. Tie off your finds before the ground gives way." : "sniff to know, rub to take, dig as deep as you dare. tie off before he wakes."}</Hand>
       <Ledger>
-        {helpRows(rules).map((row, i) => (
-          <LedgerRow key={row.mark} first={i === 0} mark={<HelpMark mark={row.mark} />} title={row.title} sub={row.sub} value={row.value} clampSub={false} />
+        {helpRows(rules, farm).map((row, i) => (
+          <LedgerRow key={row.mark} first={i === 0} mark={<HelpMark mark={row.mark} farm={farm} />} title={row.title} sub={row.sub} value={row.value} />
         ))}
       </Ledger>
       <Button variant="gold" size="md" full onPress={onClose} accessibilityLabel="Got it" accessibilityHint="Closes the explanation and returns to the patch">
@@ -744,7 +768,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   words: { flex: 1, minWidth: 0 },
-  value: { maxWidth: VALUE_MAX_W, fontVariant: ["tabular-nums"] },
+  value: { maxWidth: VALUE_MAX_W, flexShrink: 1, fontVariant: ["tabular-nums"] },
   secondary: { alignSelf: "flex-start", marginTop: SPACE.xs },
   // The tally's body — the hand line, the count, the ledger, the foot — is
   // one press target: a tap anywhere hurries it.
@@ -756,10 +780,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-around",
   },
-  countCell: { alignItems: "center" },
-  countNum: { fontVariant: ["tabular-nums"] },
+  countCell: { flex: 1, minWidth: 0, alignItems: "center" },
+  countNum: { textAlign: "center", fontVariant: ["tabular-nums"] },
   // "the dig · +67", on the baseline under the ledger's bottom rule.
-  foot: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
+  foot: { flexDirection: "row", flexWrap: "wrap", columnGap: SPACE.sm, alignItems: "baseline", justifyContent: "space-between" },
   // The bag beat under the foot: the bag glyph beside a column of kicker,
   // tiles and the hand line. A row-gap above so it reads as its own beat.
   bagWrap: { marginTop: SPACE.md },

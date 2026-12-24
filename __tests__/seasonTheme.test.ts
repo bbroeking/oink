@@ -40,8 +40,24 @@ describe("seasonTheme", () => {
 		expect(seasonTheme("snout_season_2").id).toBe("snout_season_2");
 	});
 
+	test("Rosie's Farm names valley growth and the pass without promising old season rewards", () => {
+		const farm = seasonTheme("snout_season_3");
+		expect(farm.id).toBe("snout_season_3");
+		expect(farm.title).toBe("Rosie's Farm");
+		expect(farm.hasIntroCinematic).toBe(false);
+		expect(farm.announcesFreshStart).toBe(false);
+		expect(farm.meterLine(56)).toMatch(/truffles.*valley/i);
+		expect(farm.ladderFoot).toMatch(/herd.*gilded.*bonus/i);
+		expect(farm.guideSteps.map((step) => step.line).join(" ")).toMatch(/solo.*XP/i);
+		expect(farm.guideSteps.map((step) => step.line).join(" ")).toMatch(/harvest.*pass XP/i);
+		expect(farm.valleyTruffleGoals).toEqual([0, 25, 60, 100, 150, 200]);
+		for (const copy of stringsOf(farm)) {
+			expect(copy).not.toMatch(/Hungerer|Dungeon|Larder|crown|leftover ball/i);
+		}
+	});
+
 	test("an unknown, empty or missing id falls back to Season 1", () => {
-		for (const id of ["snout_season_3", "", null, undefined, "season_0", "toString", "__proto__"]) {
+		for (const id of ["snout_season_4", "", null, undefined, "season_0", "toString", "__proto__"]) {
 			expect(seasonTheme(id).id).toBe("snout_season_1");
 		}
 	});

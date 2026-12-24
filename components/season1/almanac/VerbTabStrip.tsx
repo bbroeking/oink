@@ -65,6 +65,7 @@ export interface VerbTabStripProps {
 	onSelect: (tab: AlmanacTab) => void;
 	/** The Pass cell's XP bar, 0..1 toward the next tier. */
 	passProgress?: number;
+	patchLabel?: string;
 	testID?: string;
 }
 
@@ -74,6 +75,7 @@ export function VerbTabStrip({
 	selected,
 	onSelect,
 	passProgress,
+	patchLabel,
 	testID,
 }: VerbTabStripProps) {
 	return (
@@ -82,6 +84,7 @@ export function VerbTabStrip({
 				<VerbCell
 					key={tab}
 					tab={tab}
+					label={(tab === "feed" && patchLabel) || ALMANAC_TAB_LABEL[tab]}
 					value={values[tab]}
 					todo={todo[tab]}
 					selected={tab === selected}
@@ -95,6 +98,7 @@ export function VerbTabStrip({
 
 function VerbCell({
 	tab,
+	label,
 	value,
 	todo,
 	selected,
@@ -102,6 +106,7 @@ function VerbCell({
 	progress,
 }: {
 	tab: AlmanacTab;
+	label: string;
 	value: string;
 	todo: boolean;
 	selected: boolean;
@@ -125,7 +130,6 @@ function VerbCell({
 		return () => spring.stop();
 	}, [selected, reduceMotion, land]);
 
-	const label = ALMANAC_TAB_LABEL[tab];
 	const inked = selected || todo;
 	return (
 		<Animated.View style={[styles.cellWrap, { transform: [{ scale: land }] }]}>

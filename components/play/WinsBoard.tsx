@@ -183,7 +183,7 @@ function WinsRowView({ row, index, mine }: { row: WinsRow; index: number; mine: 
 				</View>
 			}
 			title={
-				<T role="cardTitleSm" numberOfLines={1}>
+				<T role="cardTitleSm">
 					{name}
 				</T>
 			}

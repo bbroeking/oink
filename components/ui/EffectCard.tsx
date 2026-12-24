@@ -30,11 +30,12 @@ import {
 	Image,
 	StyleSheet,
 	View,
+	useWindowDimensions,
 	type ImageSourcePropType,
 	type StyleProp,
 	type ViewStyle,
 } from "react-native";
-import { AVATAR_SIZE, SPACE, WHIMSY } from "@/constants/theme";
+import { AVATAR_SIZE, CHROME_TYPE_CAP, SPACE, WHIMSY } from "@/constants/theme";
 import { formatExpiry } from "@/utils/duration";
 import { Avatar, type AvatarFill } from "./Avatar";
 import { Chip, Tag, type ChipTone } from "./Chip";
@@ -162,6 +163,8 @@ export function EffectCard({
 	testID,
 	style,
 }: Props) {
+	const { fontScale } = useWindowDimensions();
+	const stackDetail = fontScale > CHROME_TYPE_CAP;
 	const kind = KIND[effect.kind];
 	const imageIcon =
 		effect.icon !== undefined && typeof effect.icon !== "string"
@@ -250,7 +253,7 @@ export function EffectCard({
 			testID={testID}
 			style={style}
 		>
-			<View style={styles.detailRow}>
+			<View style={[styles.detailRow, stackDetail && styles.detailStack]}>
 				{imageIcon ? (
 					<Image
 						source={imageIcon}
@@ -261,15 +264,15 @@ export function EffectCard({
 				) : (
 					<Glyph name={glyph} size={DETAIL_GLYPH} />
 				)}
-				<View style={styles.detailText}>
-					<CardTitle numberOfLines={1}>{effect.name}</CardTitle>
+				<View style={[styles.detailText, stackDetail && styles.detailTextStack]}>
+					<CardTitle>{effect.name}</CardTitle>
 					{sub ? (
-						<Hand tone="secondary" numberOfLines={1}>
+						<Hand tone="secondary">
 							{sub}
 						</Hand>
 					) : null}
 					{effect.blurb ? (
-						<Hand tone="secondary" numberOfLines={2}>
+						<Hand tone="secondary">
 							{effect.blurb}
 						</Hand>
 					) : null}
@@ -294,6 +297,10 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: SPACE.md,
 	},
+	detailStack: {
+		flexDirection: "column",
+		alignItems: "flex-start",
+	},
 	detailImage: {
 		width: DETAIL_GLYPH,
 		height: DETAIL_GLYPH,
@@ -302,6 +309,10 @@ const styles = StyleSheet.create({
 		flex: 1,
 		minWidth: 0,
 		gap: SPACE.xxs,
+	},
+	detailTextStack: {
+		flex: 0,
+		alignSelf: "stretch",
 	},
 	track: {
 		marginTop: SPACE.md,

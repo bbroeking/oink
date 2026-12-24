@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-18T04:07:41.763Z",
+  "updatedAt": "2026-12-24T02:50:45.742Z",
   "items": [
     {
       "id": "sounder-capacity-eight",
@@ -927,6 +927,41 @@
       "queuedAt": "2026-12-13T22:54:55.821Z",
       "build": 202,
       "releaseVersion": "1.3.2",
+      "releasedAt": null,
+      "notifiedAt": null
+    },
+    {
+      "id": "season-3-farm-economy",
+      "title": "Verify the Rosie’s Farm season change",
+      "summary": "Season 3 introduces a reversible tickle-bank reset, board baselines, Season 2 titles and server-owned farm progress.",
+      "owner": "Brian",
+      "checks": [
+        "Compare archived and live banks and lifetime standings on both sides of the flip",
+        "Verify each eligible pig received the correct Feast titles once",
+        "Check duplicate claims, offline growth, XP caps and farm RPC errors",
+        "Verify opt-in friends can visit and blocked players cannot"
+      ],
+      "status": "queued",
+      "queuedAt": "2026-12-24T02:50:45.370Z",
+      "build": null,
+      "releaseVersion": null,
+      "releasedAt": null,
+      "notifiedAt": null
+    },
+    {
+      "id": "season-3-farm-home",
+      "title": "Check the Season 3 opening, Home and pass",
+      "summary": "A skippable farm film introduces the new Home, harvest gestures, herd projects, Fair ribbons and pass heirlooms.",
+      "owner": "Brian",
+      "checks": [
+        "Verify one-time playback and Reduce Motion on small and large phones",
+        "Check harvest gestures and button alternatives, Barn and Dig access and basket recovery",
+        "Confirm premium claims, Wallow rollover, decorations and privacy settings persist across devices"
+      ],
+      "status": "queued",
+      "queuedAt": "2026-12-24T02:50:45.741Z",
+      "build": null,
+      "releaseVersion": null,
       "releasedAt": null,
       "notifiedAt": null
     }

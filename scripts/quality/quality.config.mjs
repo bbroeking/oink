@@ -11,7 +11,7 @@ export const QUALITY_CONFIG = Object.freeze({
      * These are ceilings, not targets. Lower them whenever a migration
      * tranche removes debt; the loop prevents it from growing back.
      */
-    maxTextLineClamps: 91,
+    maxTextLineClamps: 89,
     maxRawModalUses: 43,
     maxDimensionsGetCalls: 14,
 

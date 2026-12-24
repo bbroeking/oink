@@ -95,6 +95,8 @@ interface Props {
 	onShareStreak?: () => void;
 	/** Whether the bank has loaded at all — the numeral mutes while it hasn't. */
 	loaded?: boolean;
+	/** Give the countdown a solid surface over a detailed scene. */
+	highContrastClock?: boolean;
 }
 
 /**
@@ -148,6 +150,7 @@ export function TickleCoin({
 	onPress,
 	onShareStreak,
 	loaded = true,
+	highContrastClock = false,
 }: Props) {
 	const rank = Math.max(0, Math.floor(wallowRank));
 	const full = count >= cap;
@@ -244,7 +247,7 @@ export function TickleCoin({
 					tone="onDark"
 					numberOfLines={1}
 					maxFontSizeMultiplier={CHROME_TYPE_CAP}
-					style={styles.clock}
+					style={highContrastClock ? styles.backedClock : styles.clock}
 				>
 					+1 in {formatClockMS(remaining)}
 				</Hand>
@@ -372,6 +375,13 @@ const styles = StyleSheet.create({
 		textShadowColor: WHIMSY.ink,
 		textShadowOffset: CLOCK_SHADOW,
 		textShadowRadius: CLOCK_SHADOW_RADIUS,
+	},
+	backedClock: {
+		backgroundColor: WHIMSY.ink,
+		borderRadius: RADII.sm,
+		overflow: "hidden",
+		paddingHorizontal: SPACE.sm,
+		paddingVertical: SPACE.xxs,
 	},
 	ribbon: {
 		transform: [{ rotate: RIBBON_TILT }],
