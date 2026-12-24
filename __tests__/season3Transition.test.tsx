@@ -102,6 +102,8 @@ test("a watched opening stays closed for one pig only, and reduced motion never 
 	mockRpc.mockResolvedValue(null);
 	await act(async () => renderer.update(view("b", true)));
 	expect(text()).toContain("one little seed");
+	expect(text()).toContain("Pip");
+	expect(text()).toContain("no tickles");
 	expect(text()).not.toContain("tickle bank");
 	expect(text()).not.toContain("Feast Companion");
 	expect(mockPlay).not.toHaveBeenCalled();

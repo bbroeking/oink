@@ -63,9 +63,9 @@ export function FarmResidents({ farm, w, h }: {
 	const details: [FarmPicture, number, number, number][] = [];
 	const owned = farm.improvements;
 	const ribbon = "fair" in farm ? ribbonFor(farm.fair.best) : farm.ribbon;
-	// Keep the blades clear of the tickle clock on shorter phones.
+	// Keep the blades between the tickle total and the visiting guest on short phones.
 	if (owned.mill) details.push("fair" in farm && h < 690
-		? ["mill", 0.1, 0.394, 0.188] : ["mill", 0.750, 0.324, 0.195]);
+		? ["mill", 0.1, 0.334, 0.188] : ["mill", 0.750, 0.324, 0.195]);
 	if (owned.glasshouse) details.push(["glasshouse", 0.80, 0.438, 0.312]);
 	if (owned.rabbit) details.push(["rabbit", 0.642, 0.491, 0.154]);
 	if (owned.duckling) details.push(["duckling", 0.115, 0.56, 0.158]);

@@ -13,7 +13,7 @@ Choose a Monday at 00:00 UTC. The RPC accepts only the current UTC week’s Mond
 - Rehearse dark reads, a real flip, repeat flip, rollback and repeat rollback in disposable Postgres. Cover a full regular bank, sponsored tickles, a zero-bank new pig, a returning player with and without finale titles, and activity between flip and rollback.
 - Test the previous public build against the dark and flipped server. Check Home tickles, Barn, the pass, Dig, Monday draw and the Board. The old binary may use its bundled season copy. Keep the flip on hold if it cannot play safely. Confirm the farm-capable build is live and installable before cutover. Read `app_settings.min_build` to confirm the update prompt. It is a dismissible nudge, and builds that predate its reader ignore it. Changing it requires a separate operator decision. Record its previous value if you change it.
 - The Season screen opens RevenueCat’s `slop_club` offering. On the candidate build, confirm the catalog, prices and `tickle_the_pig_pro` entitlement in the approved test environment. Test purchase, restore, cancellation, expiry and the store-disabled path. Confirm the webhook updates membership and that `season_state` reports the right premium access for a free player, a Season 2 pass owner and a Slop Club member. Season 2 ownership alone must never unlock Season 3. Check all six premium furnishings, the jam jar’s farm display and the Barn inventory. Verify Wallow and Monday draw. Record the results before go.
-- Attach `season-3-farm-economy` and `season-3-farm-home` to the first distributable build containing each change. Mark them notified only after the version is confirmed live on the public store. See [release follow-ups](../release-followups.md).
+- Attach `season-3-farm-economy`, `season-3-farm-home` and `season-3-fair-guestbook` to the first distributable build containing each change. Mark them notified only after the version is confirmed live on the public store. See [release follow-ups](../release-followups.md).
 
 ## 2. Push the dormant migrations
 
@@ -126,6 +126,42 @@ ROLLBACK;
 Expect the thresholds 25, 60, 100, 150 and 200. The new meter and Board start at zero on commit. By the time you read them, real play may already have moved both. Check the Board and a known returning account against the archive. Confirm the regular bank reset and regeneration, sponsored bank untouched, old equipped pig retained, and finale titles present for eligible accounts.
 
 On the live build, use approved smoke accounts to verify the first ripe Clover, a harvest and deliberate replant, sponsored and regular tickles, private-by-default visits, the opening film and still path, and a legacy client’s Barn and pass. Verify that a real Dig moves the valley meter without the old stage reward or push. Check errors, missing RPCs, duplicate grants, purchase and restore behavior, and friend consent before announcing. Investigate any discrepancy before continuing.
+
+### Check the first picnic and the next visit
+
+On an approved test account with no tickles, gather the first Clover without the bonus. Serve Pip the three Lunches. Check for one note, the blue ribbon and 8 total farm XP. Choose Dot, plant both beds and check the plan on a second device. The choice costs nothing. The server should reject a second meal that UTC day.
+
+Once both beds are ripe and the next UTC day has started, gather both crops. Serve Dot for two Lunches and one Moonberry. Check that the note survives the next weekly reset and stays private on a neighbor visit. A guestbook opened during the reset should update on the next successful server check. If the valley already has 72 crates, a player who contributed none can still give the Fair three of either crop for bunting. Confirm the herd total stays at 72.
+
+On the last Fair day, check the local closing time and the tickle estimate on late plantings. Serving the final meal should turn the sign into a link to the notes. Leave one device on the Fair. When the season ends, the next successful server read should dismiss the sheet, show the ordinary Barn and refresh the bank.
+
+### Measure repeat play
+
+Run this read-only query after launch with an authorized operator account. Compare the counts at the end of the first week and again in week two. A gap between first harvests and first meals points to the handoff from the bed to the Fair. A gap after one meal is a reason to check planting, return times and the next guest.
+
+```sql
+WITH farm_counts AS (
+    SELECT f.harvests, totals.days_served, totals.guests, totals.notes
+    FROM public.season3_farms AS f
+    JOIN public.profiles AS p ON p.id = f.user_id AND p.is_test IS FALSE
+    CROSS JOIN LATERAL (
+        SELECT sum(value::integer) AS days_served,
+               count(*) FILTER (WHERE value::integer > 0) AS guests,
+               sum(least(value::integer, 5)) AS notes
+        FROM jsonb_each_text(f.fair_visits)
+    ) AS totals
+)
+SELECT count(*) AS opened,
+       count(*) FILTER (WHERE harvests > 0) AS harvested,
+       count(*) FILTER (WHERE days_served >= 1) AS first_meal,
+       count(*) FILTER (WHERE days_served >= 2) AS two_fair_days,
+       count(*) FILTER (WHERE days_served >= 7) AS seven_fair_days,
+       count(*) FILTER (WHERE guests = 9) AS met_everyone,
+       count(*) FILTER (WHERE notes = 45) AS finished_all_stories
+FROM farm_counts;
+```
+
+The server allows one meal per UTC day. Two meals can fall on either side of midnight in the same session. These totals measure participation across Fair days. They cannot establish day-one or day-seven retention, or show that the farm caused someone to return.
 
 ## 6. Roll back on explicit go
 

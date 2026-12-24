@@ -3,6 +3,7 @@ import { AppState, type AppStateStatus } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
 import { useFarm } from "@/hooks/useFarm";
 import starter from "@/testdata/season3Farm.json";
+import book from "@/testdata/season3Guestbook.json";
 
 const mockRpc = jest.fn();
 const mockRefreshBank = jest.fn();
@@ -185,4 +186,71 @@ test("only a confirmed change to a growing bed schedules a read and taps coalesc
 	await act(async () => { jest.advanceTimersByTime(450); });
 	expect(home.farm?.revision).toBe(3);
 	expect(mockRpc).toHaveBeenCalledTimes(2);
+});
+
+const served = {
+	...starter, revision: 8, server_now: "2027-02-07T23:59:59.000Z",
+	fair: { today: true, entries: 1, best: 1 },
+	guestbook: { ...book, last: "pip", visits: { ...book.visits, pip: 1 }, plan: "moonberry",
+		offers: { ...book.offers, clover: "hazel" }, reopens_at: "2027-02-08T00:00:00.000Z" },
+};
+
+test("an open Fair checks the server at midnight, keeps the closed card offline and recovers on foreground", async () => {
+	const original = AppState.currentState;
+	try {
+		AppState.currentState = "active";
+		mockRpc.mockResolvedValueOnce({ ok: true, farm: served }).mockResolvedValueOnce({ ok: false, reason: "network" });
+		await open();
+		await act(async () => { jest.advanceTimersByTime(999); });
+		expect(mockRpc).toHaveBeenCalledTimes(1);
+		await act(async () => { jest.advanceTimersByTime(1); });
+		expect(mockRpc).toHaveBeenCalledTimes(2);
+		expect(home.offline).toBe(true);
+		expect(home.farm?.fair.today).toBe(true);
+		await act(async () => { jest.advanceTimersByTime(10_000); });
+		expect(mockRpc).toHaveBeenCalledTimes(2);
+		mockRpc.mockResolvedValueOnce({ ok: true, farm: {
+			...served, server_now: "2027-02-08T00:00:11Z", fair: { today: false, entries: 0, best: 1 },
+			guestbook: { ...served.guestbook, reopens_at: null },
+		} });
+		await act(async () => change("active"));
+		expect(home.farm?.fair).toEqual({ today: false, entries: 0, best: 1 });
+		expect(home.farm?.guestbook?.visits.pip).toBe(1);
+	} finally {
+		AppState.currentState = original;
+	}
+});
+
+test("Home rechecks at the end of the season even if the last picnic has not been served", async () => {
+	const original = AppState.currentState;
+	try {
+		AppState.currentState = "active";
+		mockRpc.mockResolvedValueOnce({ ok: true, farm: {
+			...starter, guestbook: book, season_ends_at: "2027-02-01T12:00:02Z",
+		} }).mockResolvedValueOnce({ ok: false, reason: "inactive" });
+		await open();
+		await act(async () => { jest.advanceTimersByTime(1999); });
+		expect(home.farm).not.toBeNull();
+		await act(async () => { jest.advanceTimersByTime(1); });
+		expect(home.farm).toBeNull();
+		expect(mockRefreshBank).toHaveBeenCalledTimes(1);
+		await act(async () => { jest.advanceTimersByTime(60_000); });
+		expect(mockRpc).toHaveBeenCalledTimes(2);
+	} finally {
+		AppState.currentState = original;
+	}
+});
+
+test("a lost Fair confirmation rereads the note and never submits the same meal twice", async () => {
+	mockRpc.mockResolvedValueOnce({ ok: true, farm: { ...starter, revision: 7, guestbook: book,
+		stock: { ...starter.stock, clover: 3 } } });
+	await open();
+	mockRpc.mockResolvedValueOnce({ ok: false, reason: "network" }).mockResolvedValueOnce({ ok: true, farm: served });
+	await act(async () => {
+		expect(await home.act({ action: "enter", guest: "pip" })).toMatchObject({ ok: false });
+	});
+	expect(home.farm?.stock.clover).toBe(0);
+	expect(home.farm?.guestbook?.visits.pip).toBe(1);
+	expect(home.farm?.fair.today).toBe(true);
+	expect(mockRpc.mock.calls.map(([name]) => name)).toEqual(["farm_state", "farm_action", "farm_state"]);
 });

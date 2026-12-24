@@ -2,10 +2,13 @@ import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { BodySm, CardTitle, Icon, Label, Sticker } from "@/components/ui";
 import { PRESSED_FLAT, RADII, SPACE, TAP_MIN, TILT, WHIMSY } from "@/constants/theme";
-import type { Farm, FarmIntent, Ribbon } from "@/utils/farm/model";
+import { GUEST_IDS, type Farm, type FarmIntent, type Guest, type Ribbon } from "@/utils/farm/model";
 import { FarmArt, type FarmPicture, type Stock } from "./FarmArt";
 
-export type Page = "book" | "clover" | "moonberry" | "basket" | "yard" | "projects" | "fair" | "friends" | "heirlooms";
+export type Page = keyof typeof PAGES | Guest;
+export function isGuestPage(page: Page): page is Guest {
+	return GUEST_IDS.some((guest) => guest === page);
+}
 export interface PanelProps {
 	farm: Farm;
 	busy: boolean;
@@ -14,8 +17,9 @@ export interface PanelProps {
 export const PAGES = {
 	book: "Farm book", clover: "Clover", moonberry: "Moonberry", basket: "Welcome-back basket",
 	yard: "Helpers & buildings", projects: "Valley projects", fair: "County Fair",
+	guests: "Choose a guest", guestbook: "Guestbook",
 	friends: "Neighbors", heirlooms: "Heirlooms",
-} as const satisfies Record<Page, string>;
+} as const;
 
 const STOCK: readonly [Stock, FarmPicture, string][] = [
 	["clover", "lunch", "Lunches"], ["moonberry", "berries", "Moonberries"],

@@ -32,7 +32,7 @@ import { POP_IN_SPRING } from "@/utils/motionRecipes";
 
 // --- ART -------------------------------------------------------------------
 // The mound's drawing, in points.
-const MOUND_W = 54;
+export const MOUND_W = 54;
 const MOUND_H = 24;
 // The truffle poking out of it, and how far its cap rises above the crown.
 const TRUFFLE = 26;
@@ -53,6 +53,8 @@ const MOUND_HIT = {
 };
 
 interface Props {
+	/** Fit the unfolded tag beside the picnic sign. */
+	compact?: boolean;
 	/** Snouts still in the pot for visitors to dig. */
 	remaining: number;
 	/** The tag's tap: check on the truffle (the buried-truffle sheet). */
@@ -64,7 +66,7 @@ export function buriedSnoutsCopy(remaining: number): string {
 	return `${remaining} ${remaining === 1 ? "snout" : "snouts"} buried`;
 }
 
-export function BuriedMound({ remaining, onPress }: Props) {
+export function BuriedMound({ remaining, onPress, compact = false }: Props) {
 	const motion = useMotionPolicy();
 	const [shown, setShown] = useState(false);
 	const unfold = useRef(new Animated.Value(0)).current;
@@ -119,13 +121,13 @@ export function BuriedMound({ remaining, onPress }: Props) {
 						accessibilityRole="button"
 						accessibilityLabel={snouts}
 						accessibilityHint="Opens the buried-truffle sheet, where you can add snouts or dig it back up"
-						style={({ pressed }) => [styles.tag, pressed && styles.pressed]}
+						style={({ pressed }) => [styles.tag, compact && styles.shortTag, pressed && styles.pressed]}
 					>
 						<Hand numberOfLines={1} maxFontSizeMultiplier={CHROME_TYPE_CAP}>
-							{snouts}
+							{compact ? `${remaining} left` : snouts}
 						</Hand>
 						<Hand tone="secondary" numberOfLines={1} maxFontSizeMultiplier={CHROME_TYPE_CAP}>
-							check on it ›
+							{compact ? "check ›" : "check on it ›"}
 						</Hand>
 					</Pressable>
 				</Animated.View>
@@ -188,4 +190,5 @@ const styles = StyleSheet.create({
 		transform: [{ rotate: TAG_TILT }],
 		...SHADOW_SM,
 	},
+	shortTag: { paddingHorizontal: SPACE.xs, minWidth: MOUND_W, alignItems: "center" },
 });

@@ -1323,6 +1323,7 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 					userId={habitatAccountId}
 					controller={farm}
 					focused={homeFocused}
+					buriedTruffle={truffleBuried}
 					equippedScenery={!!stats.activeBackground?.id}
 					pig={pigPresentedInHabitat ? null : interiorPigContent}
 					enterBarn={enterBarn}
@@ -1426,7 +1427,8 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 				{farm.farm ? (
 					truffleBuried && truffle.status ? (
 						<View style={styles.farmMound}>
-							<BuriedMound remaining={truffle.status.remaining} onPress={() => setTruffleSheetOpen(true)} />
+							<BuriedMound compact={!!farm.farm.guestbook} remaining={truffle.status.remaining}
+								onPress={() => setTruffleSheetOpen(true)} />
 						</View>
 					) : null
 				) : (

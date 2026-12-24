@@ -26,3 +26,21 @@ The transparent [soil bed](../../assets/images/farm/bed.png) comes from the [Hom
 ```text
 Use case: background-removal. Preserve the original painted Rosie's Farm game sprite shown in this small reference, at production quality. Isolate ONE empty plot of tilled soil on real transparent alpha for placement on top of any outdoor scenery. Keep the chocolate brown loam, the tiny warm stones and its softly rounded rectangular shape, the overhead storybook gouache texture, slightly deeper outside edges. A few small blades of grass touching the perimeter are fine. Remove the entire grassy lawn beyond the plot. There must be no rectangular background and no solid surround. Keep a clear transparent gutter of about 6 percent on every side, including the near edge. View from the same angle as the original, looking down. Center the single garden bed and make the plot just a little wider than tall, like the supplied image. Empty dark brown soil only, suitable for planting. No crop, seed, sprouts, text, borders, tools, flowers, people, fences, sky, or additional tiles.
 ```
+
+## Fair guests
+
+ChatGPT used the [farm sheet](../../assets/images/farm/farm-sprites.png) as the reference for the [nine guests](../../assets/images/farm/fair-guests.png). The transparent sheet measures 1,254 pixels on each side. Each row follows the order in which guests arrive.
+
+| Meal | Left | Center | Right |
+| --- | --- | --- | --- |
+| Clover picnic | Pip | Hazel | Moss |
+| Moonberry tart | Luna | Fern | Bramble |
+| Fair tray | Dot | Ash | Maple |
+
+```text
+Use case: style-transfer for a shipped mobile game. Edit the supplied transparent farm atlas into a matching companion atlas for Rosie's County Fair. KEEP the original's sunny, tender golden-hour light from upper left, the rich soft edges and gouache brush detail of the baby duck and rabbit, big expressive chestnut eyes with catchlights, and the EXACT regular 3 x 3 square-grid layout on a fully transparent square canvas. REPLACE ALL nine objects with nine different friendly little woodland animal visitors from the same picture book, all full bodies, seated or standing in a gentle natural pose, alert and curious, turned slightly toward the viewer, smiling. Exactly ONE adorable character centered WITHIN EACH equal square cell, chest height consistent, silhouettes simple enough to work at 42px. Strict transparent margin of at least 8% on all four sides inside each cell. Keep tails, feet, ears INSIDE their respective cell. Each creature occupies 78–82% of its square. No scene, shadows on ground, floor, patch of grass, extra accessories, outlines around the cell, halos, lettering or dividers. Retain true transparent alpha everywhere beyond the nine animals.
+Top row, left to right: 1. A plump cinnamon-brown FIELD MOUSE with oversized rounded pink-lined ears, two tiny front paws held together and a fine curling tail; 2. a rusty red SQUIRREL with a thick swept plume tail and creamy chest gently holding a single acorn; 3. a round, pudgy green TORTOISE on four feet with a warm gold-and-olive domed patterned shell.
+Middle row, left to right: 4. a snowy grey baby BARN OWL, ivory heart-shaped face, huge chocolate eyes, two small wings tucked in; 5. a bright spring-green FROG with golden belly, pink cheeks and splayed front feet, friendly closed smile; 6. a small round HEDGEHOG with honey cream face, short warm chocolate spines and a round button nose pointing upward.
+Bottom row, left to right: 7. a warm caramel spotted baby DEER fawn lying with its long legs tucked under and ears up, no antlers; 8. a friendly graphite grey and white European BADGER cub with clear black eye stripes and short round ears, like a badger not a raccoon; 9. a copper-red baby FOX with black feet, big pointy ears and a white-tipped bushy tail curled around its front paws.
+Only nine tiny paintings, no text, all background and gutters fully transparent. Match the original watercolor children's book quality.
+```

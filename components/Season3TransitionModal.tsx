@@ -67,7 +67,7 @@ function Opening({ reduced, finale, onDone, receiptOnly, pending }: Omit<Props, 
 				<BodySm align="center">Still checking your Feast records. You can go ahead and see them next time.</BodySm>
 			)}
 			{!receiptOnly && (
-				<Body align="center">Pick the ripe Clover first. Every tickle helps the next crop grow.</Body>
+				<Body align="center">Pick the ripe Clover for Pip’s picnic. The first harvest covers all three Lunches, no tickles needed.</Body>
 			)}
 			<Button full size="lg" onPress={onDone} testID="farm-story-done">To the farm</Button>
 		</Sticker>

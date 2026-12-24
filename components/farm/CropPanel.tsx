@@ -4,15 +4,22 @@ import { Body, BodySm, Button, CardTitle, Glyph, HandLg, Label, Sticker, T } fro
 import { MOTION_SPRING, RADII, SPACE, TAP_MIN, WHIMSY } from "@/constants/theme";
 import { useMotionPolicy } from "@/hooks/useMotionPolicy";
 import type { Beat, Crop } from "@/utils/farm/model";
+import { farmClock, ticklesToFinish } from "@/utils/farm/picnic";
 import {
 	bedStage, CROP_NAMES, cropPlan, harvestPull, rhythmStep, RHYTHMS, swipeDirection, timeLeft,
 } from "@/utils/farm/rules";
 import { FarmArt, PRODUCE } from "./FarmArt";
 import { FarmChoice, farmStyles as shared, type PanelProps } from "./FarmControls";
 
-type Props = PanelProps & { crop: Crop; now: number; onDrag: (active: boolean) => void };
+type Props = PanelProps & {
+	crop: Crop; now: number; onDrag: (active: boolean) => void; openBed: (crop: Crop) => void; close: () => void;
+};
 const ARROWS = { left: "←", right: "→", up: "↑", down: "↓" } as const;
 const TAP_PULL = { left: [-44, 0], right: [44, 0], up: [0, -36], down: [0, 36] } as const;
+
+function lateCrop(tickles: number) {
+	return `This crop needs at least ${tickles} ${tickles === 1 ? "tickle" : "tickles"} to ripen before the season ends.`;
+}
 
 export function CropPanel(props: Props) {
 	const { farm, crop, now } = props;
@@ -24,26 +31,39 @@ export function CropPanel(props: Props) {
 				<FarmArt name="moonberry" size={110} />
 				<CardTitle align="center">The roots are asleep</CardTitle>
 				<Body align="center">Pick your first Clover to wake the Moonberry bed. Its roots stay here after every harvest.</Body>
+				<Button full testID="farm-other-bed" onPress={() => props.openBed("clover")}>Harvest Clover</Button>
 			</View>
 		);
 	}
 	if (!bed) return <Plant {...props} />;
 	const { amount } = cropPlan(farm, crop, bed.composted);
 	if (stage === "ready") return <Harvest {...props} amount={amount} />;
+	const other = crop === "clover" ? "moonberry" : "clover";
+	const otherStage = bedStage(farm, other, now);
+	const tickles = ticklesToFinish(farm, Date.parse(bed.ready_at));
+	const wait = timeLeft(Date.parse(bed.ready_at) - now);
 	return (
 		<View style={shared.center}>
-			<FarmArt name="sprouts" size={104} />
-			<CardTitle align="center">{`${timeLeft(Date.parse(bed.ready_at) - now)} until harvest`}</CardTitle>
-			<Body align="center">{`Each tickle takes 10 minutes off every growing bed. Your ${amount} ${PRODUCE[crop]} will wait for you.`}</Body>
-			<BodySm tone="secondary" align="center">{bed.composted ? "Growing with Compost" : "Grows even while you're away"}</BodySm>
+			<FarmArt name="sprouts" size={76} />
+			<CardTitle align="center">{tickles ? lateCrop(tickles)
+				: `Pick ${amount} ${PRODUCE[crop]} ${farmClock(bed.ready_at, now, farm.season_ends_at)}`}</CardTitle>
+			<HandLg align="center">{`${wait} ${tickles ? "of growth left" : "until harvest"}${bed.composted ? " · With Compost" : ""}`}</HandLg>
+			<BodySm align="center">Each tickle takes 10 minutes off every growing bed.{!tickles && " Your crops will wait for you."}</BodySm>
+			{(otherStage === "ready" || otherStage === "empty") && (
+				<Button full testID="farm-other-bed" variant="lilac" onPress={() => props.openBed(other)}>
+					{otherStage === "ready" ? `Harvest ${CROP_NAMES[other]}` : other === "clover" ? "Plant Clover too" : "Tend Moonberry too"}
+				</Button>
+			)}
+			<Button full testID="farm-return-home" onPress={props.close}>Back to the farm</Button>
 		</View>
 	);
 }
 
-function Plant({ farm, crop, busy, submit }: Props) {
+function Plant({ farm, crop, now, busy, submit }: Props) {
 	const [boost, setBoost] = useState(false);
 	const compost = boost && farm.stock.compost > 0;
 	const { minutes, amount } = cropPlan(farm, crop, compost);
+	const tickles = ticklesToFinish(farm, now + minutes * 60_000);
 	const clover = crop === "clover";
 	const verb = clover ? "Plant" : "Tend";
 	return (
@@ -64,6 +84,7 @@ function Plant({ farm, crop, busy, submit }: Props) {
 				{farm.stock.compost ? "Use 1 Compost" : "No Compost in stock"}
 			</FarmChoice>
 			<BodySm align="center">Compost saves 2 hours and adds {clover ? "1 Lunch" : "1 Moonberry"}.</BodySm>
+			{tickles > 0 && <BodySm align="center">{lateCrop(tickles)}</BodySm>}
 			<Button
 				full
 				disabled={busy || (clover && farm.stock.seeds < 1)}

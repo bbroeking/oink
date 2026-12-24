@@ -298,7 +298,7 @@ const ROSIES_FARM: SeasonTheme = {
 		{
 			g: "findClover",
 			title: "Grow on the farm",
-			line: "Harvest what's ready and tend the next bed. Tickling Rosie helps growing beds along. Your first six harvests per day and your County Fair entry earn Pass XP.",
+			line: "Choose a guest and grow their meal. Each tickle saves up to ten minutes. Serve a picnic to get a note in your guestbook. Your first six harvests per day and your County Fair entry earn Pass XP.",
 		},
 		{
 			g: "truffle",

@@ -21,6 +21,10 @@ CREATE TABLE public.season3_farms (
 	fair_day date,
 	fair_entries integer NOT NULL DEFAULT 0 CHECK (fair_entries BETWEEN 0 AND 7),
 	best_week integer NOT NULL DEFAULT 0 CHECK (best_week BETWEEN 0 AND 7),
+	fair_plan text NOT NULL DEFAULT 'clover' CHECK (fair_plan IN ('clover','moonberry','mixed')),
+	fair_last text,
+	fair_visits jsonb NOT NULL DEFAULT '{"pip":0,"hazel":0,"moss":0,"luna":0,"fern":0,"bramble":0,"dot":0,"ash":0,"maple":0}',
+	fair_bunting boolean NOT NULL DEFAULT false,
 	sharing boolean NOT NULL DEFAULT false,
 	decoration text NOT NULL DEFAULT 'none' CHECK (decoration IN ('none','ribbon','bunting','jam'))
 );
@@ -67,7 +71,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
 AS $$
 	SELECT jsonb_build_object(
 		'ribbon', f.best_week > 0,
-		'bunting', f.crates > 0 AND p_total >= 12,
+		'bunting', f.fair_bunting OR (f.crates > 0 AND p_total >= 12),
 		'jam', EXISTS (
 			SELECT FROM public.user_tier_claims c JOIN public.season_tiers t USING (season_id,tier,track)
 			WHERE c.user_id = f.user_id AND c.season_id = 'snout_season_3'
@@ -77,12 +81,32 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public._farm_heirlooms(public.season3_farms, integer) FROM PUBLIC, anon, authenticated;
 
+-- Each lane advances by its own number of completed visits. No timer
+-- changes the offer.
+CREATE FUNCTION public._farm_fair_offers(f public.season3_farms)
+RETURNS TABLE (lane text, guest text, lunches integer, berries integer)
+LANGUAGE sql IMMUTABLE SET search_path TO 'public'
+AS $$
+	SELECT lane, guests[1 + (
+		SELECT sum((f.fair_visits->>id)::integer) % 3 FROM unnest(guests) AS g(id)
+	)], lunches, berries
+	FROM (VALUES
+		('clover', ARRAY['pip','hazel','moss'], 3, 0),
+		('moonberry', ARRAY['luna','fern','bramble'], 0, 5),
+		('mixed', ARRAY['dot','ash','maple'], 2, 1)
+	) AS offers(lane,guests,lunches,berries);
+$$;
+REVOKE ALL ON FUNCTION public._farm_fair_offers(public.season3_farms) FROM PUBLIC, anon, authenticated;
+
 CREATE FUNCTION public._farm_snapshot(p_user uuid)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
 AS $$
-	WITH clock AS (SELECT (now() AT TIME ZONE 'UTC')::date AS today)
+	WITH clock AS (
+		SELECT (now() AT TIME ZONE 'UTC')::date AS today, ends_at
+		FROM public.seasons WHERE id = 'snout_season_3'
+	)
 	SELECT jsonb_build_object(
-		'season_id', 'snout_season_3', 'server_now', now(), 'revision', f.revision,
+		'season_id', 'snout_season_3', 'server_now', now(), 'season_ends_at', clock.ends_at, 'revision', f.revision,
 		'stock', jsonb_build_object('seeds', f.seeds, 'compost', f.compost, 'clover', f.clover, 'moonberry', f.moonberry),
 		'harvests', f.harvests,
 		'harvests_today', CASE WHEN f.harvest_day = today THEN f.harvests_today ELSE 0 END,
@@ -98,6 +122,10 @@ AS $$
 		'fair', jsonb_build_object('today', COALESCE(f.fair_day = today, false), 'best', f.best_week,
 			'entries', CASE WHEN date_trunc('week', f.fair_day::timestamp) = date_trunc('week', today::timestamp)
 				THEN f.fair_entries ELSE 0 END),
+		'guestbook', jsonb_build_object('plan', f.fair_plan, 'last', f.fair_last, 'visits', f.fair_visits,
+			'offers', (SELECT jsonb_object_agg(lane, guest) FROM public._farm_fair_offers(f)),
+			'reopens_at', CASE WHEN f.fair_day = today AND ((today + 1)::timestamp AT TIME ZONE 'UTC') < clock.ends_at
+				THEN to_char((today + 1)::timestamp, 'YYYY-MM-DD"T"00:00:00"Z"') END),
 		'sharing', f.sharing, 'decoration', f.decoration, 'heirlooms', public._farm_heirlooms(f, v.crates)
 	)
 	FROM public.season3_farms f CROSS JOIN public.season3_valley v CROSS JOIN clock
@@ -208,6 +236,63 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public._farm_improve(public.season3_farms,text) FROM PUBLIC, anon, authenticated;
 
+CREATE FUNCTION public._farm_fair(f public.season3_farms, intent text, args jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $$
+DECLARE
+	today date := (now() AT TIME ZONE 'UTC')::date;
+	offer record;
+	entries integer;
+	visits integer;
+	guestbook jsonb;
+	reward text;
+	title text;
+BEGIN
+	IF intent = 'enter' AND args = '{}'::jsonb THEN
+		SELECT * INTO offer FROM public._farm_fair_offers(f) WHERE lane = 'mixed';
+	ELSE
+		IF jsonb_typeof(args->'guest') IS DISTINCT FROM 'string' OR args - 'guest' <> '{}'::jsonb THEN
+			RETURN jsonb_build_object('reason','invalid_args');
+		END IF;
+		SELECT * INTO offer FROM public._farm_fair_offers(f) WHERE guest = args->>'guest';
+	END IF;
+	IF NOT FOUND THEN RETURN jsonb_build_object('reason','invalid_guest'); END IF;
+	IF intent = 'plan' THEN
+		IF f.fair_day = today AND NOT EXISTS (
+			SELECT FROM public.seasons WHERE id = 'snout_season_3'
+				AND ((today + 1)::timestamp AT TIME ZONE 'UTC') < ends_at
+		) THEN RETURN jsonb_build_object('reason','fair_finished'); END IF;
+		UPDATE public.season3_farms SET fair_plan = offer.lane WHERE user_id = f.user_id;
+		RETURN jsonb_build_object('guest',offer.guest);
+	END IF;
+	IF f.fair_day = today THEN RETURN jsonb_build_object('reason','entered'); END IF;
+	IF f.clover < offer.lunches OR f.moonberry < offer.berries THEN
+		RETURN jsonb_build_object('reason','short_stock');
+	END IF;
+	entries := CASE WHEN date_trunc('week', f.fair_day::timestamp) = date_trunc('week', today::timestamp)
+		THEN f.fair_entries + 1 ELSE 1 END;
+	visits := (f.fair_visits->>offer.guest)::integer + 1;
+	guestbook := jsonb_set(f.fair_visits, ARRAY[offer.guest], to_jsonb(visits));
+	UPDATE public.season3_farms SET clover = clover - offer.lunches, moonberry = moonberry - offer.berries,
+		fair_day = today, fair_entries = entries, best_week = greatest(best_week,entries),
+		fair_plan = CASE offer.lane WHEN 'clover' THEN 'moonberry' WHEN 'moonberry' THEN 'mixed' ELSE 'clover' END,
+		fair_last = offer.guest, fair_visits = guestbook
+	WHERE user_id = f.user_id;
+	SELECT CASE
+		WHEN min(value::integer) >= 5 THEN 'keeper_of_the_guestbook'
+		WHEN count(*) FILTER (WHERE value::integer > 0) = 9 THEN 'friend_of_the_valley'
+		WHEN count(*) FILTER (WHERE value::integer > 0) >= 3 THEN 'fair_host'
+	END INTO reward FROM jsonb_each_text(guestbook);
+	IF reward IS NOT NULL THEN
+		INSERT INTO public.user_titles (user_id,title_id) VALUES (f.user_id,reward)
+		ON CONFLICT (user_id,title_id) DO NOTHING RETURNING title_id INTO title;
+	END IF;
+	PERFORM public.grant_season_xp(f.user_id,5);
+	RETURN jsonb_build_object('guest',offer.guest,'visits',visits,'entries',entries,'xp',5,'title',title);
+END;
+$$;
+REVOKE ALL ON FUNCTION public._farm_fair(public.season3_farms,text,jsonb) FROM PUBLIC, anon, authenticated;
+
 CREATE FUNCTION public._farm_valley(f public.season3_farms, intent text, args jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
 AS $$
@@ -216,20 +301,9 @@ DECLARE
 	item text := args->>'item';
 	today date := (now() AT TIME ZONE 'UTC')::date;
 	given integer := CASE WHEN f.crate_day = today THEN f.crates_today ELSE 0 END;
-	entries integer;
 	total integer;
 BEGIN
-	IF intent = 'enter' THEN
-		IF f.fair_day = today THEN RETURN jsonb_build_object('reason','entered'); END IF;
-		IF f.clover < 2 OR f.moonberry < 1 THEN RETURN jsonb_build_object('reason','short_stock'); END IF;
-		entries := CASE WHEN date_trunc('week', f.fair_day::timestamp) = date_trunc('week', today::timestamp)
-			THEN f.fair_entries + 1 ELSE 1 END;
-		UPDATE public.season3_farms SET clover = clover - 2, moonberry = moonberry - 1,
-			fair_day = today, fair_entries = entries, best_week = greatest(best_week,entries)
-		WHERE user_id = f.user_id;
-		PERFORM public.grant_season_xp(f.user_id,5);
-		RETURN jsonb_build_object('entries',entries,'xp',5);
-	ELSIF intent = 'decorate' THEN
+	IF intent = 'decorate' THEN
 		SELECT crates INTO total FROM public.season3_valley WHERE singleton;
 		IF item IS NULL OR (item <> 'none' AND
 			(public._farm_heirlooms(f,total)->item) IS DISTINCT FROM 'true'::jsonb)
@@ -238,10 +312,27 @@ BEGIN
 		RETURN jsonb_build_object('item',item);
 	END IF;
 
+	IF intent = 'supply' AND (jsonb_typeof(args->'crop') IS DISTINCT FROM 'string' OR args - 'crop' <> '{}'::jsonb) THEN
+		RETURN jsonb_build_object('reason','invalid_args');
+	END IF;
 	IF kind IS NULL OR kind NOT IN ('clover','moonberry') THEN RETURN jsonb_build_object('reason','invalid_crop'); END IF;
-	IF given >= 3 THEN RETURN jsonb_build_object('reason','daily_limit'); END IF;
+	IF intent = 'supply' THEN
+		SELECT crates INTO total FROM public.season3_valley WHERE singleton;
+		IF total < 72 THEN RETURN jsonb_build_object('reason','locked'); END IF;
+		IF f.crates > 0 OR f.fair_bunting THEN RETURN jsonb_build_object('reason','owned'); END IF;
+	ELSIF given >= 3 THEN
+		RETURN jsonb_build_object('reason','daily_limit');
+	END IF;
 	IF (CASE WHEN kind = 'clover' THEN f.clover ELSE f.moonberry END) < 3 THEN
 		RETURN jsonb_build_object('reason','short_stock');
+	END IF;
+	IF intent = 'supply' THEN
+		UPDATE public.season3_farms SET
+			clover = clover - CASE WHEN kind = 'clover' THEN 3 ELSE 0 END,
+			moonberry = moonberry - CASE WHEN kind = 'moonberry' THEN 3 ELSE 0 END,
+			fair_bunting = true
+		WHERE user_id = f.user_id;
+		RETURN jsonb_build_object('crop',kind,'item','bunting');
 	END IF;
 	-- The conditional update locks the one remaining crate across players.
 	-- A losing request returns before the debit and never consumes a daily slot.
@@ -296,7 +387,9 @@ BEGIN
 			UPDATE public.season3_farms SET sharing = (p_args->>'enabled')::boolean WHERE user_id = pig;
 			result := jsonb_build_object('sharing',p_args->'enabled');
 		END IF;
-	ELSIF p_action IN ('contribute','enter','decorate') THEN
+	ELSIF p_action IN ('plan','enter') THEN
+		result := public._farm_fair(f,p_action,p_args);
+	ELSIF p_action IN ('contribute','decorate','supply') THEN
 		result := public._farm_valley(f,p_action,p_args);
 	ELSE
 		result := jsonb_build_object('reason','invalid_action');

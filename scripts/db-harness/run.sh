@@ -362,6 +362,8 @@ cat scripts/db-harness/00_stub.sql "${CHAIN[@]}" "$@" \
 		<(sed -n '/^CREATE OR REPLACE FUNCTION public.update_home_tickle(/,/^\$\$;$/p; /^REVOKE .*public.update_home_tickle(/p; /^GRANT .*public.update_home_tickle(/p' supabase/migrations/20260803000000_rewarded_ads.sql) \
 		supabase/migrations/20261224020000_season_3_farm.sql \
 		scripts/db-harness/D1_season_3_farm_smoke.sql \
+		scripts/db-harness/D3_season_3_guestbook_smoke.sql \
+		scripts/db-harness/D4_season_3_calendar_smoke.sql \
 		scripts/db-harness/D2_season_3_concurrency_smoke.sql \
 	| docker exec -i "$NAME" psql -U postgres -v ON_ERROR_STOP=1 > /tmp/db-harness.out 2>&1 \
 	|| { echo "HARNESS FAILED — tail of /tmp/db-harness.out:"; tail -25 /tmp/db-harness.out; exit 1; }

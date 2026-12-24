@@ -73,7 +73,9 @@ Anchors for the codebase's architectural vocabulary. Started during the architec
 - **Tickle-to-Grow** — a successful manual tickle at Home brings every growing bed closer to harvest. Ready beds keep their crops and an empty bed stores no time.
 - **Welcome-back basket** — Compost set aside while a pig is away. It fills up to a limit and waits until gathered.
 - **Valley Project** — a shared improvement funded with crates of harvested produce. A crate is a contribution to the whole herd, separate from the truffles found on a Dig.
-- **County Fair** — a weekly personal ribbon earned by entering homegrown produce on different days. A pig keeps its best ribbon when the week turns.
+- **County Fair** — a daily picnic made with homegrown produce. The first picnic each week earns a blue ribbon. Three earn silver and five earn gold. Each pig keeps its best ribbon.
+- **Fair guest** — a woodland visitor with a favorite meal. Players can change the invitation or let the guest wait. Hosting the picnic brings the guest into the yard.
+- **Guestbook** — the farm’s private record of [[County Fair]] visits. Each [[Fair guest]] leaves a new note on their first five visits. A new week starts a fresh ribbon count and keeps every signature.
 - **Farm heirloom** — a decoration earned through a Fair entry, shared project or Season 3 pass claim. A pig chooses what to display and whether friends can visit.
 - **Material** — a non-headline resource Rosie can bring Home and spend on lasting farm, [[Tool]], or [[Pack]] improvements. A Material supports progression but never replaces a named [[Find]] as the emotional return payoff.
 - **Provision** — a harvested or prepared farm output placed in Rosie's [[Bag]] for one Adventure. It is consumed by the trip and changes what Rosie can safely do or how long she can remain away.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-24T02:50:45.742Z",
+  "updatedAt": "2026-12-24T18:05:04.852Z",
   "items": [
     {
       "id": "sounder-capacity-eight",
@@ -960,6 +960,24 @@
       ],
       "status": "queued",
       "queuedAt": "2026-12-24T02:50:45.741Z",
+      "build": null,
+      "releaseVersion": null,
+      "releasedAt": null,
+      "notifiedAt": null
+    },
+    {
+      "id": "season-3-fair-guestbook",
+      "title": "Check return visits to the County Fair",
+      "summary": "Players grow lunch for a guest and get a signed note. Their guestbook lasts across Fair weeks.",
+      "owner": "Brian",
+      "checks": [
+        "Confirm a fresh account can feed Pip without tickles and replant for Luna",
+        "Check one meal per UTC day, late bunting, and permanent earned titles",
+        "Compare first harvest, first picnic and repeat picnic counts without reading player identities",
+        "Test the chosen guest and returning notes on a second device"
+      ],
+      "status": "queued",
+      "queuedAt": "2026-12-24T18:05:04.851Z",
       "build": null,
       "releaseVersion": null,
       "releasedAt": null,

@@ -118,13 +118,24 @@ export function useFarm(userId: string | null, focused: boolean, refreshBank?: (
 	// An installed but inactive season needs only an occasional launch check.
 	// Never poll an unknown RPC, a hidden tab or a background app.
 	const interval = active ? 60_000 : state.inactive ? 300_000 : 0;
+	const boundary = state.farm?.guestbook?.reopens_at ?? state.farm?.season_ends_at;
+	const checkFairAt = boundary && state.farm
+		? state.receivedAt + Date.parse(boundary) - Date.parse(state.farm.server_now) : 0;
 	useEffect(() => {
 		if (!focused || !interval) return;
-		const timer = setInterval(() => {
-			if (AppState.currentState === "active") void session.refresh();
-		}, interval);
-		return () => clearInterval(timer);
-	}, [session, focused, interval]);
+		// Confirm the next Fair opening or season close with the server.
+		// A failed read goes back to the normal cadence.
+		let timer: ReturnType<typeof setTimeout>;
+		function schedule() {
+			const untilFair = checkFairAt - Date.now();
+			timer = setTimeout(() => {
+				if (AppState.currentState === "active") void session.refresh();
+				schedule();
+			}, untilFair > 0 ? Math.min(untilFair, interval) : interval);
+		}
+		schedule();
+		return () => clearTimeout(timer);
+	}, [session, focused, interval, checkFairAt]);
 	return { ...state, refresh: session.refresh, act: session.act, onTickle: session.onTickle };
 }
 export type FarmController = ReturnType<typeof useFarm>;

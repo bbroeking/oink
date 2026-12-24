@@ -16,7 +16,10 @@ VALUES
 	('orchard_keeper', 'Orchard Keeper', 'pre', 'Tended the orchard from blossom to harvest.', 'season', false, 520),
 	('of_rosie''s_farm', 'Of Rosie''s Farm', 'post', 'Brought in the harvest with Rosie.', 'season', false, 521),
 	('feast_companion', 'Feast Companion', 'pre', 'Shared in The Feast.', 'season', false, 522),
-	('feast_finisher', 'Feast Finisher', 'pre', 'Finished the season pass during The Feast.', 'season', false, 523)
+	('feast_finisher', 'Feast Finisher', 'pre', 'Finished the season pass during The Feast.', 'season', false, 523),
+	('fair_host', 'Fair Host', 'pre', 'Welcomed three different guests at the County Fair.', 'season', false, 524),
+	('friend_of_the_valley', 'Friend of the Valley', 'pre', 'Welcomed every County Fair guest.', 'season', false, 525),
+	('keeper_of_the_guestbook', 'Keeper of the Guestbook', 'pre', 'Welcomed every County Fair guest five times.', 'season', false, 526)
 ON CONFLICT (id) DO NOTHING;
 
 -- Each free tier has a reward. Premium heirlooms are existing Barn furnishings
@@ -65,12 +68,14 @@ CREATE POLICY season3_tiers_anon ON public.season_tiers AS RESTRICTIVE FOR SELEC
 -- to its owner if the season is rolled back.
 CREATE POLICY season3_titles_dark ON public.titles AS RESTRICTIVE FOR SELECT TO authenticated
 	USING (
-		id NOT IN ('farmhand', 'of_the_red_barn', 'orchard_keeper', 'of_rosie''s_farm', 'feast_companion', 'feast_finisher')
+		id NOT IN ('farmhand', 'of_the_red_barn', 'orchard_keeper', 'of_rosie''s_farm', 'feast_companion', 'feast_finisher',
+			'fair_host', 'friend_of_the_valley', 'keeper_of_the_guestbook')
 		OR public._season3_flipped()
 		OR EXISTS (SELECT 1 FROM public.user_titles u WHERE u.title_id = titles.id AND u.user_id = auth.uid())
 	);
 CREATE POLICY season3_titles_anon ON public.titles AS RESTRICTIVE FOR SELECT TO anon
-	USING (id NOT IN ('farmhand', 'of_the_red_barn', 'orchard_keeper', 'of_rosie''s_farm', 'feast_companion', 'feast_finisher'));
+	USING (id NOT IN ('farmhand', 'of_the_red_barn', 'orchard_keeper', 'of_rosie''s_farm', 'feast_companion', 'feast_finisher',
+		'fair_host', 'friend_of_the_valley', 'keeper_of_the_guestbook'));
 
 CREATE OR REPLACE FUNCTION public.active_season()
 RETURNS public.seasons

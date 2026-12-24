@@ -1,4 +1,4 @@
-import React, { useEffect, useState, type ReactNode } from "react";
+import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Image, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import {
@@ -6,16 +6,20 @@ import {
 } from "@/components/ui";
 import { Season3TransitionModal } from "@/components/Season3TransitionModal";
 import { BarnStructure, BARN_STRUCTURE_SIZE } from "@/components/BarnStructure";
+import { MOUND_W } from "@/components/BuriedMound";
 import { POPUP_PRIORITIES } from "@/constants/popupPriorities";
-import { ART_SIZE, CHROME_TYPE_CAP, RADII, SPACE, TAP_MIN, TILT } from "@/constants/theme";
+import { ART_SIZE, CHROME_TYPE_CAP, MOTION_SPRING, PAGE_PAD, RADII, SPACE, TAP_MIN, TILT } from "@/constants/theme";
 import type { FarmController } from "@/hooks/useFarm";
 import { useMotionPolicy } from "@/hooks/useMotionPolicy";
 import { useSeason3Opening } from "@/hooks/useSeason3Opening";
 import { CROPS, type Crop, type Farm } from "@/utils/farm/model";
+import { guestName } from "@/utils/farm/picnic";
 import { basketAt, bedStage, CROP_NAMES, farmTime, timeLeft } from "@/utils/farm/rules";
 import { FarmArt, FARMYARD, FarmResidents, type FarmPicture } from "./farm/FarmArt";
 import { type Page } from "./farm/FarmControls";
 import { FarmSheet } from "./farm/FarmSheet";
+import { FairGuest } from "./farm/FairGuest";
+import { PicnicSign } from "./farm/Picnic";
 
 const SOIL = require("../assets/images/farm/bed.png");
 const BED_X = { clover: 0.18, moonberry: 0.495 } as const;
@@ -28,6 +32,7 @@ interface Props {
 	overlay?: ReactNode;
 	enterBarn?: () => void;
 	equippedScenery?: boolean;
+	buriedTruffle?: boolean;
 }
 
 export function FarmHomeScene(props: Props) {
@@ -38,7 +43,7 @@ export function FarmHomeScene(props: Props) {
 
 // Paint and hit areas use the same measured yard. The tab bar, safe insets,
 // and the dimensions of an equipped hat never enter the crop coordinates.
-function LiveFarm({ userId, controller, focused, farm, pig, overlay, enterBarn, equippedScenery }: Props & { farm: Farm }) {
+function LiveFarm({ userId, controller, focused, farm, pig, overlay, enterBarn, equippedScenery, buriedTruffle }: Props & { farm: Farm }) {
 	const window = useWindowDimensions();
 	const [size, setSize] = useState({ width: window.width, height: window.height });
 	const [page, go] = useState<Page | null>(null);
@@ -61,6 +66,8 @@ function LiveFarm({ userId, controller, focused, farm, pig, overlay, enterBarn, 
 	const tagLift = Math.min(picture * 0.24, Math.max(0, picture * 0.28 + 174 - (h - ground)));
 	const pigSize = Math.min(w * 0.55, h * 0.32);
 	const ready = basketAt(farm, now);
+	const guestSize = Math.min(w * 0.18, h * 0.125);
+	const guest = farm.guestbook?.last;
 	const close = () => { slot.release(); go(null); };
 	const pass = () => releasePopupThenNavigate({
 		release: slot.release, clear: () => go(null), navigate: () => router.push({ pathname: "/(tabs)/season", params: { panel: "pass" } }),
@@ -111,6 +118,11 @@ function LiveFarm({ userId, controller, focused, farm, pig, overlay, enterBarn, 
 				/>
 			))}
 			<FarmResidents farm={farm} w={w} h={h} />
+			{guest && <Pressable onPress={() => go(guest)} testID={`farm-guest-${guest}`} accessibilityRole="button"
+				accessibilityLabel={`Read ${guestName(guest)}’s notes`} style={{ position: "absolute",
+				left: w * 0.1 - guestSize / 2, top: h * (h < 690 ? 0.47 : 0.435) - guestSize / 2 }}>
+				<FairGuest guest={guest} size={guestSize} />
+			</Pressable>}
 			<View
 				pointerEvents="box-none"
 				style={[styles.pig, {
@@ -125,6 +137,7 @@ function LiveFarm({ userId, controller, focused, farm, pig, overlay, enterBarn, 
 			{CROPS.map((crop) => (
 				<Field
 					key={crop} crop={crop} farm={farm} now={now} size={picture} tagLift={tagLift}
+					growthPulse={controller.growthPulse}
 					x={w * BED_X[crop]} y={ground} open={() => go(crop)}
 				/>
 			))}
@@ -136,7 +149,12 @@ function LiveFarm({ userId, controller, focused, farm, pig, overlay, enterBarn, 
 				label={ready ? (tagLift > 0 ? `+${ready}` : `+${ready} Compost`) : "Basket"}
 				open={() => go("basket")}
 			/>
-			<View style={[styles.bookAnchor, { bottom: Math.min(34, h * 0.049) }]} pointerEvents="box-none">
+			<View style={[
+				farm.guestbook ? styles.guide : styles.bookAnchor,
+				!!farm.guestbook && buriedTruffle && styles.besideMound,
+				{ bottom: Math.min(34, h * 0.049) },
+			]} pointerEvents="box-none">
+				{farm.guestbook && <PicnicSign farm={farm} now={now} book={farm.guestbook} go={go} besideMound={buriedTruffle} />}
 				<Sticker
 					testID="farm-book"
 					onPress={() => go("book")}
@@ -145,12 +163,13 @@ function LiveFarm({ userId, controller, focused, farm, pig, overlay, enterBarn, 
 					accessibilityRole="button"
 					color="paper"
 					rotate={TILT.reveal}
-					style={[styles.book, tagLift > 0 && styles.compactBook]}
+					style={[styles.book, tagLift > 0 && styles.compactBook, !!farm.guestbook && styles.bookTab]}
 					radius={RADII.md}
 				>
-					<Tape style={styles.tape} />
+					{!farm.guestbook && <Tape style={styles.tape} />}
 					<Glyph name="clipboard" size={26} />
-					<CardTitle maxFontSizeMultiplier={CHROME_TYPE_CAP}>Farm book</CardTitle>
+					{farm.guestbook ? <Label maxFontSizeMultiplier={CHROME_TYPE_CAP}>Book</Label>
+						: <CardTitle maxFontSizeMultiplier={CHROME_TYPE_CAP}>Farm book</CardTitle>}
 				</Sticker>
 			</View>
 			<FarmSheet
@@ -163,8 +182,9 @@ function LiveFarm({ userId, controller, focused, farm, pig, overlay, enterBarn, 
 	);
 }
 
-function Field({ crop, farm, now, x, y, size, tagLift, open }: {
+function Field({ crop, farm, now, x, y, size, tagLift, open, growthPulse }: {
 	crop: Crop; farm: Farm; now: number; x: number; y: number; size: number; tagLift: number; open: () => void;
+	growthPulse: number;
 }) {
 	const stage = bedStage(farm, crop, now);
 	const name = CROP_NAMES[crop];
@@ -177,13 +197,15 @@ function Field({ crop, farm, now, x, y, size, tagLift, open }: {
 			x={x} y={y} size={size} tagLift={tagLift} open={open} label={label} ready={stage === "ready"}
 			testID={`farm-${crop}`} accessibilityLabel={`${name}, ${label} ${hint}`.trim()}
 			picture={stage === "ready" ? crop : stage === "growing" ? "sprouts" : undefined}
+			growthPulse={growthPulse}
 			locked={stage === "locked"}
 		/>
 	);
 }
 
-function Plot({ testID, x, y, size, tagLift, picture, ready, locked, label, accessibilityLabel, open }: {
+function Plot({ testID, x, y, size, tagLift, picture, ready, locked, label, accessibilityLabel, open, growthPulse }: {
 	testID: string; x: number; y: number; size: number; tagLift: number; picture?: FarmPicture;
+	growthPulse?: number;
 	ready: boolean; locked?: boolean; label: string; accessibilityLabel: string; open: () => void;
 }) {
 	return (
@@ -194,7 +216,9 @@ function Plot({ testID, x, y, size, tagLift, picture, ready, locked, label, acce
 			{({ pressed }) => (
 				<View pointerEvents="none" style={[styles.plot, pressed && styles.pressed]}>
 					<View style={{ height: size * 0.9, alignItems: "center", justifyContent: "center" }}>
-						{picture ? <FarmArt name={picture} size={size} /> : locked ? <Glyph name="lock" size={38} /> : <FarmArt name="seeds" size={32} />}
+						{picture === "sprouts" ? <Sprouts size={size} revision={growthPulse ?? 0} />
+							: picture ? <FarmArt name={picture} size={size} />
+							: locked ? <Glyph name="lock" size={38} /> : <FarmArt name="seeds" size={32} />}
 					</View>
 					<Sticker color={ready ? "sun" : "paper"} shadow="sm" radius={RADII.sm} rotate={ready ? TILT.reveal : -TILT.card}
 						style={[styles.tag, { top: -tagLift }]}>
@@ -203,6 +227,32 @@ function Plot({ testID, x, y, size, tagLift, picture, ready, locked, label, acce
 				</View>
 			)}
 		</Pressable>
+	);
+}
+
+function Sprouts({ size, revision }: { size: number; revision: number }) {
+	const { allowDecorativeMotion } = useMotionPolicy();
+	// A new bed must not replay a tickle from the previous crop.
+	const previous = useRef(revision);
+	const [sway] = useState(() => new Animated.Value(0));
+	useEffect(() => {
+		const changed = previous.current !== revision;
+		previous.current = revision;
+		if (!allowDecorativeMotion || !changed) {
+			sway.setValue(0);
+			return;
+		}
+		sway.setValue(1);
+		const settle = Animated.spring(sway, { ...MOTION_SPRING.overshoot, toValue: 0, useNativeDriver: true });
+		settle.start();
+		return () => settle.stop();
+	}, [allowDecorativeMotion, revision, sway]);
+	return (
+		<Animated.View style={{ transformOrigin: "center bottom", transform: [
+			{ rotate: sway.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "8deg"] }) },
+		] }}>
+			<FarmArt name="sprouts" size={size} />
+		</Animated.View>
 	);
 }
 
@@ -233,6 +283,9 @@ const styles = StyleSheet.create({
 	tag: { paddingHorizontal: SPACE.sm, paddingVertical: SPACE.xs, alignItems: "center" },
 	pressed: { transform: [{ scale: 0.95 }] },
 	bookAnchor: { position: "absolute", left: "24%", right: "24%", alignItems: "center" },
+	guide: { position: "absolute", left: "4%", right: 104, flexDirection: "row", alignItems: "center", gap: SPACE.md },
+	besideMound: { left: PAGE_PAD, marginLeft: MOUND_W, paddingLeft: SPACE.md, right: 98, gap: SPACE.sm },
+	bookTab: { flexDirection: "column", gap: 0, minWidth: TAP_MIN, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm },
 	book: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: SPACE.sm,
 		paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, minHeight: TAP_MIN },
 	compactBook: { gap: SPACE.xs, paddingHorizontal: SPACE.sm },

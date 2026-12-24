@@ -5,13 +5,16 @@ import { RADII, SPACE, TILT, WHIMSY } from "@/constants/theme";
 import { useMotionPolicy } from "@/hooks/useMotionPolicy";
 import type { FarmController } from "@/hooks/useFarm";
 import type { Farm, FarmIntent } from "@/utils/farm/model";
+import { guestName, remainingPicnics } from "@/utils/farm/picnic";
 import type { FarmFeedback } from "@/utils/farm/receipt";
 import { basketAt, nextProject, ribbonFor } from "@/utils/farm/rules";
-import { FarmLink, FarmStock, farmStyles as shared, PAGES, type Page } from "./FarmControls";
+import { FarmLink, FarmStock, farmStyles as shared, isGuestPage, PAGES, type Page } from "./FarmControls";
 import { ProjectsPanel, FairPanel, HeirloomsPanel } from "./ValleyPanels";
 import { NeighborsPanel } from "./NeighborsPanel";
 import { CropPanel } from "./CropPanel";
 import { BasketPanel, YardPanel } from "./FarmyardPanels";
+import { CropGoal, GuestList, PicnicPanel, PicnicSign } from "./Picnic";
+import { Guestbook, GuestPage } from "./Guestbook";
 
 interface Props {
 	farm: Farm;
@@ -39,7 +42,8 @@ export function FarmSheet({ controller, farm, now, visible, page, go, close, rep
 		clearFeedback();
 		const request = latest.current;
 		const result = await act(intent);
-		if (request === latest.current) setFeedback(result);
+		if (request !== latest.current) return false;
+		setFeedback(result);
 		return !!result?.ok;
 	}, [act, clearFeedback]);
 
@@ -53,13 +57,20 @@ export function FarmSheet({ controller, farm, now, visible, page, go, close, rep
 	};
 	const props = { farm, busy, submit };
 	const project = nextProject(farm.valley.total);
+	const remaining = remainingPicnics(farm);
+	// Start at the receipt after gathering, planting or serving, even when
+	// large text pushed the action to the bottom of a long sheet.
+	const contentKey = page === "clover" || page === "moonberry"
+		? `${page}-${farm.beds[page]?.planted_at ?? "empty"}`
+		: page === "fair" && farm.fair.today ? "served" : page ?? "closed";
+	const back = page && isGuestPage(page) ? "guestbook" : page === "guests" || page === "guestbook" ? "fair" : "book";
 	return (
 		<AdaptiveModalScaffold
 			sheet
 			visible={visible}
 			showCloseButton
 			dismissOnBackdrop
-			contentKey={page ?? "closed"}
+			contentKey={contentKey}
 			animationType={reduceMotion ? "none" : "slide"}
 			closeLabel="Close farm book"
 			onRequestClose={dismiss}
@@ -69,9 +80,13 @@ export function FarmSheet({ controller, farm, now, visible, page, go, close, rep
 			closeRowContent={page && (
 				<View style={styles.rail}>
 					{page !== "book" && (
-						<Button testID="farm-back" size="xs" variant="lilac" onPress={() => change("book")}>Farm book</Button>
+						<Button testID="farm-back" size="xs" variant="lilac" onPress={() => change(back)}>
+							{back === "fair" ? "Fair" : PAGES[back]}
+						</Button>
 					)}
-					<CardTitle accessibilityRole="header" style={styles.heading}>{PAGES[page]}</CardTitle>
+					<CardTitle accessibilityRole="header" style={styles.heading}>
+						{isGuestPage(page) ? guestName(page) : PAGES[page]}
+					</CardTitle>
 				</View>
 			)}
 		>
@@ -86,17 +101,27 @@ export function FarmSheet({ controller, farm, now, visible, page, go, close, rep
 							<HandLg accessibilityLiveRegion="polite" align="center">{feedback.message}</HandLg>
 						</Sticker>
 					)}
-					{page !== "friends" && page !== "heirlooms" && <FarmStock stock={farm.stock} />}
+					{page !== "friends" && page !== "heirlooms" && page !== "guestbook" && !isGuestPage(page)
+						&& <FarmStock stock={farm.stock} />}
+					{farm.guestbook && (page === "clover" || page === "moonberry") &&
+						<CropGoal farm={farm} book={farm.guestbook} now={now} go={change} crop={page} />}
 					{(page === "clover" || page === "moonberry") &&
-						<CropPanel {...props} crop={page} now={now} onDrag={setDragging} />}
+						<CropPanel key={page} {...props} crop={page} now={now} onDrag={setDragging} openBed={change} close={dismiss} />}
 					{page === "basket" && <BasketPanel {...props} now={now} />}
 					{page === "yard" && <YardPanel {...props} />}
-					{page === "projects" && <ProjectsPanel {...props} />}
-					{page === "fair" && <FairPanel {...props} />}
+					{page === "projects" && <ProjectsPanel {...props} go={change} />}
+					{page === "fair" && (farm.guestbook
+						? <PicnicPanel {...props} book={farm.guestbook} now={now} go={change} />
+						: <FairPanel {...props} />)}
+					{page === "guests" && farm.guestbook &&
+						<GuestList {...props} book={farm.guestbook} now={now} go={change} />}
+					{page === "guestbook" && farm.guestbook && <Guestbook book={farm.guestbook} go={change} remaining={remaining} />}
+					{isGuestPage(page) && farm.guestbook && <GuestPage guest={page} book={farm.guestbook} go={change} remaining={remaining} />}
 					{page === "friends" && <NeighborsPanel {...props} onVisit={clearFeedback} />}
 					{page === "heirlooms" && <HeirloomsPanel {...props} />}
 					{page === "book" && (
 						<View style={shared.stack}>
+							{farm.guestbook && <PicnicSign farm={farm} book={farm.guestbook} now={now} go={change} inBook />}
 							<FarmLink
 								picture="duckling" title={PAGES.yard} note="Spend your harvest on help around the farm."
 								onPress={() => change("yard")} testID="farm-open-yard"
@@ -110,11 +135,11 @@ export function FarmSheet({ controller, farm, now, visible, page, go, close, rep
 								note={project ? `${project.name} · ${farm.valley.total} of ${project.goal} crates` : "Every project is finished!"}
 								onPress={() => change("projects")} testID="farm-open-projects"
 							/>
-							<FarmLink
+							{!farm.guestbook && <FarmLink
 								picture="ribbon" ribbon={ribbonFor(farm.fair.entries)} title={PAGES.fair}
 								note={farm.fair.today ? "Entered today" : "Bring 2 Lunches and 1 Moonberry."}
 								onPress={() => change("fair")} testID="farm-open-fair"
-							/>
+							/>}
 							<FarmLink
 								picture="rabbit" title={PAGES.friends} note={farm.sharing ? "Your gate is open to friends." : "Your farm is private."}
 								onPress={() => change("friends")} testID="farm-open-friends"

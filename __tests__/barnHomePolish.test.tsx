@@ -112,6 +112,19 @@ describe("The Barn button (B-01, B-02)", () => {
 });
 
 describe("The buried mound (B-07, B-08)", () => {
+	test("the short farm tag keeps the full spoken amount and opens the same sheet", () => {
+		const onPress = jest.fn();
+		const renderer = render(<BuriedMound compact remaining={50} onPress={onPress} />);
+		const button = (label: string) => renderer.root.find((node) =>
+			node.props.accessibilityLabel === label && typeof node.props.onPress === "function");
+		act(() => button("Your buried truffle").props.onPress());
+		const tag = button("50 snouts buried");
+		expect(tag.findAllByType(Text).map((node) => node.props.children)).toEqual(["50 left", "check ›"]);
+		act(() => tag.props.onPress());
+		expect(onPress).toHaveBeenCalledTimes(1);
+		act(() => renderer.unmount());
+	});
+
 	test("the mound keeps a 44pt touch frame without growing", () => {
 		const renderer = render(<BuriedMound remaining={50} onPress={jest.fn()} />);
 		const mound = renderer.root.find(

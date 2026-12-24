@@ -818,6 +818,7 @@ describe("the season's fiction, by season id", () => {
 		expect(text).toContain("25");
 		expect(text).toContain("200");
 		expect(text).toContain("County Fair entry earn Pass XP");
+		expect(text).toContain("guestbook");
 		expect(text).not.toContain("9,000");
 		expect(text).not.toMatch(/Larder|Hungerer|Dungeon|crown/i);
 		act(() => guide.unmount());
