@@ -375,8 +375,8 @@ export default function Friends({
 			// First social surface touch — ask for push permission so
 			// we can notify incoming requests + fulfills.
 			// Idempotent + cheap on re-focus.
-			ensurePushPermission();
-		}, [load])
+			ensurePushPermission({ userId });
+		}, [load, userId])
 	);
 
 	return (

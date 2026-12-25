@@ -95,7 +95,7 @@ const tuningCell = createConfigCell<SatchelTuning>({
 	sanitize: sanitizeSatchelTuning,
 	equals: tuningEquals,
 	cacheKey: "satchel_tuning_cache_v1",
-	minRefreshMs: 5000,
+	minRefreshMs: 5 * 60_000,
 });
 
 /** The live tuning — the compiled fallback until the server answers. */

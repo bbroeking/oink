@@ -111,7 +111,7 @@ export function SounderCard({
 }) {
 	const { crew, loading, create, accept, decline, cancel, acceptRequest, declineRequest, leave } =
 		crewHook;
-	const joinable = useJoinableCrews(!crew.crew);
+	const joinable = useJoinableCrews(crewHook.loaded && !crew.crew);
 	const [busy, setBusy] = useState(false);
 	// Refusals are toasts (spec §3.4). The card used to print them as a line at
 	// the very END of its scroll, under the leave link, where a failed "take it

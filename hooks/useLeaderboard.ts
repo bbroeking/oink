@@ -184,6 +184,7 @@ type OwnRow = RawRow & {
 async function fetchYouOnGlobal(
 	uid: string,
 	col: BoardColumn = "tickles_earned",
+	options?: { skipSwaps?: boolean },
 ): Promise<YouOnBoard | null> {
 	const own = await supabase
 		.from("profiles")
@@ -203,16 +204,24 @@ async function fetchYouOnGlobal(
 		.eq("hide_from_leaderboard", false)
 		.or(`${col}.gt.${tickles},and(${col}.eq.${tickles},id.lt.${uid})`);
 	if (above.error || typeof above.count !== "number") return null;
-	const [entry] = await withSwaps(normalize([row], col));
+	const normalized = normalize([row], col);
+	const [entry] = options?.skipSwaps ? normalized : await withSwaps(normalized);
 	return entry ? { entry, rank: above.count + 1 } : null;
+}
+
+function applySwaps(
+	rows: LeaderboardEntry[],
+	by: Record<string, number> | null,
+): LeaderboardEntry[] {
+	if (!by) return rows;
+	return rows.map((r) => (typeof by[r.id] === "number" ? { ...r, swaps: by[r.id] } : r));
 }
 
 // Merge each row's swap count in. Fail-soft: no RPC, no rows, no change.
 async function withSwaps(rows: LeaderboardEntry[]): Promise<LeaderboardEntry[]> {
 	if (rows.length === 0) return rows;
 	const by = await fetchSatchelSwapsFor(rows.map((r) => r.id));
-	if (!by) return rows;
-	return rows.map((r) => (typeof by[r.id] === "number" ? { ...r, swaps: by[r.id] } : r));
+	return applySwaps(rows, by);
 }
 
 export function useLeaderboard(scope: Scope): UseLeaderboard {
@@ -371,15 +380,38 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 				return;
 			}
 
-			// Global scope — paginated. Pull the first page (PAGE_SIZE +
-			// 1 so the champion poster doesn't eat a slot from the rest
-			// list) and seed hasMore on whether the page came back full.
-			// The caller's own standing reads beside it, fail-soft: a miss
-			// pins nothing and never fails the board.
-			const [firstPage, mine] = await Promise.all([
-				fetchGlobalPage(0, LEADERBOARD_PAGE_SIZE, col).then(withSwaps),
-				user ? fetchYouOnGlobal(user.id, col).catch(() => null) : Promise.resolve(null),
-			]);
+			// Global scope — paginated. Fetch the first page first (RTT 1) so
+			// callers already in the top slice skip fetchYouOnGlobal entirely
+			// (2 RTTs total). Outside the top slice, batch user.id into the
+			// single satchel_swaps_for call in parallel with fetchYouOnGlobal
+			// (3 RTTs total, zero duplicate satchel_swaps_for RPC).
+			const rawPage = await fetchGlobalPage(0, LEADERBOARD_PAGE_SIZE, col);
+			const myIdx = user ? rawPage.findIndex((r) => r.id === user.id) : -1;
+			let firstPage: LeaderboardEntry[];
+			let mine: YouOnBoard | null;
+			if (myIdx >= 0) {
+				firstPage = await withSwaps(rawPage);
+				mine = { entry: firstPage[myIdx], rank: myIdx + 1 };
+			} else if (user) {
+				const swapIds = [...rawPage.map((r) => r.id), user.id];
+				const [swapsById, youRaw] = await Promise.all([
+					fetchSatchelSwapsFor(swapIds),
+					fetchYouOnGlobal(user.id, col, { skipSwaps: true }).catch(() => null),
+				]);
+				firstPage = applySwaps(rawPage, swapsById);
+				mine = youRaw
+					? {
+							...youRaw,
+							entry:
+								swapsById && typeof swapsById[youRaw.entry.id] === "number"
+									? { ...youRaw.entry, swaps: swapsById[youRaw.entry.id] }
+									: youRaw.entry,
+						}
+					: null;
+			} else {
+				firstPage = await withSwaps(rawPage);
+				mine = null;
+			}
 			setLeaderboard(firstPage);
 			setYou(mine);
 			setHasMore(
