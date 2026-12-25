@@ -81,6 +81,7 @@ export function Die({ face, roll, shaking, size, tape, accessibilityLabel }: Die
 	// The face on show mid-tumble, tied to the roll it belongs to, so a stale
 	// flick can never outlive its roll.
 	const [flick, setFlick] = useState<{ roll: RollCue; face: number } | null>(null);
+	const [landedRoll, setLandedRoll] = useState<RollCue | null>(null);
 
 	// The tumble: once per roll.
 	useEffect(() => {
@@ -122,7 +123,10 @@ export function Die({ face, roll, shaking, size, tape, accessibilityLabel }: Die
 		const flicks = Array.from({ length: FLICKS }, (_, i) =>
 			setTimeout(() => setFlick({ roll, face: flickFace(roll.face, i) }), i * MOTION.tap),
 		);
-		const land = setTimeout(() => setFlick(null), FLICKS * MOTION.tap);
+		const land = setTimeout(() => {
+			setFlick(null);
+			setLandedRoll(roll);
+		}, FLICKS * MOTION.tap);
 		return () => {
 			tumble.stop();
 			thud.stop();
@@ -153,7 +157,12 @@ export function Die({ face, roll, shaking, size, tape, accessibilityLabel }: Die
 		return () => slap.stop();
 	}, [tape, motion, tapeScale, tapeOpacity]);
 
-	const shown = flick && flick.roll === roll && !motion.reduceMotion ? flick.face : face;
+	const rolling = Boolean(roll && landedRoll !== roll && !motion.reduceMotion);
+	const shown = rolling
+		? flick && flick.roll === roll
+			? flick.face
+			: flickFace(roll!.face, 0)
+		: face;
 	const landed = shown === face;
 	const art = Math.round(size * DIE_ART_SHARE);
 	const spinDeg = spin.interpolate({ inputRange: [0, 1], outputRange: [`${TUMBLE_FROM_DEG}deg`, "0deg"] });

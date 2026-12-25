@@ -1,14 +1,20 @@
 import React from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
-import { useFeedingClock } from "@/hooks/useFeedingClock";
+import {
+  SERVER_RESYNC_MS,
+  UNANCHORED_RESYNC_MS,
+  useFeedingClock,
+} from "@/hooks/useFeedingClock";
 
 let mockClockListener: (() => void) | undefined;
 let mockZoneListener: (() => void) | undefined;
 let mockServerOffsetMs = 0;
+let mockHasClock = true;
 
 jest.mock("@/utils/feedingClock", () => ({
   feedingNowMs: () => Date.now() + mockServerOffsetMs,
+  hasFeedingClock: () => mockHasClock,
   subscribeFeedingClock: (listener: () => void) => {
     mockClockListener = listener;
     return () => {
@@ -60,6 +66,7 @@ describe("useFeedingClock", () => {
   beforeEach(() => {
     jest.useFakeTimers().setSystemTime(0);
     mockServerOffsetMs = 0;
+    mockHasClock = true;
     mockClockListener = undefined;
     mockZoneListener = undefined;
     reconcile.mockReset();
@@ -146,15 +153,18 @@ describe("useFeedingClock", () => {
     expect(reconcile).toHaveBeenCalledWith(true);
   });
 
-  it("resyncs after 60s when the authoritative server clock jumps backward", () => {
+  it("resyncs after SERVER_RESYNC_MS when the authoritative server clock jumps backward", () => {
     mount();
     mockServerOffsetMs = -86_400_000;
     act(() => mockClockListener?.());
     expect(reconcile).not.toHaveBeenCalled();
 
-    for (let tick = 0; tick < 4; tick += 1) {
+    const ticks = SERVER_RESYNC_MS / 15_000;
+    for (let tick = 0; tick < ticks - 1; tick += 1) {
       act(() => jest.advanceTimersByTime(15_000));
     }
+    expect(reconcile).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(15_000));
     expect(reconcile).toHaveBeenCalledTimes(1);
     expect(reconcile).toHaveBeenCalledWith(true);
   });
@@ -163,13 +173,27 @@ describe("useFeedingClock", () => {
     mockServerOffsetMs = -86_400_000;
     mount();
 
-    for (let second = 1; second <= 60; second += 1) {
+    const totalSeconds = SERVER_RESYNC_MS / 1_000;
+    for (let second = 1; second <= totalSeconds; second += 1) {
       act(() => {
         jest.advanceTimersByTime(1_000);
         renderer.update(<Probe focused reconcile={reconcile} />);
       });
     }
 
+    expect(reconcile).toHaveBeenCalledTimes(1);
+    expect(reconcile).toHaveBeenCalledWith(true);
+  });
+
+  it("recovers at UNANCHORED_RESYNC_MS (60s) while no server clock anchor is installed", () => {
+    mockHasClock = false;
+    mockServerOffsetMs = -86_400_000;
+    mount();
+
+    const ticks = UNANCHORED_RESYNC_MS / 15_000;
+    for (let tick = 0; tick < ticks; tick += 1) {
+      act(() => jest.advanceTimersByTime(15_000));
+    }
     expect(reconcile).toHaveBeenCalledTimes(1);
     expect(reconcile).toHaveBeenCalledWith(true);
   });

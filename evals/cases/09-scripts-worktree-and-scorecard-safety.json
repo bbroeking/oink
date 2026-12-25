@@ -1,0 +1,33 @@
+{
+  "id": "09-scripts-worktree-and-scorecard-safety",
+  "title": "Worktree quality contracts and conformance scorecard avoid crashes and accidental tracked-file mutations",
+  "focus": "Scripts / Tooling",
+  "minedEvidence": [
+    "Claude memory project_worktree_tooling_gotchas.md + Codex 01a2a5e5: `npm run scorecard` silently rewrites docs/design/audit-2026-09/02-conformance-scorecard.md; fresh worktrees lack node_modules and expo-env.d.ts.",
+    "Running `scripts/quality/contracts.mjs --scope security` in a fresh worktree crashed immediately with `ERR_MODULE_NOT_FOUND: Cannot find package 'typescript'` even though security inspection does not use TypeScript.",
+    "Claude memory project_quality_contract_drift.md: partial greps of `test:quality` hid 4 of 6 security findings."
+  ],
+  "taskPrompt": "Run security contracts and check design-system conformance from a git worktree without mutating tracked markdown files.",
+  "references": [
+    "scripts/conformance-scorecard.mjs",
+    "scripts/quality/contracts.mjs",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "checks": [
+    {
+      "type": "scorecard_dry_run",
+      "label": "scripts/conformance-scorecard.mjs supports --dry-run and --help documenting non-mutating modes"
+    },
+    {
+      "type": "quality_worktree_resilience",
+      "label": "scripts/quality/contracts.mjs --scope security runs without requiring local node_modules/typescript"
+    },
+    {
+      "type": "file_contains",
+      "label": "AGENTS.md and CLAUDE.md document worktree gotchas (pnpm install, expo-env.d.ts, scorecard --json/--dry-run, reading full AssertionError blocks)",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["expo-env\\.d\\.ts", "scorecard -- --(?:json|dry-run)", "AssertionError"]
+    }
+  ]
+}

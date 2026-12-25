@@ -30,7 +30,6 @@ import {
 import { ItemPreviewModal } from "@/components/ItemPreviewModal";
 import { showPurchaseToast } from "@/components/PurchaseToast";
 import { showToast } from "@/components/ui/Toast";
-import { usePigRoster } from "@/hooks/usePigRoster";
 import { costumeTakeOffToast, stopCostumeEquip } from "@/utils/costumeCopy";
 import { StallPage } from "@/components/shop/StallPage";
 import { SnoutsPocket } from "@/components/shop/SnoutsPocket";
@@ -75,8 +74,7 @@ export default function StallScreen() {
 	const params = useLocalSearchParams<{ key?: string }>();
 	const stall = useSeasonalShelf();
 	const catalog = useShopCatalog();
-	const pigRoster = usePigRoster();
-	const { owned, activeIds, counter, isVip, allItems } = catalog;
+	const { owned, activeIds, counter, isVip, activePigId, allItems } = catalog;
 	const edge = useScrollEdge();
 	const { width } = useWindowDimensions();
 	const [previewItem, setPreviewItem] = useState<ShelfItem | null>(null);
@@ -114,7 +112,7 @@ export default function StallScreen() {
 		// Full costumes (Halloween 2026) go on only a pig this binary draws the
 		// costume's skin for (a short toast says which pigs it fits), and taking
 		// one off says what comes back out from underneath.
-		if (stopCostumeEquip(category, itemId, pigRoster.roster.activePigId, showToast)) return;
+		if (stopCostumeEquip(category, itemId, activePigId, showToast)) return;
 		const offLine = costumeTakeOffToast(category, itemId, activeIds, (id) =>
 			[...catalog.wornItems, ...allItems].find((row) => row.id === id)?.name,
 		);
@@ -231,7 +229,7 @@ export default function StallScreen() {
 				owned={previewItem ? ownedNow(previewItem.id) : false}
 				active={previewItem ? isEquipped(previewItem.id, previewItem.category) : false}
 				wornActiveIds={activeIds}
-				viewerPigId={pigRoster.roster.activePigId}
+				viewerPigId={activePigId}
 				canAfford={previewItem ? counter >= previewItem.cost : false}
 				balance={counter}
 				busy={previewItem ? busyId === previewItem.id : false}

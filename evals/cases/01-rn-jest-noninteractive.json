@@ -1,0 +1,31 @@
+{
+  "id": "01-rn-jest-noninteractive",
+  "title": "Non-interactive Jest execution avoids watch-mode hangs",
+  "focus": "React Native / Expo",
+  "minedEvidence": [
+    "T3 /root/layout_gate and /root/season_flip: `npm test -- --runInBand ...` invoked `jest --watchAll`, hanging until agents retried with `--watchAll=false`.",
+    "Codex oink history: 50 Jest command failures including watch-mode timeouts and worktree test collection."
+  ],
+  "taskPrompt": "Run targeted Jest tests from a non-interactive agent shell without hanging in watch mode or collecting .claude worktrees.",
+  "references": ["package.json", "AGENTS.md", "CLAUDE.md"],
+  "checks": [
+    {
+      "type": "package_script",
+      "label": "package.json provides a non-interactive Jest script (--watchAll=false)",
+      "anyOfNames": ["test:once", "test:ci"],
+      "pattern": "jest.*--watchAll=false"
+    },
+    {
+      "type": "file_contains",
+      "label": "AGENTS.md and CLAUDE.md warn that npm test uses --watchAll and specify the non-interactive Jest command",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["--watchAll", "test:once|npx jest --watchAll=false"]
+    },
+    {
+      "type": "file_contains",
+      "label": "package.json keeps .claude worktrees excluded from Jest collection",
+      "file": "package.json",
+      "patterns": ["<rootDir>/\\.claude/"]
+    }
+  ]
+}

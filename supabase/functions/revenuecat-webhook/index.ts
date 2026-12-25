@@ -20,6 +20,14 @@ const RC_AUTH_TOKEN = Deno.env.get("RC_WEBHOOK_AUTH_HEADER");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+const supabase =
+	SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
+		? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+				auth: { persistSession: false, autoRefreshToken: false },
+			})
+		: null;
+let deactivateRpcMissing = false;
+
 const PRO_ENTITLEMENT = "tickle_the_pig_pro";
 
 interface RcEvent {
@@ -30,6 +38,7 @@ interface RcEvent {
 		entitlement_ids?: string[];
 		product_id?: string;
 		expiration_at_ms?: number;
+		cancel_reason?: string;
 		environment?: "SANDBOX" | "PRODUCTION";
 	};
 }
@@ -48,20 +57,37 @@ const ACTIVATING_EVENTS = new Set([
 ]);
 
 const DEACTIVATING_EVENTS = new Set([
-	"CANCELLATION",
 	"EXPIRATION",
 	"BILLING_ISSUE",
 	"REFUND",
 	"SUBSCRIPTION_PAUSED",
 ]);
 
+function shouldDeactivatePro(event: RcEvent["event"]): boolean {
+	if (DEACTIVATING_EVENTS.has(event.type)) return true;
+	// RevenueCat emits CANCELLATION when auto-renew is turned off while the
+	// paid period is still active; only revoke immediately on refund/support
+	// revocation or if the entitlement is already expired.
+	if (event.type === "CANCELLATION") {
+		if (event.cancel_reason === "CUSTOMER_SUPPORT") return true;
+		return (
+			typeof event.expiration_at_ms === "number" &&
+			event.expiration_at_ms <= Date.now()
+		);
+	}
+	return false;
+}
+
 Deno.serve(async (req) => {
+	// Fail closed if the shared webhook secret or Supabase service client is
+	// unconfigured — especially critical with verify_jwt = false.
+	if (!RC_AUTH_TOKEN || !supabase) {
+		return new Response("Configuration error", { status: 500 });
+	}
 	// Auth: check shared secret in Authorization header
-	if (RC_AUTH_TOKEN) {
-		const auth = req.headers.get("authorization") || "";
-		if (auth !== `Bearer ${RC_AUTH_TOKEN}`) {
-			return new Response("Unauthorized", { status: 401 });
-		}
+	const auth = req.headers.get("authorization") || "";
+	if (auth !== `Bearer ${RC_AUTH_TOKEN}`) {
+		return new Response("Unauthorized", { status: 401 });
 	}
 
 	let payload: RcEvent;
@@ -85,10 +111,6 @@ Deno.serve(async (req) => {
 
 	const isPro = (event.entitlement_ids || []).includes(PRO_ENTITLEMENT);
 	const isSeasonPass = event.product_id === SEASON_PASS_PRODUCT;
-
-	const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-		auth: { persistSession: false },
-	});
 
 	// Season Pass — grant/revoke the premium track for the ACTIVE season.
 	// grant_season_pass() reads auth.uid(), which is NULL under the service
@@ -159,11 +181,25 @@ Deno.serve(async (req) => {
 		return new Response("ok activated", { status: 200 });
 	}
 
-	if (DEACTIVATING_EVENTS.has(event.type) && isPro) {
+	if (shouldDeactivatePro(event) && isPro) {
 		// Don't stomp an active referral-granted free month of Slop Club.
-		// is_vip can be on for two reasons (paid sub OR a referral grant);
-		// clearing it on a store expiration must preserve a grant that's
-		// still in its window. The nightly cron expires the grant later.
+		// Prefer the single atomic SQL RPC (no TOCTOU race and 1 round-trip
+		// instead of 2), falling back cleanly to the 2-step read+update if the
+		// RPC migration has not been pushed yet (PGRST202 / 42883).
+		if (!deactivateRpcMissing) {
+			const { error: rpcErr } = await supabase.rpc("deactivate_revenuecat_vip", {
+				p_user_id: userId,
+			});
+			if (!rpcErr) {
+				return new Response("ok deactivated", { status: 200 });
+			}
+			if (rpcErr.code === "PGRST202" || rpcErr.code === "42883") {
+				deactivateRpcMissing = true;
+			} else {
+				console.error("deactivate failed", rpcErr);
+				return new Response("DB error", { status: 500 });
+			}
+		}
 		const { data: prof } = await supabase
 			.from("profiles")
 			.select("slop_club_grant_until")

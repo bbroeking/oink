@@ -29,7 +29,7 @@
 // AVAILABILITY: a costume with no complete skin for ANY pig in this binary is
 // not available: not shown in the Closet or on the stall, not equippable.
 
-import { COSTUME_FRAMES } from "@/constants/costumeFrames.generated";
+import { COSTUME_FRAMES, COSTUME_IDLE_1 } from "@/constants/costumeFrames.generated";
 import { COSTUME_NAMES } from "@/constants/costumes";
 import { PIG_IDS, type PigId } from "@/utils/pigs";
 
@@ -70,7 +70,10 @@ export function costumeFitsPig(
 	pigId: PigId | string | null | undefined,
 	frames: CostumeSkins = COSTUME_FRAMES,
 ): boolean {
-	return costumeSkinFor(pigId, costumeId, frames) !== null;
+	if (!costumeId || !own(frames, costumeId)) return false;
+	const pigs = frames[costumeId];
+	const pig = pigId ?? DEFAULT_COSTUME_PIG;
+	return own(pigs, pig);
 }
 
 /** The pigs a costume is drawn for in this binary, in roster order. */
@@ -110,6 +113,11 @@ export function costumeThumbnailFor(
 	costumeId: string | null | undefined,
 	frames: CostumeSkins = COSTUME_FRAMES,
 ): number | null {
+	if (frames === COSTUME_FRAMES && COSTUME_IDLE_1 && costumeId && own(COSTUME_IDLE_1, costumeId)) {
+		const pig = pigId ?? DEFAULT_COSTUME_PIG;
+		const pigs = COSTUME_IDLE_1[costumeId];
+		if (own(pigs, pig)) return pigs[pig]();
+	}
 	return costumeSkinFor(pigId, costumeId, frames)?.idle_1 ?? null;
 }
 

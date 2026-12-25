@@ -232,7 +232,7 @@ const pad = Math.max(...groups.flatMap((g) => g.rows.map(([name]) => name.length
 
 const tokensCss = [
   BANNER("build-web-tokens.mjs"),
-  `@import url("${FONT.importUrl}");\n`,
+  `/* Fonts are loaded via <link rel="stylesheet"> in HTML <head> so they download in parallel with tokens.css. */\n`,
   ":root {",
   groups
     .map(({ title, rows }) =>
@@ -259,9 +259,8 @@ const textRoles = Object.entries(T.TYPE)
   .join("\n");
 
 const stickerCss = `${BANNER("build-web-tokens.mjs")}/* The primitive layer (design-system-spec §3 rule 7 / findings-G-web §7.3).
-   One rule per app primitive; every value is a token from tokens.css. */
-
-@import url("tokens.css");
+   One rule per app primitive; every value is a token from tokens.css.
+   Pages <link> tokens.css ahead of sticker.css so both download in parallel. */
 
 /* --- Sticker — the signature surface: ink outline, hand tilt, hard shadow --- */
 

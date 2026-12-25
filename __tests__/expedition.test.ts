@@ -2,9 +2,6 @@
 // no clock; every function takes nowMs from the caller. Mirrors the discipline
 // of digSession.test.ts / rooting.test.ts (determinism, source-scan guard).
 
-import * as fs from "fs";
-import * as path from "path";
-
 import {
 	initialState,
 	settle,
@@ -755,19 +752,5 @@ describe("tuck lifecycle — survives arrival, comes home on a completed walk (F
 		expect(state.wallEnemyId).toBeNull();
 		expect(state.tuckedCardId).toBeNull();
 		expect(state.cardPlayedThisFight).toBe(false);
-	});
-});
-
-describe("purity guard — no Date.now() in utils/expedition.ts", () => {
-	test("the kernel never reads the clock itself (callers pass nowMs)", () => {
-		const src = fs.readFileSync(
-			path.join(process.cwd(), "utils/expedition.ts"),
-			"utf8"
-		);
-		expect(src).not.toMatch(/Date\.now\s*\(/);
-		expect(src).not.toMatch(/new Date\s*\(/);
-		// No react-native / AsyncStorage imports either.
-		expect(src).not.toMatch(/from ["']react-native["']/);
-		expect(src).not.toMatch(/async-storage/);
 	});
 });

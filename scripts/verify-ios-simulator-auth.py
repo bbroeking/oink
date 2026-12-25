@@ -17,6 +17,10 @@ LC_SEGMENT_64 = 0x19
 LC_CODE_SIGNATURE = 0x1D
 CSMAGIC_EMBEDDED_SIGNATURE = 0xFADE0CC0
 CSMAGIC_EMBEDDED_ENTITLEMENTS = 0xFADE7171
+FAT_MAGIC = b"\xca\xfe\xba\xbe"
+FAT_CIGAM = b"\xbe\xba\xfe\xca"
+FAT_MAGIC_64 = b"\xca\xfe\xba\xbf"
+FAT_CIGAM_64 = b"\xbf\xba\xfe\xca"
 
 
 class VerificationError(Exception):
@@ -43,10 +47,9 @@ def plist_from_blob(blob: bytes) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
-def macho_entitlements(executable: Path) -> dict[str, Any] | None:
-    data = executable.read_bytes()
+def _thin_macho_entitlements(data: bytes) -> dict[str, Any] | None:
     if len(data) < 32:
-        raise VerificationError(f"main executable is too small: {executable}")
+        raise VerificationError("Mach-O slice is too small")
 
     magic = data[:4]
     if magic == b"\xcf\xfa\xed\xfe":
@@ -111,6 +114,54 @@ def macho_entitlements(executable: Path) -> dict[str, Any] | None:
             if parsed is not None:
                 return parsed
     return None
+
+
+def _fat_macho_slices(data: bytes) -> list[bytes]:
+    magic = data[:4]
+    if magic in (FAT_MAGIC, FAT_CIGAM):
+        endian = ">" if magic == FAT_MAGIC else "<"
+        entry_size = 20
+        unpack_entry = lambda buf, pos: struct.unpack_from(endian + "IIIII", buf, pos)[2:4]
+    elif magic in (FAT_MAGIC_64, FAT_CIGAM_64):
+        endian = ">" if magic == FAT_MAGIC_64 else "<"
+        entry_size = 32
+        unpack_entry = lambda buf, pos: struct.unpack_from(endian + "IIQQII", buf, pos)[2:4]
+    else:
+        return []
+
+    if len(data) < 8:
+        raise VerificationError("truncated universal Mach-O header")
+    nfat_arch = struct.unpack_from(endian + "I", data, 4)[0]
+    if nfat_arch == 0 or 8 + nfat_arch * entry_size > len(data):
+        raise VerificationError("invalid universal Mach-O slice table")
+
+    slices: list[bytes] = []
+    for i in range(nfat_arch):
+        offset, size = unpack_entry(data, 8 + i * entry_size)
+        if size == 0 or offset + size > len(data):
+            raise VerificationError("invalid universal Mach-O slice bounds")
+        slices.append(data[offset : offset + size])
+    return slices
+
+
+def macho_entitlements(executable: Path) -> dict[str, Any] | None:
+    data = executable.read_bytes()
+    if len(data) < 32:
+        raise VerificationError(f"main executable is too small: {executable}")
+
+    slices = _fat_macho_slices(data)
+    if slices:
+        parsed_slices: list[dict[str, Any] | None] = []
+        for slice_data in slices:
+            if slice_data[:4] in (b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf"):
+                parsed_slices.append(_thin_macho_entitlements(slice_data))
+        if not parsed_slices:
+            raise VerificationError("universal executable contains no supported 64-bit Mach-O slices")
+        if any(ent is None for ent in parsed_slices):
+            return None
+        return parsed_slices[0]
+
+    return _thin_macho_entitlements(data)
 
 
 def verify(app: Path) -> None:

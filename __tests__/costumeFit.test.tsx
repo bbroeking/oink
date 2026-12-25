@@ -523,12 +523,29 @@ describe("scripts/gen_costume_frames.mjs emit rule", () => {
 		expect(out.text).not.toContain("hollow-jack/bandit");
 		expect(out.text).not.toContain("wolf");
 		expect(out.text).not.toContain("moonpuff");
-		expect(out.text).toMatch(/halloween_2026_hollow_jack_costume: \{\n\t\trosie: \{[\s\S]*\n\t\tpepper: \{/);
+		expect(out.text).toMatch(/halloween_2026_hollow_jack_costume: \{\n\t\tget rosie\(\) \{[\s\S]*\n\t\tget pepper\(\) \{/);
 		// A file filter (the --tracked mode) narrows the pairs, never mixes them.
 		const rosieOnly = run(dir, true);
 		expect(Object.keys(rosieOnly.complete)).toEqual(["halloween_2026_hollow_jack_costume"]);
 		expect(Object.keys(rosieOnly.complete.halloween_2026_hollow_jack_costume.pigs)).toEqual(["rosie"]);
 		fs.rmSync(dir, { recursive: true, force: true });
+	});
+
+	it("costumeFitsPig and availability checks do not invoke lazy skin getters", () => {
+		const skinGetter = jest.fn(() => ({ idle_1: 42 }));
+		const lazyFrames = {
+			halloween_2026_hollow_jack_costume: {
+				get rosie() {
+					return skinGetter();
+				},
+			},
+		};
+		expect(costumeFitsPig(HOLLOW_JACK, "rosie", lazyFrames)).toBe(true);
+		expect(costumeFitsPig(HOLLOW_JACK, "bandit", lazyFrames)).toBe(false);
+		expect(isCostumeAvailable(HOLLOW_JACK, lazyFrames)).toBe(true);
+		expect(costumePigs(HOLLOW_JACK, lazyFrames)).toEqual(["rosie"]);
+		expect(costumePreviewPig(HOLLOW_JACK, "rosie", lazyFrames)).toBe("rosie");
+		expect(skinGetter).not.toHaveBeenCalled();
 	});
 
 	// No freshness test here on purpose: skins land in the tree while the art

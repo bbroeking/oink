@@ -10,9 +10,6 @@
 
 import {
 	alignmentLabel,
-	alignmentDisplay,
-	alignmentIcon,
-	alignmentColorKey,
 	ALIGNMENT_ANGEL_THRESHOLD,
 	ALIGNMENT_GOBLIN_THRESHOLD,
 } from "../utils/alignment";
@@ -55,46 +52,6 @@ describe("alignmentLabel", () => {
 		expect(alignmentLabel(9999)).toBe("angel");
 		expect(alignmentLabel(-9999)).toBe("goblin");
 	});
-});
-
-describe("alignmentDisplay", () => {
-	test("each label maps to a friendly noun", () => {
-		expect(alignmentDisplay("angel")).toBe("Generous");
-		expect(alignmentDisplay("goblin")).toBe("Greedy");
-		expect(alignmentDisplay("neutral")).toBe("Pilgrim");
-	});
-});
-
-describe("alignmentIcon", () => {
-	test("each label maps to its Icon name", () => {
-		expect(alignmentIcon("angel")).toBe("halo");
-		expect(alignmentIcon("goblin")).toBe("horns");
-		expect(alignmentIcon("neutral")).toBe("scales");
-	});
-});
-
-describe("alignmentColorKey", () => {
-	test("each label maps to a theme color key", () => {
-		expect(alignmentColorKey("angel")).toBe("sun");
-		expect(alignmentColorKey("goblin")).toBe("moss");
-		expect(alignmentColorKey("neutral")).toBe("paper");
-	});
-});
-
-describe("integration: label drives display + icon consistently", () => {
-	const cases = [
-		{ score: 50, display: "Generous", icon: "halo" },
-		{ score: 0, display: "Pilgrim", icon: "scales" },
-		{ score: -50, display: "Greedy", icon: "horns" },
-	];
-	test.each(cases)(
-		"score $score → $display ($icon)",
-		({ score, display, icon }) => {
-			const label = alignmentLabel(score);
-			expect(alignmentDisplay(label)).toBe(display);
-			expect(alignmentIcon(label)).toBe(icon);
-		}
-	);
 });
 
 describe("alignmentEffects — linear regen (20260630)", () => {

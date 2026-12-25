@@ -113,24 +113,9 @@ export function connectionCopy(connection: PlayConnectionState | null | undefine
 	}
 }
 
-export const QUEUE_COPY = Object.freeze({
-	searching: "Looking for a pig to play with…",
-	practiceOffer: "Still sniffing around. Practice while you wait, or play by post?",
-});
-
 export const INVITE_COPY = Object.freeze({
 	invitedYou: "{name} invited you to play {game}",
 	sent: "Invite sent. Your table is waiting.",
-});
-
-/** How an invite stands, for a row that is no longer open. */
-export const INVITE_STATUS_COPY: Readonly<Record<InviteStatus, string>> = Object.freeze({
-	open: "Waiting for a pig",
-	accepted: "Accepted",
-	declined: "Not this time",
-	cancelled: "Called off",
-	expired: "This invite wandered off",
-	full: "That table filled up",
 });
 
 /** Accessibility labels for the emote stickers. */

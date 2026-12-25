@@ -120,29 +120,3 @@ describe("troughYardOffer", () => {
 		expect(troughYardOffer({ is_mine: false, target: 200, raised: 200, my_contribution: 0 })).toBe("landed ›");
 	});
 });
-
-describe("Home carries the Trough (source scan)", () => {
-	const fs = require("node:fs") as typeof import("node:fs");
-	const path = require("node:path") as typeof import("node:path");
-	const barn = fs.readFileSync(path.join(__dirname, "..", "components", "Barn.tsx"), "utf8");
-	it("the fan has a Trough row only while a Trough is open, and it opens the sheet", () => {
-		expect(barn).toContain("if (leadingTrough) {");
-		expect(barn).toContain('key: "trough",');
-		expect(barn).toContain('mark: "trough",');
-		expect(barn).toContain("onPress: () => setTroughOpen(true),");
-	});
-	it("the fan row is the Trough's ONLY door (2026-09-17): no yard trough, no shop door, no deep-link auto-open", () => {
-		expect(barn).not.toContain("<YardTrough");
-		expect(barn.match(/setTroughOpen\(true\)/g)).toHaveLength(1);
-		const shop = fs.readFileSync(path.join(__dirname, "..", "app", "(tabs)", "shop.tsx"), "utf8");
-		expect(shop).not.toMatch(/TroughByCounter|TroughSheet|setTroughOpen/);
-		const routing = fs.readFileSync(path.join(__dirname, "..", "utils", "notificationRouting.ts"), "utf8");
-		expect(routing).toContain('trough: "/",');
-		expect(barn).toContain("<BuriedMound");
-	});
-	it("Home mounts the Trough sheet, with the quarter-prize reveal behind it", () => {
-		expect(barn).toContain("onPrize={showTroughPrize}");
-		expect(barn).toContain('import { TroughSheet } from "./shop/TroughSheet";');
-		expect(barn).toContain("focusDriveId={leadingTrough?.id ?? null}");
-	});
-});

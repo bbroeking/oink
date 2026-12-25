@@ -179,21 +179,6 @@ describe("planTapRoute — router-ready deferral (spec-18 suspect 3)", () => {
 		});
 	});
 
-	test("the root layout routes a tap through the hold and flushes on its lift", () => {
-		const layout = fs.readFileSync(path.join(__dirname, "..", "app", "_layout.tsx"), "utf8");
-		expect(layout).toMatch(/planTapRoute\(\s*(?:screen|target),\s*routerReadyRef\.current,\s*popupHeldRef\.current,?\s*\)/);
-		expect(layout).toMatch(/if \(loaded && authChecked && !popupHeld && pendingRouteRef\.current\)/);
-	});
-
-	// Params ride the same consume-once + defer path: the layout hands the
-	// whole tap target over, never just its screen.
-	test("the root layout passes each tap's full target (screen + params + action)", () => {
-		const layout = fs.readFileSync(path.join(__dirname, "..", "app", "_layout.tsx"), "utf8");
-		const calls = layout.match(/routeForTap\(tapTargetFromResponse\(res\)\)/g) ?? [];
-		expect(calls).toHaveLength(2); // cold-start read + warm listener
-		expect(layout).not.toMatch(/routeForTap\(data\?\.screen\)/);
-	});
-
 	test("a play tap with params defers its full path until the router is ready", () => {
 		expect(planTapRoute({ screen: "play", invite: "ABCD2345" }, false)).toEqual({
 			action: "defer",

@@ -33,6 +33,11 @@ const CREATE_WINDOW_MS = 10 * 60_000;
 const MAX_OPEN_INVITES = 3;
 /** How long a settled invite stays answerable (a late tap still finds it). */
 const FORGET_AFTER_MS = 30 * 60_000;
+/** Bounded TTL caches for cold HTTP previews and unknown-code 404s. */
+const COLD_PREVIEW_TTL_MS = 5 * 60_000;
+const COLD_PREVIEW_LIMIT = 2_000;
+const MISSING_CODE_TTL_MS = 60_000;
+const MISSING_CODE_LIMIT = 5_000;
 
 interface InviteEntry {
 	record: InviteRecord;
@@ -72,6 +77,8 @@ type CreateRequest = { game: GameId; kind: InviteKind; to?: string[]; pace: Pace
 export class InviteManager {
 	private readonly invites = new Map<string, InviteEntry>();
 	private readonly byRoom = new Map<string, string>();
+	private readonly coldPreviews = new Map<string, { preview: PublicInvite; expiresAt: number }>();
+	private readonly missingCodes = new Map<string, number>();
 	private readonly creates: SlidingWindow;
 
 	constructor(private readonly deps: InviteDeps) {
@@ -119,14 +126,49 @@ export class InviteManager {
 	}
 
 	async publicPreview(code: string): Promise<PublicInvite | null> {
-		const entry = await this.find(code);
-		if (!entry) return null;
-		const r = entry.record;
+		const held = this.invites.get(code);
+		if (held) return this.toPublicPreview(held.record, held.from.name);
+		const now = this.deps.clock.now();
+		const missingUntil = this.missingCodes.get(code);
+		if (missingUntil !== undefined) {
+			if (missingUntil > now) return null;
+			this.missingCodes.delete(code);
+		}
+		const cached = this.coldPreviews.get(code);
+		if (cached) {
+			if (cached.expiresAt > now) {
+				return {
+					...cached.preview,
+					status: cached.preview.status === "open" && now >= cached.preview.expiresAt ? "expired" : cached.preview.status,
+				};
+			}
+			this.coldPreviews.delete(code);
+		}
+		let record: InviteRecord | null = null;
+		try {
+			record = await this.deps.store.loadInvite(code);
+		} catch (err) {
+			this.deps.log.error("loading an invite failed", { code, err });
+			return null;
+		}
+		if (!record) {
+			this.rememberMissing(code, now);
+			return null;
+		}
+		const raced = this.invites.get(code);
+		if (raced) return this.toPublicPreview(raced.record, raced.from.name);
+		const from = await this.deps.players.card(record.fromUser);
+		const preview = this.toPublicPreview(record, from.name);
+		this.rememberColdPreview(code, preview, now);
+		return preview;
+	}
+
+	private toPublicPreview(r: InviteRecord, fromName: string): PublicInvite {
 		return {
 			code: r.code,
 			game: r.game,
 			title: this.deps.games.get(r.game)?.title ?? r.game,
-			from: { name: entry.from.name },
+			from: { name: fromName },
 			status: this.statusNow(r),
 			expiresAt: r.expiresAt,
 		};
@@ -148,22 +190,24 @@ export class InviteManager {
 			return fail("busy", "Ten tables by post at once is plenty");
 		}
 
-		const social = await this.deps.players.refreshSocial(userId);
 		let targets: string[] = [];
 		let crewId: string | null = null;
-		if (req.kind === "direct") {
-			for (const to of req.to ?? []) {
-				if (to === userId) return fail("bad_request", "You are already at your own table");
-				if (this.deps.players.blockedEither(userId, to)) return fail("blocked");
-				if (!social.friends.includes(to) && !social.crewmates.includes(to)) {
-					return fail("forbidden", "Invite friends or Sounder mates by name");
+		if (req.kind === "direct" || req.kind === "crew") {
+			const social = await this.deps.players.refreshSocial(userId);
+			if (req.kind === "direct") {
+				for (const to of req.to ?? []) {
+					if (to === userId) return fail("bad_request", "You are already at your own table");
+					if (this.deps.players.blockedEither(userId, to)) return fail("blocked");
+					if (!social.friends.includes(to) && !social.crewmates.includes(to)) {
+						return fail("forbidden", "Invite friends or Sounder mates by name");
+					}
 				}
+				targets = req.to ?? [];
+			} else {
+				if (!social.crewId || social.crewmates.length === 0) return fail("forbidden", "Your Sounder needs another pig first");
+				crewId = social.crewId;
+				targets = social.crewmates.filter((id) => !this.deps.players.blockedEither(userId, id));
 			}
-			targets = req.to ?? [];
-		} else if (req.kind === "crew") {
-			if (!social.crewId || social.crewmates.length === 0) return fail("forbidden", "Your Sounder needs another pig first");
-			crewId = social.crewId;
-			targets = social.crewmates.filter((id) => !this.deps.players.blockedEither(userId, id));
 		}
 		if (!this.creates.hit(userId)) return fail("rate_limited", "That is a lot of invites. Try again in a few minutes");
 
@@ -171,8 +215,6 @@ export class InviteManager {
 			req.kind === "direct"
 				? Math.max(game.seats.min, Math.min(game.seats.max, 1 + targets.length))
 				: game.seats.max;
-		const code = await this.freshCode();
-		if (!code) return fail("internal");
 		if (req.pace === "live") this.deps.matchmaker.leave(userId);
 
 		let m: ManagedRoom;
@@ -184,39 +226,46 @@ export class InviteManager {
 				seatCount,
 				seats: [me.card, ...Array.from({ length: seatCount - 1 }, () => null)],
 				host: 0,
-				inviteCode: code,
+				inviteCode: null,
 			});
 		} catch (err) {
 			if (err instanceof RoomCapError) return fail("busy", "The barn is full right now");
 			throw err;
 		}
 		const now = this.deps.clock.now();
+		const expiresAt =
+			now + (req.pace === "async" ? this.deps.timing.asyncInviteTtlMs : this.deps.timing.inviteTtlMs[req.kind]);
+		const inserted = await this.insertFreshInvite({
+			game: req.game,
+			pace: req.pace,
+			kind: req.kind,
+			fromUser: userId,
+			toUsers: req.kind === "direct" ? targets : [],
+			crewId,
+			roomId: m.id,
+			status: "open",
+			seatsMax: seatCount,
+			acceptedBy: [],
+			declinedBy: [],
+			createdAt: now,
+			updatedAt: now,
+			// A live invite is about to be played; one by post waits a day
+			// for its pigs, whatever its kind.
+			expiresAt,
+		});
+		if (!inserted) {
+			await this.deps.rooms.run(m, () => this.deps.rooms.closeLobby(m, "cancelled"));
+			return fail("internal");
+		}
+		const code = inserted.code;
+		m.inviteCode = code;
 		const entry: InviteEntry = {
-			record: {
-				code,
-				game: req.game,
-				pace: req.pace,
-				kind: req.kind,
-				fromUser: userId,
-				toUsers: req.kind === "direct" ? targets : [],
-				crewId,
-				roomId: m.id,
-				status: "open",
-				seatsMax: seatCount,
-				acceptedBy: [],
-				declinedBy: [],
-				createdAt: now,
-				updatedAt: now,
-				// A live invite is about to be played; one by post waits a day
-				// for its pigs, whatever its kind.
-				expiresAt: now + (req.pace === "async" ? this.deps.timing.asyncInviteTtlMs : this.deps.timing.inviteTtlMs[req.kind]),
-			},
+			record: inserted,
 			from: me.card,
 			timer: null,
 			needsFreshen: false,
 		};
 		this.remember(entry);
-		await this.save(entry);
 		this.deps.rooms.attach(userId, m.id);
 		await this.deps.rooms.run(m, () => this.deps.rooms.commit(m, m.state));
 
@@ -265,29 +314,38 @@ export class InviteManager {
 		if (!m) return fail("expired");
 		// Already at this table (the host, or a second tap): walk them back to it.
 		if (seatOf(m.state, userId) !== null) return this.deps.rooms.handleJoin(userId, m.id);
-		const status = this.statusNow(r);
-		if (status === "full" || status === "accepted") return fail("full");
-		if (status !== "open") return fail("expired");
-		if (this.blockedAtTable(entry, userId)) return fail("blocked");
-		if (r.pace === "live" && this.deps.rooms.liveTableOf(userId, m.id)) return fail("busy", "You are already at a table");
-		if (r.pace === "async" && this.deps.rooms.unfinishedAsyncCount(userId) >= MAX_ASYNC_TABLES) {
-			return fail("busy", "Ten tables by post at once is plenty");
-		}
-		const card = this.deps.players.get(userId)?.card;
-		if (!card) return fail("unauthorized");
-		this.deps.matchmaker.leave(userId);
 
-		return this.deps.rooms.run(m, async (): Promise<HandlerResult> => {
+		let alreadySeated = false;
+		const result = await this.deps.rooms.run(m, async (): Promise<HandlerResult> => {
 			const s = m.state;
+			if (seatOf(s, userId) !== null) {
+				alreadySeated = true;
+				return ok();
+			}
+			const status = this.statusNow(r);
+			if (status === "full" || status === "accepted") return fail("full");
+			if (status !== "open") return fail("expired");
+			if (this.blockedAtTable(entry, userId)) return fail("blocked");
+			if (r.pace === "live" && this.deps.rooms.liveTableOf(userId, m.id)) {
+				return fail("busy", "You are already at a table");
+			}
+			if (r.pace === "async" && this.deps.rooms.unfinishedAsyncCount(userId) >= MAX_ASYNC_TABLES) {
+				return fail("busy", "Ten tables by post at once is plenty");
+			}
 			if (s.phase !== "lobby") return fail("full");
+			const card = this.deps.players.get(userId)?.card;
+			if (!card) return fail("unauthorized");
 			const taken = takeSeat(s, m.game, card, this.deps.clock.now());
 			if (!taken.ok) return fail(taken.error);
+			this.deps.matchmaker.leave(userId);
 			if (!r.acceptedBy.includes(userId)) r.acceptedBy = [...r.acceptedBy, userId];
 			this.deps.rooms.attach(userId, m.id);
 			await this.deps.rooms.commit(m, taken.room);
 			await this.deps.rooms.maybeStartLobby(m);
 			return ok({ roomId: m.id, invite: this.summary(entry) });
 		});
+		if (alreadySeated) return this.deps.rooms.handleJoin(userId, m.id);
+		return result;
 	}
 
 	/** Direct invitees only. When every one of them has said no, the table
@@ -348,10 +406,24 @@ export class InviteManager {
 			this.deps.log.error("reading open invites at boot failed", { err });
 		}
 		let linked = 0;
-		for (const record of records) {
+		const pending = records.filter((record) => !this.invites.has(record.code));
+		const seatCards = new Map<string, PlayerCard>();
+		const missingCardUsers: string[] = [];
+		for (const record of pending) {
+			const m = record.roomId ? this.deps.rooms.get(record.roomId) : undefined;
+			const seat = m?.state.seats.find((s) => s?.userId === record.fromUser);
+			if (seat) {
+				seatCards.set(record.fromUser, { userId: seat.userId, name: seat.name, look: seat.look });
+			} else if (!seatCards.has(record.fromUser)) {
+				missingCardUsers.push(record.fromUser);
+			}
+		}
+		const fetchedCards = missingCardUsers.length > 0 ? await this.deps.players.loadCards(missingCardUsers) : new Map<string, PlayerCard>();
+		for (const record of pending) {
 			if (this.invites.has(record.code)) continue;
 			const m = record.roomId ? this.deps.rooms.get(record.roomId) : undefined;
-			const entry: InviteEntry = { record, from: await this.deps.players.card(record.fromUser), timer: null, needsFreshen: true };
+			const from = seatCards.get(record.fromUser) ?? fetchedCards.get(record.fromUser) ?? (await this.deps.players.card(record.fromUser));
+			const entry: InviteEntry = { record, from, timer: null, needsFreshen: true };
 			this.remember(entry);
 			if (!m || m.state.phase !== "lobby") continue;
 			m.inviteCode = record.code;
@@ -404,6 +476,12 @@ export class InviteManager {
 	private async find(code: string): Promise<InviteEntry | null> {
 		const held = this.invites.get(code);
 		if (held) return held;
+		const now = this.deps.clock.now();
+		const missingUntil = this.missingCodes.get(code);
+		if (missingUntil !== undefined) {
+			if (missingUntil > now) return null;
+			this.missingCodes.delete(code);
+		}
 		let record: InviteRecord | null = null;
 		try {
 			record = await this.deps.store.loadInvite(code);
@@ -411,13 +489,22 @@ export class InviteManager {
 			this.deps.log.error("loading an invite failed", { code, err });
 			return null;
 		}
-		if (!record) return null;
+		if (!record) {
+			this.rememberMissing(code, now);
+			return null;
+		}
+		const from = await this.deps.players.card(record.fromUser);
+		const mayBeLive =
+			(record.status === "open" || record.status === "full" || record.status === "accepted") &&
+			this.deps.clock.now() < record.expiresAt;
+		if (mayBeLive && record.roomId) {
+			const m = await this.deps.rooms.load(record.roomId);
+			if (m && m.state.phase === "lobby") m.inviteCode = record.code;
+		}
 		const raced = this.invites.get(code);
 		if (raced) return raced;
-		const entry: InviteEntry = { record, from: await this.deps.players.card(record.fromUser), timer: null, needsFreshen: false };
+		const entry: InviteEntry = { record, from, timer: null, needsFreshen: false };
 		this.remember(entry);
-		const m = record.roomId ? await this.deps.rooms.load(record.roomId) : null;
-		if (m && m.state.phase === "lobby") m.inviteCode = record.code;
 		return entry;
 	}
 
@@ -437,6 +524,8 @@ export class InviteManager {
 
 	private remember(entry: InviteEntry): void {
 		const r = entry.record;
+		this.missingCodes.delete(r.code);
+		this.coldPreviews.delete(r.code);
 		this.invites.set(r.code, entry);
 		if (r.roomId) this.byRoom.set(r.roomId, r.code);
 		entry.timer?.cancel();
@@ -523,16 +612,35 @@ export class InviteManager {
 		}
 	}
 
-	private async freshCode(): Promise<string | null> {
+	private rememberColdPreview(code: string, preview: PublicInvite, now: number): void {
+		this.coldPreviews.delete(code);
+		this.coldPreviews.set(code, { preview, expiresAt: now + COLD_PREVIEW_TTL_MS });
+		if (this.coldPreviews.size > COLD_PREVIEW_LIMIT) {
+			const oldest = this.coldPreviews.keys().next().value;
+			if (oldest !== undefined) this.coldPreviews.delete(oldest);
+		}
+	}
+
+	private rememberMissing(code: string, now: number): void {
+		this.missingCodes.delete(code);
+		this.missingCodes.set(code, now + MISSING_CODE_TTL_MS);
+		if (this.missingCodes.size > MISSING_CODE_LIMIT) {
+			const oldest = this.missingCodes.keys().next().value;
+			if (oldest !== undefined) this.missingCodes.delete(oldest);
+		}
+	}
+
+	private async insertFreshInvite(base: Omit<InviteRecord, "code">): Promise<InviteRecord | null> {
 		for (let attempt = 0; attempt < 6; attempt++) {
 			const code = makeInviteCode((n) => this.deps.entropy.int(n));
 			if (this.invites.has(code)) continue;
+			const record: InviteRecord = { code, ...base };
 			try {
-				if (await this.deps.store.loadInvite(code)) continue;
-			} catch {
-				// A store hiccup: an 8-character code colliding is vanishingly rare.
+				if (await this.deps.store.insertInvite(record)) return record;
+			} catch (err) {
+				this.deps.log.error("saving an invite failed", { code, err });
+				return record;
 			}
-			return code;
 		}
 		return null;
 	}

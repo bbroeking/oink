@@ -214,6 +214,7 @@ export function SnoutDeepDig({
     Math.max(0, Math.floor((session.windowEndsAtMs - feedingNowMs()) / 1000)),
   );
   useEffect(() => {
+    if (!restored) return;
     const tick = () => {
       const left = Math.max(0, Math.floor((session.windowEndsAtMs - feedingNowMs()) / 1000));
       setSecondsLeft(left);
@@ -232,7 +233,7 @@ export function SnoutDeepDig({
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [session.windowEndsAtMs, dispatch, onSync]);
+  }, [restored, session.windowEndsAtMs, dispatch, onSync]);
 
   // ── The end → submit, then the receipt ────────────────────────────────────
   const onDone = useCallback(

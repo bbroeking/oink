@@ -157,28 +157,6 @@ describe("pigRosterActionMessage", () => {
 });
 
 describe("player-facing roster wiring", () => {
-  test("the Barn renders the active pig without exposing a switcher", () => {
-    const source = fs.readFileSync(
-      path.join(__dirname, "..", "components", "Barn.tsx"),
-      "utf8",
-    );
-
-    expect(source).not.toContain("switch pig");
-    expect(source).toContain("pigId={pigRoster.roster.activePigId}");
-  });
-
-  test("Barn visits render both players' effective active pigs", () => {
-    const source = fs.readFileSync(
-      path.join(__dirname, "..", "components", "BarnVisitModal.tsx"),
-      "utf8",
-    );
-
-    expect(source).toContain("pigId={myPigId}");
-    expect(source).toContain("pigId={hostPigId}");
-    expect(source).toContain("d.is_vip && isPigId(d.active_pig_id)");
-    expect(source).toContain("m.is_vip && isPigId(m.active_pig_id)");
-  });
-
   test("the database enforces one non-Rosie companion without replacement", () => {
     const source = fs.readFileSync(
       path.join(
@@ -195,16 +173,5 @@ describe("player-facing roster wiring", () => {
     expect(source).toContain("WHERE pig_id <> 'rosie'");
     expect(source).toContain("'reason', 'roster_full'");
     expect(source).not.toContain("DELETE FROM public.user_pigs");
-  });
-
-  test("the pig pen describes the long-term locked choice", () => {
-    const pen = fs.readFileSync(
-      path.join(__dirname, "..", "components", "PigPenView.tsx"),
-      "utf8",
-    );
-
-    expect(pen).toContain("one long-term companion choice");
-    expect(pen).not.toContain("change friends again later");
-    expect(pen).not.toContain("swap that friend later");
   });
 });

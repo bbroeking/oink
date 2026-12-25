@@ -1,0 +1,31 @@
+{
+  "id": "08-agents-claude-docs-parity",
+  "title": "AGENTS.md and CLAUDE.md share all critical project invariants without cross-tool blind spots",
+  "focus": ".agents / Skills",
+  "minedEvidence": [
+    "AGENTS.md omitted SKILL.md North Star, docs/design/taste-standard.md, eslint-plugin-ttp, tools/placement_studio.py, and tools/regen_studio.py.",
+    "CLAUDE.md omitted docs/RELEASE_CHECKLIST.md, RC lane rules, docs/release-followups.json, quality:loop/quality:check, and simulator auth."
+  ],
+  "taskPrompt": "Orient an agent (whether Codex, Claude Code, T3, or Antigravity) to Tickle the Pig's release, quality, design-system, and cosmetic-tooling rules.",
+  "references": ["AGENTS.md", "CLAUDE.md"],
+  "checks": [
+    {
+      "type": "file_contains",
+      "label": "Both AGENTS.md and CLAUDE.md cover release checklist, RC lane, and release-followups",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["docs/RELEASE_CHECKLIST\\.md", "release-followups\\.json", "release:followups"]
+    },
+    {
+      "type": "file_contains",
+      "label": "Both AGENTS.md and CLAUDE.md cover SKILL.md North Star, taste-standard.md, and placement_studio.py",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["SKILL\\.md", "docs/design/taste-standard\\.md", "tools/placement_studio\\.py", "hat_rel\\.generated\\.ts"]
+    },
+    {
+      "type": "file_contains",
+      "label": "Both AGENTS.md and CLAUDE.md cover quality:loop and quality:check",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["quality:loop", "quality:check"]
+    }
+  ]
+}

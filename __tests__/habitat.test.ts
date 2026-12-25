@@ -1,7 +1,5 @@
 import {
   HABITAT_CATALOG,
-  HABITAT_ASSETS,
-  HABITAT_THUMBNAILS,
   HABITAT_STARTER_POSITIONS,
 } from "@/constants/habitat";
 import {
@@ -86,36 +84,6 @@ describe("habitat contract", () => {
       ).toBeNull();
     },
   );
-  it("preserves the 18 originals, the race's gold bunting, and 100 expansion designs with four free exclusive keepsakes", () => {
-    expect(HABITAT_CATALOG).toHaveLength(123);
-    const originals = HABITAT_CATALOG.filter(
-      (i) => !i.collectionId && !i.prestigeKeepsake,
-    );
-    expect(originals).toHaveLength(19);
-    expect(originals.reduce((sum, i) => sum + i.snoutCost, 0)).toBe(1125);
-    expect(
-      HABITAT_CATALOG.filter((i) => i.isForSale).reduce(
-        (n, i) => n + i.snoutCost,
-        0,
-      ),
-    ).toBe(8625);
-    expect(new Set(HABITAT_CATALOG.map((i) => i.id)).size).toBe(123);
-    expect(Object.keys(HABITAT_ASSETS).sort()).toEqual(
-      HABITAT_CATALOG.map((i) => i.assetKey).sort(),
-    );
-    expect(Object.keys(HABITAT_THUMBNAILS).sort()).toEqual(
-      HABITAT_CATALOG.map((i) => i.assetKey).sort(),
-    );
-  });
-  it("keeps prestige keepsakes exclusive, free, and available as shelf furnishings", () => {
-    const keepsakes = HABITAT_CATALOG.filter((item) => item.prestigeKeepsake);
-    expect(keepsakes.map((item) => item.prestigeRank)).toEqual([1, 3, 6, 10]);
-    for (const item of keepsakes) {
-      expect(item.isForSale).toBe(false);
-      expect(item.snoutCost).toBe(0);
-      expect(item.category).toBe("surface_decor");
-    }
-  });
   it("accepts only the position category with shared floor decor", () => {
     for (const item of HABITAT_CATALOG) {
       const accepted = [

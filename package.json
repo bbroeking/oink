@@ -24,7 +24,9 @@
 		"prototype:snatch-chain": "node scripts/prototypes/snatch-chain-sim/cli.mjs",
 		"prototype:snatch-chain:web": "python3 -m http.server 4173 --directory scripts/prototypes/snatch-chain-sim",
 		"test": "jest --watchAll",
+		"test:once": "jest --watchAll=false --runInBand",
 		"test:quality": "node --test scripts/quality/contracts.test.mjs",
+		"evals": "node evals/run.mjs",
 		"lint": "expo lint",
 		"lint:web": "node scripts/lint-web.mjs",
 		"build:tokens": "node scripts/build-web-tokens.mjs && node scripts/build-design-md.mjs",
@@ -47,6 +49,7 @@
 		"restore:rive-mote-machine": "node scripts/rive/restore-mote-machine-reels.mjs",
 		"verify:rive-web": "node scripts/rive/verify-rive-web.mjs",
 		"optimize": "python3 scripts/optimize_assets.py",
+		"db:check-migrations": "node scripts/check-migration-safety.mjs",
 		"db:push": "npx supabase db push",
 		"db:reset": "npx supabase db reset",
 		"db:pull": "npx supabase db pull",
@@ -62,9 +65,15 @@
 	},
 	"jest": {
 		"preset": "jest-expo",
+		"maxWorkers": "50%",
 		"setupFiles": [
 			"./jest.setup.js"
 		],
+		"transform": {
+			"\\.[jt]sx?$": "<rootDir>/jest.jsTransformer.js",
+			"^.+\\.(bmp|gif|jpg|jpeg|mp4|png|psd|svg|webp)$": "@react-native/jest-preset/jest/assetFileTransformer.js",
+			"^.+\\.(aac|aiff|avif|caf|db|heic|html|m4a|m4v|mov|mp3|mpeg|mpg|otf|pdf|ttf|wav|webm|xml|yaml|yml|zip)$": "jest-expo/src/preset/assetFileTransformer.js"
+		},
 		"transformIgnorePatterns": [
 			"node_modules/(?!(?:\\.pnpm/)?((jest-)?react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry|sentry-expo|@supabase|@rneui|@rn-primitives))"
 		],

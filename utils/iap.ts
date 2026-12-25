@@ -128,7 +128,6 @@ const realIAP: IAP = (() => {
 			case PAYWALL_RESULT.CANCELLED:
 				return { ok: false, reason: "cancelled" };
 			case PAYWALL_RESULT.NOT_PRESENTED:
-				return { ok: true, reason: "purchased" }; // already had it
 			case PAYWALL_RESULT.ERROR:
 			default:
 				return { ok: false, reason: "error" };

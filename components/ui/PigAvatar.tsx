@@ -122,7 +122,26 @@ export function PigAvatar({
 					accessible={false}
 				/>
 			) : pigId !== "rosie" ? (
-				<PigPortrait pigId={pigId} size={size * PIG_FRAC} />
+				<View
+					style={
+						staticRitual?.flip || staticRitual?.scale !== undefined
+							? {
+									transform: [
+										...(staticRitual.scale !== undefined
+											? [{ scale: staticRitual.scale }]
+											: []),
+										...(staticRitual.flip ? [{ rotate: "180deg" }] : []),
+									],
+								}
+							: undefined
+					}
+				>
+					<PigPortrait
+						pigId={pigId}
+						size={size * PIG_FRAC}
+						tintColor={staticRitual?.tint}
+					/>
+				</View>
 			) : (
 				<Image
 					// Rosie's real sprite — not the legacy soft-shaded pig.png.

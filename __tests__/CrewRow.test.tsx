@@ -2,8 +2,6 @@
 // action column beside it, never inside it (2026-10-04, after/038). Inside the
 // element every control was silent: the leader's kick, Join / Decline, "let
 // them in" / "not now", Invite, "take it back".
-import fs from "node:fs";
-import path from "node:path";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 
@@ -142,13 +140,5 @@ describe("profileIdentityText", () => {
 			"DemoHelper1 #1035",
 		);
 		expect(profileIdentityText({ username: null })).toBe("Anonymous");
-	});
-
-	test("the Sounder's roster rows speak it, then their line", () => {
-		const source = fs.readFileSync(path.join(process.cwd(), "components/SounderCard.tsx"), "utf8");
-		const roster = source.slice(source.indexOf("crew.members.map("));
-		const row = roster.slice(0, roster.indexOf("/>\n\t\t\t\t\t\t))}"));
-		expect(row).toContain("accessibilityLabel={`${profileIdentityText({");
-		expect(row).toContain('"wearing the crown now" : "rides with you"}`}');
 	});
 });

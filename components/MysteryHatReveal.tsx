@@ -92,21 +92,29 @@ export function MysteryHatReveal({
 	const teardown = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const motionPolicy = useMotionPolicy();
 
-	// Reset to the closed box whenever the modal isn't presented so a
-	// re-present (queue churn) replays the full unboxing.
+	// Reset to the closed box when the reveal payload clears so a subsequent
+	// unboxing starts fresh without snapping back to the box during fade-out.
 	useEffect(() => {
-		if (slot.visible && motionPolicy.allowDecorativeMotion) {
-			wobbleLoop.current = boxWobble(wobble);
-			wobbleLoop.current.start();
-		} else {
-			// Rest pose: the box sits square on the paper, the hat unpopped.
-			wobbleLoop.current?.stop();
-			wobbleLoop.current = null;
-			wobble.setValue(0);
+		if (!reveal) {
+			if (teardown.current) {
+				clearTimeout(teardown.current);
+				teardown.current = null;
+			}
 			hatPop.setValue(0);
 			setPhase("box");
 		}
-	}, [slot.visible, wobble, hatPop, motionPolicy.allowDecorativeMotion]);
+	}, [reveal, hatPop]);
+
+	useEffect(() => {
+		if (slot.visible && phase === "box" && motionPolicy.allowDecorativeMotion) {
+			wobbleLoop.current = boxWobble(wobble);
+			wobbleLoop.current.start();
+		} else {
+			wobbleLoop.current?.stop();
+			wobbleLoop.current = null;
+			wobble.setValue(0);
+		}
+	}, [slot.visible, phase, wobble, motionPolicy.allowDecorativeMotion]);
 
 	useEffect(
 		() => () => {
@@ -146,8 +154,12 @@ export function MysteryHatReveal({
 	// Two-phase dismiss per the PopupQueue contract: hide now, clear the
 	// backing state (the parent's reveal payload) a beat later.
 	const handleDone = () => {
+		if (teardown.current) return;
 		slot.release();
-		teardown.current = setTimeout(onDone, POPUP_TEARDOWN_MS);
+		teardown.current = setTimeout(() => {
+			teardown.current = null;
+			onDone();
+		}, POPUP_TEARDOWN_MS);
 	};
 
 	const rarity = reveal?.granted_hat_rarity ?? "common";

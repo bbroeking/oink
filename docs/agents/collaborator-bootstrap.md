@@ -7,7 +7,7 @@ values (sent privately — never committed).
 ---
 
 You are setting up and then working in **Tickle the Pig** (TTP) — a single-developer
-React Native / Expo 52 iOS game with a Supabase backend, repo `bbroeking/oink`. Your
+React Native 0.86 / Expo 57 iOS game with a Supabase backend, repo `bbroeking/oink`. Your
 first job is to build a working dev environment from scratch on this Mac, mimicking the
 primary developer's setup. Then read the project's canon before touching anything.
 
@@ -42,32 +42,18 @@ cd ios && COCOAPODS_DISABLE_STATS=true pod install && cd ..
 
 ## 3. Run it (simulator)
 
-On an Xcode version that Expo 52 supports, `NODE_OPTIONS="--max-old-space-size=16384" npx expo run:ios` is the one-liner.
-
-**On Xcode 26, `expo run:ios` is broken** — its CLI can't parse Xcode 26's `devicectl`
-output, so it misroutes every build to the physical-device signing path and dies with
-"No code signing certificates are available to use." Until Expo 52's CLI catches up, build
-through `xcodebuild` directly and run Metro separately:
+Use a normal signed Debug simulator build with Metro's 16 GB heap:
 
 ```bash
-# 1. build for the booted simulator (find its UDID with `xcrun simctl list devices booted`)
-xcodebuild -workspace ios/ttp.xcworkspace -scheme ttp -configuration Debug \
-  -destination 'platform=iOS Simulator,id=<SIM_UDID>' -derivedDataPath ios/build \
-  -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
-#    (CODE_SIGNING_ALLOWED=NO sidesteps the "resource fork / detritus not allowed" codesign
-#     failure — simulator apps don't need signing.)
-
-# 2. install + start Metro (16 GB heap) + launch, then deep-link the dev client to Metro
-xcrun simctl install <SIM_UDID> ios/build/Build/Products/Debug-iphonesimulator/ttp.app
-NODE_OPTIONS="--max-old-space-size=16384" npx expo start &   # bundle id: com.broeking.ttp
-xcrun simctl launch <SIM_UDID> com.broeking.ttp
-xcrun simctl openurl <SIM_UDID> "exp+ttp://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+NODE_OPTIONS="--max-old-space-size=16384" npx expo run:ios
+python3 scripts/verify-ios-simulator-auth.py
 ```
 
+- **Do NOT disable code signing (`CODE_SIGNING_ALLOWED=NO`) for simulator builds used to test Apple sign-in.** An unsigned simulator app launches normally but fails Sign in with Apple (`AKAuthenticationError -7026` / `ERR_REQUEST_UNKNOWN`). Always verify with `python3 scripts/verify-ios-simulator-auth.py`; see `docs/ios-simulator-auth.md`.
 - **Metro NEEDS the 16 GB heap prefix** on every `expo start` / build command — it OOMs
-  at the default on first bundle. Consider `alias exgo='NODE_OPTIONS="--max-old-space-size=16384" npx expo start'`.
-- Day-to-day after the first native build: `NODE_OPTIONS="--max-old-space-size=16384" npx expo start` (press `i` only works via the fixed `expo run:ios` path; on Xcode 26, relaunch with the `simctl launch` line above).
-- Tests: `npx jest` (should be green before and after your changes).
+  at the default on first bundle. Consider `alias exgo='NODE_OPTIONS="--max-old-space-size=16384" npx expo start --lan'`.
+- Prefer `--lan` (avoid `--localhost`, which can bind only `::1` while the simulator requests `127.0.0.1`), and pass `--clear` if Metro holds a stale file map after switching branches.
+- Non-interactive tests: `npm run test:once` (or `npx jest --watchAll=false --runInBand` — note `npm test` runs `jest --watchAll` and will hang agent shells).
 
 ## 4. Hard rules (these override anything else you'd normally do)
 

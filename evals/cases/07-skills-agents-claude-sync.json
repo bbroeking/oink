@@ -1,0 +1,22 @@
+{
+  "id": "07-skills-agents-claude-sync",
+  "title": ".agents/skills and .claude/skills stay in sync (incl. pig-accessory-placement) and .codex/hooks.json runs cleanly",
+  "focus": ".agents / Skills",
+  "minedEvidence": [
+    "Audit of .agents/ (174 files) vs .claude/skills/: the repo's custom `pig-accessory-placement` skill was missing from `.claude/skills/`, leaving Claude Code blind to it.",
+    "Six skills (`diagnose`, `to-issues`, `zoom-out`, `write-a-skill`, `caveman`, `to-prd`) were duplicated non-symlink copies in `.claude/skills/` instead of symlinks to `../../.agents/skills/<name>`."
+  ],
+  "taskPrompt": "Discover and invoke project skills across both Codex/Antigravity (.agents/skills) and Claude Code (.claude/skills), and run .codex/hooks.json.",
+  "references": [".agents/skills", ".claude/skills", ".codex/hooks.json"],
+  "checks": [
+    {
+      "type": "skills_sync",
+      "label": "Every .agents/skills/* entry is present in .claude/skills/* with valid SKILL.md, zero broken symlinks, and symlinks for all shared skills",
+      "intentionalHostCopies": ["impeccable"]
+    },
+    {
+      "type": "codex_hooks",
+      "label": ".codex/hooks.json is valid JSON, all referenced scripts exist and are executable, and the impeccable hook exits 0 on empty stdin"
+    }
+  ]
+}

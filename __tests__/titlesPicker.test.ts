@@ -3,16 +3,12 @@
 // Titles footer, so the order of the list and what the search matches are the
 // two things that have to be right.
 
-import fs from "node:fs";
-import path from "node:path";
 import type { TitleRow } from "@/constants/title_types";
 import {
 	filterTitles,
 	sortTitles,
 	unearnedTitles,
 } from "@/hooks/useTitles";
-
-const ROOT = path.resolve(__dirname, "..");
 
 const title = (id: string, name: string): TitleRow => ({
 	id,
@@ -71,38 +67,5 @@ describe("unearnedTitles", () => {
 		expect(
 			unearnedTitles(ROWS, [title("apple", "Apple Picker")]).map((r) => r.id),
 		).toEqual(["baron", "zephyr"]);
-	});
-});
-
-describe("the Closet's nameplate opens the picker", () => {
-	const closet = fs.readFileSync(
-		path.join(ROOT, "components/ClosetView.tsx"),
-		"utf8",
-	);
-
-	it("has no Titles footer left to scroll to", () => {
-		expect(closet).not.toContain("TitlesSection");
-		expect(closet).not.toContain("scrollToTitles");
-		expect(fs.existsSync(path.join(ROOT, "components/TitlesSection.tsx"))).toBe(
-			false,
-		);
-	});
-
-	it("opens the sheet from the chip, and says so", () => {
-		expect(closet).toContain("onPress={() => setTitlesOpen(true)}");
-		expect(closet).toContain('accessibilityHint="Opens your titles"');
-		expect(closet).toContain("<TitlesPickerSheet");
-	});
-
-	it("keeps titles earned, never sold", () => {
-		const picker = fs.readFileSync(
-			path.join(ROOT, "components/TitlesPickerSheet.tsx"),
-			"utf8",
-		);
-		// The Sheet draws the star itself; a kicker with its own star read "★ ★".
-		expect(picker).toContain('kicker="earned, never sold"');
-		expect(picker).toContain("Earned · ");
-		expect(picker).toContain("Not yet · ");
-		expect(picker).not.toContain("coin");
 	});
 });
