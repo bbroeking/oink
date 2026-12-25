@@ -286,8 +286,16 @@ export function useShopCatalog(): UseShopCatalog {
       }, 2000);
       return () => clearTimeout(t);
     }
-    const t = setInterval(() => setResetsIn((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(t);
+    // Shop surfaces format resetsIn via formatCountdownHM (whole minutes only).
+    // Step straight to the next minute-display boundary (or exact rollover at 0)
+    // instead of firing setState + re-rendering the entire Shop & Closet every
+    // second.
+    const stepSecs = resetsIn > 60 ? (resetsIn % 60) + 1 : resetsIn;
+    const t = setTimeout(
+      () => setResetsIn((s) => Math.max(0, s - stepSecs)),
+      stepSecs * 1000,
+    );
+    return () => clearTimeout(t);
   }, [appActive, focused, loading, error, resetsIn, load]);
 
   const patchActiveIds = useCallback(

@@ -216,7 +216,7 @@ export function RewardReturn({
 								pigId={pigId}
 								pigAnimation={state.phase === "arrive" && !drive.cuts ? "walk" : "idle"}
 								pigReaction={reaction}
-								onPigFrame={setFrame}
+								onPigFrame={carry && state.phase === "arrive" ? setFrame : undefined}
 								hideAccessory
 							/>
 							{carry && state.phase === "arrive" ? (

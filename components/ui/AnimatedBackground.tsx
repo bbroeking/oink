@@ -19,6 +19,7 @@ import {
 	type ImageResizeMode,
 } from "react-native";
 import { useMotionPolicy } from "@/hooks/useMotionPolicy";
+import { usePigActive } from "@/hooks/usePigActive";
 
 interface Props {
 	frames: ImageSourcePropType[];
@@ -36,6 +37,7 @@ export function AnimatedBackground({
 }: Props) {
 	const { width, height } = useWindowDimensions();
 	const motionPolicy = useMotionPolicy();
+	const active = usePigActive();
 	const n = frames.length;
 	const opA = useRef(new Animated.Value(1)).current; // layer A starts visible (frame 0)
 	const opB = useRef(new Animated.Value(0)).current;
@@ -44,7 +46,7 @@ export function AnimatedBackground({
 	const [aTop, setATop] = useState(false); // is layer A rendered on top?
 
 	useEffect(() => {
-		if (n < 2 || !motionPolicy.allowDecorativeMotion) {
+		if (n < 2 || !motionPolicy.allowDecorativeMotion || !active) {
 			setA(0);
 			setB(n > 1 ? 1 : 0);
 			setATop(false);
@@ -100,7 +102,7 @@ export function AnimatedBackground({
 			opA.stopAnimation();
 			opB.stopAnimation();
 		};
-	}, [n, frameMs, motionPolicy.allowDecorativeMotion, opA, opB]);
+	}, [n, frameMs, motionPolicy.allowDecorativeMotion, active, opA, opB]);
 
 	if (n === 0) return <View style={styles.root}>{children}</View>;
 

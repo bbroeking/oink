@@ -209,4 +209,50 @@ describe("shop request lifecycle", () => {
     expect(catalog.error).toBeNull();
     expect(catalog.counter).toBe(42);
   });
+
+  it("ticks on minute display boundaries instead of re-rendering every second, and still rolls over at 0", async () => {
+    mockRpc.mockReset().mockImplementation((name) =>
+      Promise.resolve({
+        data: name === "daily_shop" ? [] : 125,
+        error: null,
+      }),
+    );
+    let renderCount = 0;
+    function CountingProbe() {
+      renderCount++;
+      const value = useShopCatalog();
+      React.useEffect(() => {
+        catalog = value;
+      }, [value]);
+      return null;
+    }
+    await act(async () => {
+      renderer = TestRenderer.create(<CountingProbe />);
+    });
+    const afterMount = renderCount;
+    expect(catalog.resetsIn).toBe(125);
+
+    // Advance 60s in 1s increments: 125 -> 119 (at +6s) -> 59 (at +66s)
+    for (let s = 0; s < 60; s++) {
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+    }
+    expect(renderCount - afterMount).toBeLessThanOrEqual(2);
+    expect(catalog.resetsIn).toBe(119);
+
+    // Advance to the next minute boundary (+6s -> 59s) and then to rollover (+59s -> 0)
+    await act(async () => {
+      jest.advanceTimersByTime(6_000);
+    });
+    expect(catalog.resetsIn).toBe(59);
+    await act(async () => {
+      jest.advanceTimersByTime(59_000);
+    });
+    expect(catalog.resetsIn).toBe(0);
+    await act(async () => {
+      jest.advanceTimersByTime(2_000);
+    });
+    expect(mockSession).toHaveBeenCalledTimes(2);
+  });
 });

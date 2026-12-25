@@ -85,4 +85,32 @@ describe("AnimatedBackground — frames must not be in the touch path", () => {
 		expect(JSON.stringify(r.toJSON())).toContain("solo");
 		act(() => r.unmount());
 	});
+
+	test("pauses crossfade animations when screen is unfocused", async () => {
+		jest.useFakeTimers();
+		const { Animated } = require("react-native");
+		const { NavigationContext } = require("expo-router/react-navigation");
+		const timingSpy = jest.spyOn(Animated, "timing");
+		try {
+			const blurredNav = {
+				isFocused: () => false,
+				addListener: () => () => {},
+			};
+			const r = await renderAct(
+				<NavigationContext.Provider value={blurredNav}>
+					<AnimatedBackground frames={[1, 2, 3]} frameMs={1700}>
+						<Text>hidden</Text>
+					</AnimatedBackground>
+				</NavigationContext.Provider>
+			);
+			act(() => {
+				jest.advanceTimersByTime(10_000);
+			});
+			expect(timingSpy).not.toHaveBeenCalled();
+			act(() => r.unmount());
+		} finally {
+			timingSpy.mockRestore();
+			jest.useRealTimers();
+		}
+	});
 });

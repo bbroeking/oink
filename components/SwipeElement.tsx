@@ -99,7 +99,6 @@ export default function SwipeElement({
 	const [reaction, setReaction] = useState<PigReaction | null>(null);
 	const [sixSevenActive, setSixSevenActive] = useState(false);
 	const reactionSequence = useRef(0);
-	const [pigFrameIdx, setPigFrameIdx] = useState(0);
 	const activeReactionRef = useRef<PigReactionKind | "sixseven" | null>(null);
 	const restingMood: PigMood = restingAnim === "happy" || restingAnim === "sad" || restingAnim === "tired" ? restingAnim : "content";
 	const pigAnim = sixSevenActive ? "happy" : reaction?.kind ?? restingAnim;
@@ -297,8 +296,6 @@ export default function SwipeElement({
 						onRendererChange={(kind) => setRiveActive(kind === "rive")}
 						pigMood={restingMood}
 						pigReaction={reaction}
-						pigFrameIdx={pigFrameIdx}
-						onPigFrame={setPigFrameIdx}
 						onPigComplete={() => {
 							if (activeReactionRef.current !== "sixseven") goToRest();
 						}}

@@ -354,8 +354,6 @@ function VolleyPig({
 	g: PastureGeometry;
 	sized: SceneStyles;
 }) {
-	// A living surface: the worn items ride the breathing frame.
-	const [frame, setFrame] = useState(0);
 	const stage = pigStagePropsForLook(look);
 	const facing = side === "left" ? "right" : "left";
 	const near = (fx: number) => (side === "left" ? fx : 1 - fx);
@@ -375,8 +373,6 @@ function VolleyPig({
 						pigMood="content"
 						pigReaction={reaction}
 						onPigComplete={onReactionDone}
-						pigFrameIdx={frame}
-						onPigFrame={setFrame}
 					/>
 				</View>
 			)}

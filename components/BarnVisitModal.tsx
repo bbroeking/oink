@@ -720,15 +720,18 @@ function BarnVisitSession({
     });
   }, []);
 
-	// Live countdown: while a per-friend lock is set, re-render once a second so
-	// the "comes back in Xh Ym" label (napUntil → lockLabel) ticks down instead
-	// of freezing at the value it had the moment the lock was set.
-	const [, setNowTick] = useState(0);
+	// Live countdown: lockLabel displays whole minutes (ceil(ms / 60000)), so
+	// wake only on minute boundaries instead of re-rendering the full visit
+	// modal every second.
+	const [nowTick, setNowTick] = useState(0);
 	useEffect(() => {
 		if (!lockedUntil) return;
-		const id = setInterval(() => setNowTick((n) => n + 1), 1000);
-		return () => clearInterval(id);
-	}, [lockedUntil]);
+		const ms = remainingMs(lockedUntil);
+		if (ms <= 0) return;
+		const delayMs = ((ms - 1) % 60_000) + 1;
+		const id = setTimeout(() => setNowTick((n) => n + 1), delayMs);
+		return () => clearTimeout(id);
+	}, [lockedUntil, nowTick]);
 
 	// Tired is a TOAST, not a screen. The visit is spent; nothing about the barn
 	// changes, so nothing on the barn should move. The bottom bar quietly becomes
@@ -1854,9 +1857,6 @@ function TapPig({
 	const scale = stage === "room" ? 1 : host ? HOST_SCALE : VISITOR_SCALE;
 	const box = stage === "room" ? ROOM_PIG_BOX : host ? HOST_BOX : VISITOR_BOX;
 	const shadowW = box * 0.5;
-	// Living mood surface: track the live sprite frame so equipped items ride
-	// along with the breathing pig (same wiring as SwipeElement).
-	const [pigFrameIdx, setPigFrameIdx] = useState(0);
 	const chipStyle = chipWobble
 		? {
 				transform: [
@@ -1945,8 +1945,6 @@ function TapPig({
 						onPigComplete={onReactionDone}
 						onRendererChange={(kind) => setRiveActive(kind === "rive")}
 						pigId={pigId}
-						pigFrameIdx={pigFrameIdx}
-						onPigFrame={setPigFrameIdx}
 						ritual={ritual}
 						facing={facing}
 						equipped={equip.hat}
