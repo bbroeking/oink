@@ -85,6 +85,27 @@ interface InviteRow {
 	expires_at: string;
 }
 
+function playerFromRow(row: ProfileRow): PlayerRecord {
+	return {
+		userId: row.id,
+		username: row.username,
+		look: {
+			pigId: row.active_pig_id ?? DEFAULT_LOOK.pigId,
+			hat: row.active_hat_id,
+			bow: row.active_bow_id,
+			glasses: row.active_glasses_id,
+			mask: row.active_mask_id,
+			neck: row.active_neck_id,
+			held: row.active_held_id,
+			aura: row.active_aura_id,
+			wallow: row.wallow_count ?? 0,
+		},
+		isTest: row.is_test === true,
+		featureOverrides: isRecord(row.feature_overrides) ? row.feature_overrides : {},
+		hideFromLeaderboard: row.hide_from_leaderboard === true,
+	};
+}
+
 function inviteToRow(r: InviteRecord): InviteRow {
 	return {
 		code: r.code,
@@ -193,25 +214,19 @@ export class SupabaseStore implements Store {
 		const { data, error } = await this.db.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).maybeSingle();
 		if (error) throw new StoreError("loadPlayer", error.code, error.message);
 		if (!data) return null;
-		const row = data as unknown as ProfileRow;
-		return {
-			userId: row.id,
-			username: row.username,
-			look: {
-				pigId: row.active_pig_id ?? DEFAULT_LOOK.pigId,
-				hat: row.active_hat_id,
-				bow: row.active_bow_id,
-				glasses: row.active_glasses_id,
-				mask: row.active_mask_id,
-				neck: row.active_neck_id,
-				held: row.active_held_id,
-				aura: row.active_aura_id,
-				wallow: row.wallow_count ?? 0,
-			},
-			isTest: row.is_test === true,
-			featureOverrides: isRecord(row.feature_overrides) ? row.feature_overrides : {},
-			hideFromLeaderboard: row.hide_from_leaderboard === true,
-		};
+		return playerFromRow(data as unknown as ProfileRow);
+	}
+
+	async loadPlayers(userIds: string[]): Promise<Map<string, PlayerRecord>> {
+		const ids = [...new Set(userIds.filter(isUuid))];
+		const out = new Map<string, PlayerRecord>();
+		if (ids.length === 0) return out;
+		const { data, error } = await this.db.from("profiles").select(PROFILE_COLUMNS).in("id", ids);
+		if (error) throw new StoreError("loadPlayers", error.code, error.message);
+		for (const row of (data ?? []) as unknown as ProfileRow[]) {
+			out.set(row.id, playerFromRow(row));
+		}
+		return out;
 	}
 
 	async loadSocialGraph(userId: string): Promise<SocialGraph> {
@@ -300,6 +315,15 @@ export class SupabaseStore implements Store {
 	}
 
 	// ── Invites ──────────────────────────────────────────────────────────────
+
+	async insertInvite(invite: InviteRecord): Promise<boolean> {
+		if (this.missing.has("play_invites")) return this.fallback.insertInvite(invite);
+		const { error } = await this.db.from("play_invites").insert(inviteToRow(invite));
+		if (this.isMissing("play_invites", error)) return this.fallback.insertInvite(invite);
+		if (error?.code === "23505") return false;
+		if (error) throw new StoreError("insertInvite", error.code, error.message);
+		return true;
+	}
 
 	async saveInvite(invite: InviteRecord): Promise<void> {
 		if (this.missing.has("play_invites")) return this.fallback.saveInvite(invite);

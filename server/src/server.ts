@@ -114,11 +114,20 @@ export function createPlayServer(opts: PlayServerOptions): PlayServer {
 			? new ExpoPushSender({ accessToken: config.expoAccessToken, fetch: opts.fetch, clock, log, tasks })
 			: new LogPushSender(log));
 
-	const settings = new Settings({ store, games, clock, log, production: config.production, pollMs: config.settingsPollMs });
+	// The hub and rooms are built after settings; presence & idle check reach them late.
+	let hubRef: Hub | null = null;
+	let roomsRef: RoomManager | null = null;
+	const settings = new Settings({
+		store,
+		games,
+		clock,
+		log,
+		production: config.production,
+		pollMs: config.settingsPollMs,
+		isIdle: () => (hubRef?.connections ?? 0) === 0 && (roomsRef?.size ?? 0) === 0,
+	});
 	const players = new PlayerDirectory({ store, settings, clock, log, access: config.access });
 	const notifier = new Notifier({ store, sender, log, tasks });
-	// The hub is built last (it needs everything else); presence reaches it late.
-	let hubRef: Hub | null = null;
 	const presence: Presence = {
 		isOnline: (userId) => hubRef?.isOnline(userId) ?? false,
 		send: (userId, msg) => hubRef?.send(userId, msg),
@@ -139,6 +148,7 @@ export function createPlayServer(opts: PlayServerOptions): PlayServer {
 		maxRooms: config.maxRooms,
 		hooks: opts.hooks,
 	});
+	roomsRef = rooms;
 	const matchmaker = new Matchmaker({
 		games,
 		rooms,

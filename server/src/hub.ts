@@ -289,7 +289,10 @@ export class Hub implements Presence {
 
 		let player;
 		try {
-			player = await this.deps.players.load(userId, { name });
+			[player] = await Promise.all([
+				this.deps.players.load(userId, { name }),
+				this.deps.settings.ensureFresh(),
+			]);
 		} catch (err) {
 			this.deps.log.error("loading a player failed", { userId, err });
 			this.close(session, CLOSE.internal, "try again");
