@@ -423,15 +423,14 @@ function RootLayoutInner() {
     let cancelled = false;
     (async () => {
       const seenKey = `pig_friends_launch_v1_seen:${sessionUserId}`;
-      const [seen, profile] = await Promise.all([
-        AsyncStorage.getItem(seenKey),
-        supabase
-          .from("profiles")
-          .select("is_vip")
-          .eq("id", sessionUserId)
-          .maybeSingle(),
-      ]);
+      const seen = await AsyncStorage.getItem(seenKey);
       if (cancelled || seen) return;
+      const profile = await supabase
+        .from("profiles")
+        .select("is_vip")
+        .eq("id", sessionUserId)
+        .maybeSingle();
+      if (cancelled) return;
       setPigFriendsMember(profile.data?.is_vip === true);
       setPigFriendsLaunchUid(sessionUserId);
       setPigFriendsLaunch(true);
@@ -445,21 +444,21 @@ function RootLayoutInner() {
   // attributable (id + username) instead of anonymous — makes "Freddy and
   // Jen are having issues" something we can actually look up.
   useEffect(() => {
+    if (!authChecked) return;
+    if (!sessionUserId) {
+      Sentry.setUser(null);
+      return;
+    }
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.auth.getUser();
-      if (cancelled) return;
-      if (!data.user) {
-        Sentry.setUser(null);
-        return;
-      }
       const { data: prof } = await supabase
         .from("profiles")
         .select("username")
-        .eq("id", data.user.id)
+        .eq("id", sessionUserId)
         .maybeSingle();
+      if (cancelled) return;
       Sentry.setUser({
-        id: data.user.id,
+        id: sessionUserId,
         username: prof?.username ?? undefined,
       });
     })();
@@ -474,7 +473,7 @@ function RootLayoutInner() {
   // mounts and the dismiss handler clears the state + writes
   // mark_schism_seen so the user never sees the same crossing twice.
   useEffect(() => {
-    if (!authChecked) return;
+    if (!authChecked || !sessionUserId) return;
     let cancelled = false;
     const check = async () => {
       const r = await rpc<{
@@ -504,7 +503,7 @@ function RootLayoutInner() {
   // modal once a season has been finalized. Independent of the
   // schism poll so a finalized season shows even mid-schism.
   useEffect(() => {
-    if (!authChecked) return;
+    if (!authChecked || !sessionUserId) return;
     let cancelled = false;
     const check = async () => {
       const r = await rpc<{ pending?: boolean } & Partial<FinaleResult>>(
@@ -530,12 +529,10 @@ function RootLayoutInner() {
   // AND no `s2_intro_seen:{uid}` stamp yet. Queue-slotted (pri 27) so it
   // serializes behind the season-end recap on flip day and never fights it.
   useEffect(() => {
-    if (!authChecked || !coopDig) return;
+    if (!authChecked || !coopDig || !sessionUserId) return;
     let cancelled = false;
     (async () => {
-      const { data: ures } = await supabase.auth.getUser();
-      const me = ures?.user?.id;
-      if (cancelled || !me) return;
+      const me = sessionUserId;
       const seen = await AsyncStorage.getItem(`s2_intro_seen:${me}`);
       if (cancelled || seen) return;
       // The tale tells the Hunger BEGINNING: once a season without it is
@@ -561,11 +558,10 @@ function RootLayoutInner() {
   // becomes active so a Sounder Oink sent while backgrounded is admitted by the
   // shared popup queue on the next activation.
   useEffect(() => {
-    if (!authChecked) return;
+    if (!authChecked || !sessionUserId) return;
     let cancelled = false;
     const check = async () => {
-      const { data: ures } = await supabase.auth.getUser();
-      const me = ures?.user?.id;
+      const me = sessionUserId;
       if (!me || cancelled) return;
       const SEEN = "away_seen_v1";
       const LEGACY = "rituals_seen_v1";
@@ -821,10 +817,15 @@ function RootLayoutInner() {
   // seen (claimed = true, viewed_at = null) in one batch.
   // AchievementDigestModal marks the batch viewed on dismiss. Polls on
   // launch + foreground, but never clobbers an in-progress queue.
+  // Gate the heavy full-catalog my_achievements() behind the indexed
+  // my_unclaimed_achievement_count() check so resumes with 0 unviewed
+  // achievements skip scanning progress subqueries.
   useEffect(() => {
-    if (!authChecked) return;
+    if (!authChecked || !sessionUserId) return;
     let cancelled = false;
     const check = async () => {
+      const count = await rpc<number>("my_unclaimed_achievement_count");
+      if (cancelled || typeof count !== "number" || count <= 0) return;
       const rows = (await rpc<AchievementRow[]>("my_achievements")) ?? [];
       if (cancelled) return;
       const unseen = rows

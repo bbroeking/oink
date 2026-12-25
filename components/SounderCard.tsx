@@ -150,7 +150,7 @@ export function SounderCard({
 	const [staleInviteIds, setStaleInviteIds] = useState<Set<string>>(new Set());
 
 	useEffect(() => {
-		supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
+		supabase.auth.getSession().then(({ data }) => setMe(data.session?.user?.id ?? null));
 	}, []);
 
 	const inCrew = !!crew.crew;

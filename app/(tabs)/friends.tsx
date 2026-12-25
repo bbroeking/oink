@@ -20,8 +20,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router/react-navigation";
 import { useLocalSearchParams } from "expo-router";
 import { supabase } from "../../utils/supabase";
-import { rpc } from "@/utils/rpc";
-import type { TradeRow } from "@/constants/trade_types";
 import type { IconName } from "@/components/ui";
 import {
 	PageHeader,
@@ -186,22 +184,25 @@ export default function FriendsHubScreen() {
 	// before the Inbox segment is opened; the Inbox itself reports
 	// updates via onActionableCount while it's on screen.
 	const refreshCount = useCallback(async (uid: string) => {
-		const { count: frCount } = await supabase
-			.from("friendships")
-			.select("requester_id", { count: "exact", head: true })
-			.eq("receiver_id", uid)
-			.eq("status", "pending");
-		const trades = await rpc<TradeRow[]>("my_tickle_trades");
-		const trCount = (trades ?? []).filter(
-			(t) => t.status === "pending" && t.target_id === uid
-		).length;
-		setInboxCount((frCount ?? 0) + trCount);
+		const [{ count: frCount }, { count: trCount }] = await Promise.all([
+			supabase
+				.from("friendships")
+				.select("requester_id", { count: "exact", head: true })
+				.eq("receiver_id", uid)
+				.eq("status", "pending"),
+			supabase
+				.from("tickle_trades")
+				.select("id", { count: "exact", head: true })
+				.eq("target_id", uid)
+				.eq("status", "pending"),
+		]);
+		setInboxCount((frCount ?? 0) + (trCount ?? 0));
 	}, []);
 
 	useFocusEffect(
 		useCallback(() => {
-			supabase.auth.getUser().then(({ data }) => {
-				const uid = data.user?.id ?? null;
+			supabase.auth.getSession().then(({ data }) => {
+				const uid = data.session?.user?.id ?? null;
 				setUserId(uid);
 				if (uid) refreshCount(uid);
 			});
