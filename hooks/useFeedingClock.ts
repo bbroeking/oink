@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
-import { feedingNowMs, subscribeFeedingClock } from "@/utils/feedingClock";
+import {
+  feedingNowMs,
+  hasFeedingClock,
+  subscribeFeedingClock,
+} from "@/utils/feedingClock";
 import { subscribeFeedingTimeZone } from "@/utils/feedingTimeZone";
 import {
   feedingPhaseView,
@@ -11,7 +15,8 @@ import {
 } from "@/utils/rooting";
 
 const DISPLAY_TICK_MS = 15_000;
-const SERVER_RESYNC_MS = 60_000;
+export const SERVER_RESYNC_MS = 300_000;
+export const UNANCHORED_RESYNC_MS = 60_000;
 type Reconcile = (force?: boolean) => void | Promise<void>;
 
 /** Keep Feeding UI on the server-anchored clock while its screen is visible. */
@@ -26,7 +31,7 @@ export function useFeedingClock({
   const [appState, setAppState] = useState<AppStateStatus>(
     AppState.currentState ?? "active",
   );
-  const phaseRef = useRef(patchPhaseOpen(feedingNowMs()));
+  const phaseRef = useRef<boolean | null>(null);
   // Server time can jump in either direction when the first authoritative
   // anchor arrives. Measure polling cadence on the runtime's monotonic clock.
   const lastResyncRef = useRef<number | null>(null);
@@ -83,10 +88,11 @@ export function useFeedingClock({
       const lastResyncAt = lastResyncRef.current;
       phaseRef.current = nextOpen;
       setRevision((revision) => revision + 1);
+      const resyncMs = hasFeedingClock() ? SERVER_RESYNC_MS : UNANCHORED_RESYNC_MS;
       if (
         crossedBoundary ||
         lastResyncAt == null ||
-        performance.now() - lastResyncAt >= SERVER_RESYNC_MS
+        performance.now() - lastResyncAt >= resyncMs
       ) {
         lastResyncRef.current = performance.now();
         void reconcile(true);

@@ -282,27 +282,38 @@ export default function Friends({
 		setLoaded(true);
 		const capped = ids.slice(0, FRIEND_CAP_LIMIT);
 		if (capped.length > 0) {
-			const [profileRes, friendCrews, favRes] = await Promise.all([
-				(async () => {
-					const rich = await supabase
-						.from("profiles")
-						.select(
-							"id, username, tickles_earned, discriminator, alignment_score, active_hat_id, wallow_count, active_hat:hats!profiles_active_hat_id_fkey(name)"
-						)
-						.in("id", capped);
-					if (!rich.error) return rich;
-					return supabase
-						.from("profiles")
-						.select(
-							"id, username, tickles_earned, discriminator, alignment_score, active_hat_id, active_hat:hats!profiles_active_hat_id_fkey(name)"
-						)
-						.in("id", capped);
-				})(),
-				fetchFriendsCrews(),
-				// Pinned set — one owner-only select. Fail-soft to empty (a dark
-				// migration / RLS miss just leaves the list unsorted-by-favorite).
-				supabase.from("friend_favorites").select("friend_id").eq("user_id", userId)
-			]);
+			// Run profiles + crews + favorites + visit budget/locks/streaks/wishes/satchel
+			// in ONE parallel stage keyed off `capped` (cuts 3 serial stages -> 2 while
+			// keeping 0 extra queries for 0-friend users).
+			const [profileRes, friendCrews, favRes, st, locks, streaks, wishes, bag] =
+				await Promise.all([
+					(async () => {
+						const rich = await supabase
+							.from("profiles")
+							.select(
+								"id, username, tickles_earned, discriminator, alignment_score, active_hat_id, wallow_count, active_hat:hats!profiles_active_hat_id_fkey(name)"
+							)
+							.in("id", capped);
+						if (!rich.error) return rich;
+						return supabase
+							.from("profiles")
+							.select(
+								"id, username, tickles_earned, discriminator, alignment_score, active_hat_id, active_hat:hats!profiles_active_hat_id_fkey(name)"
+							)
+							.in("id", capped);
+					})(),
+					fetchFriendsCrews(),
+					// Pinned set — one owner-only select. Fail-soft to empty (a dark
+					// migration / RLS miss just leaves the list unsorted-by-favorite).
+					supabase.from("friend_favorites").select("friend_id").eq("user_id", userId),
+					fetchBarnVisitStatus(capped[0]),
+					rpcAction<{
+						pairs?: { target_id: string; locked: boolean }[];
+					}>("barn_pair_locks", { p_targets: capped }),
+					fetchFriendVisitStreaks(capped),
+					fetchFriendWishes(capped),
+					fetchMySatchel(),
+				]);
 			const list = profileRes.data ?? [];
 			setFriends(list);
 			setCrewNames(new Map(friendCrews.map((fc) => [fc.friend_id, fc.crew_name])));
@@ -311,28 +322,7 @@ export default function Friends({
 					? new Set()
 					: new Set((favRes.data ?? []).map((r) => r.friend_id))
 			);
-
-			// Read the shared visit budget once. barn_visit_status's
-			// visits_left / visits_refresh_at are window-global (they count
-			// distinct barns opened this 3h window, not this pair), so any
-			// friend's id returns the same budget — we just need a non-self
-			// target to satisfy the RPC. Gates every row's visit button.
-			const probe = list[0];
-			if (probe) {
-				// Two reads in parallel: the window-global budget (one probe id,
-				// any non-self target returns the same visits_left → the global
-				// gate) and the per-pair locks for every visible friend (the
-				// per-row gate). Both fail soft — a dark migration leaves the
-				// state at its permissive default (null budget / empty lock set).
-				const [st, locks, streaks, wishes, bag] = await Promise.all([
-					fetchBarnVisitStatus(probe.id),
-					rpcAction<{
-						pairs?: { target_id: string; locked: boolean }[];
-					}>("barn_pair_locks", { p_targets: list.map((p) => p.id) }),
-					fetchFriendVisitStreaks(list.map((p) => p.id)),
-					fetchFriendWishes(list.map((p) => p.id)),
-					fetchMySatchel(),
-				]);
+			if (list.length > 0) {
 				setFriendWishes(
 					wishes.ok ? new Map(wishes.wishes.map((w) => [w.target_id, w])) : new Map(),
 				);
@@ -375,8 +365,8 @@ export default function Friends({
 			// First social surface touch — ask for push permission so
 			// we can notify incoming requests + fulfills.
 			// Idempotent + cheap on re-focus.
-			ensurePushPermission();
-		}, [load])
+			ensurePushPermission({ userId });
+		}, [load, userId])
 	);
 
 	return (
@@ -1840,6 +1830,7 @@ function AddFriend({ userId, onSent }: { userId: string; onSent: () => void }) {
 	// Debounced search-as-you-type. MOTION.debounce is short enough to feel
 	// live but long enough to avoid hammering the RPC on every keystroke.
 	useEffect(() => {
+		let cancelled = false;
 		if (debounceRef.current) clearTimeout(debounceRef.current);
 		const q = query.trim();
 		if (q.length < 1) {
@@ -1850,10 +1841,12 @@ function AddFriend({ userId, onSent }: { userId: string; onSent: () => void }) {
 		setSearching(true);
 		debounceRef.current = setTimeout(async () => {
 			const data = await searchUsers(q, 10);
+			if (cancelled) return;
 			setResults(data);
 			setSearching(false);
 		}, MOTION.debounce);
 		return () => {
+			cancelled = true;
 			if (debounceRef.current) clearTimeout(debounceRef.current);
 		};
 	}, [query, searchNonce]);

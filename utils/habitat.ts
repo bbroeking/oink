@@ -474,6 +474,18 @@ export function createHabitatDraft(snapshot: HabitatSnapshot): HabitatDraft {
     baseRevision: snapshot.revision,
   };
 }
+export const MAX_HABITAT_DRAFT_HISTORY = 50;
+
+function appendDraftHistory(
+  history: HabitatPositions<string | null>[],
+  entry: HabitatPositions<string | null>,
+): HabitatPositions<string | null>[] {
+  if (history.length >= MAX_HABITAT_DRAFT_HISTORY) {
+    return [...history.slice(history.length - MAX_HABITAT_DRAFT_HISTORY + 1), entry];
+  }
+  return [...history, entry];
+}
+
 export function habitatDraftPlace(
   draft: HabitatDraft,
   position: HabitatPosition,
@@ -487,7 +499,7 @@ export function habitatDraftPlace(
   return {
     ...draft,
     positions: next,
-    history: [...draft.history, draft.positions],
+    history: appendDraftHistory(draft.history, draft.positions),
   };
 }
 export function habitatDraftRemove(
@@ -499,7 +511,7 @@ export function habitatDraftRemove(
   return {
     ...draft,
     positions: { ...draft.positions, [position]: null },
-    history: [...draft.history, draft.positions],
+    history: appendDraftHistory(draft.history, draft.positions),
   };
 }
 export function habitatDraftUndo(draft: HabitatDraft): HabitatDraft {
@@ -522,8 +534,9 @@ export function draftSnapshot(
   draft: HabitatDraft,
   base: HabitatSnapshot,
   items: HabitatCatalogItem[],
+  catalogById?: ReadonlyMap<string, HabitatCatalogItem>,
 ): HabitatSnapshot {
-  const byId = new Map(items.map((i) => [i.id, i]));
+  const byId = catalogById ?? new Map(items.map((i) => [i.id, i]));
   const positions = emptyPositions<HabitatPlacedItem | null>(null);
   for (const key of HABITAT_POSITION_KEYS) {
     const itemId = draft.positions[key];

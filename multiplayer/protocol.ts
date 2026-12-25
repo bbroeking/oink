@@ -240,8 +240,6 @@ export type ClientMessage =
 	| (Req & { t: "room.rematch"; roomId: string })
 	| (Req & { t: "room.start"; roomId: string });
 
-export type ClientMessageType = ClientMessage["t"];
-
 // ── Server → client ─────────────────────────────────────────────────────────
 
 export interface ResumeState {

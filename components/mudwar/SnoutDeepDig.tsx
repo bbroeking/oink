@@ -214,25 +214,41 @@ export function SnoutDeepDig({
     Math.max(0, Math.floor((session.windowEndsAtMs - feedingNowMs()) / 1000)),
   );
   useEffect(() => {
-    const tick = () => {
-      const left = Math.max(0, Math.floor((session.windowEndsAtMs - feedingNowMs()) / 1000));
-      setSecondsLeft(left);
-      if (left === 0 && !stateRef.current.ended) {
-        // The server ties the row at its synced log when the window closes
-        // (close_open_rootings); push the last few actions first so the
-        // cron's tie is this dig, not the one from five actions ago.
-        const cur = stateRef.current;
-        if (cur.actions.length !== lastSyncedRef.current) {
-          lastSyncedRef.current = cur.actions.length;
-          onSync(cur.layer, cur.actions, cur.banked).catch(() => {});
+    if (!restored) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      const remainingMs = session.windowEndsAtMs - feedingNowMs();
+      const left = Math.max(0, Math.floor(remainingMs / 1000));
+      setSecondsLeft((prev) => (prev === left ? prev : left));
+      if (left === 0) {
+        if (!stateRef.current.ended) {
+          // The server ties the row at its synced log when the window closes
+          // (close_open_rootings); push the last few actions first so the
+          // cron's tie is this dig, not the one from five actions ago.
+          const cur = stateRef.current;
+          if (cur.actions.length !== lastSyncedRef.current) {
+            lastSyncedRef.current = cur.actions.length;
+            onSync(cur.layer, cur.actions, cur.banked).catch(() => {});
+          }
+          dispatch({ type: "close" });
         }
-        dispatch({ type: "close" });
+        return;
       }
+      // SnoutDeepPatch formats secondsLeft via formatCountdownHM (whole minutes),
+      // so wake on the exact next minute-display change or at expiry (0).
+      const nextDisplaySecs = left > 60 ? (left % 60) + 1 : left;
+      const subSecondMs = remainingMs - left * 1000;
+      const delayMs = Math.max(
+        50,
+        nextDisplaySecs * 1000 + Math.max(0, subSecondMs),
+      );
+      timer = setTimeout(schedule, delayMs);
     };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [session.windowEndsAtMs, dispatch, onSync]);
+    schedule();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [restored, session.windowEndsAtMs, dispatch, onSync]);
 
   // ── The end → submit, then the receipt ────────────────────────────────────
   const onDone = useCallback(

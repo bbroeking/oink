@@ -21,9 +21,9 @@ jest.mock("expo-router/react-navigation", () => ({
 	},
 }));
 
-const mockGetUser = jest
+const mockGetSession = jest
 	.fn()
-	.mockResolvedValue({ data: { user: { id: "u1" } } });
+	.mockResolvedValue({ data: { session: { user: { id: "u1" } } } });
 const mockChannel = {
 	on() {
 		return this;
@@ -34,7 +34,7 @@ const mockChannel = {
 };
 jest.mock("../utils/supabase", () => ({
 	supabase: {
-		auth: { getUser: () => mockGetUser() },
+		auth: { getSession: () => mockGetSession() },
 		channel: () => mockChannel,
 		removeChannel: jest.fn(),
 		getChannels: () => [],

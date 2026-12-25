@@ -221,112 +221,154 @@ export function Inbox({ userId, onActionableCount }: Props) {
 	// it starts at rest every time the Inbox segment opens. (2026-10-04)
 	const edge = useScrollEdge();
 
-	const load = useCallback(async () => {
-		// Trades — one RPC covers incoming / outgoing / answered.
-		const trades = (await rpc<TradeRow[]>("my_tickle_trades")) ?? [];
-		setIncomingTrades(trades.filter((t) => t.status === "pending" && t.target_id === userId));
-		setOutgoingTrades(trades.filter((t) => t.status === "pending" && t.requester_id === userId));
-		setAnswered(trades.filter((t) => t.status === "fulfilled" && t.requester_id === userId));
-		setGifted(trades.filter((t) => t.status === "fulfilled" && t.target_id === userId));
-		setSounderMessages(await fetchSounderMessages(100));
-		setSwaps(await fetchMySatchelSwaps(20));
+	const loadGenRef = React.useRef(0);
+	const loadInFlightRef = React.useRef(false);
+	const pendingReloadRef = React.useRef(false);
+	const realtimeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-		// Incoming friend requests.
-		const { data: incRows } = await supabase
-			.from("friendships")
-			.select("requester_id")
-			.eq("receiver_id", userId)
-			.eq("status", "pending");
-		const incIds = (incRows ?? []).map((r) => r.requester_id);
-		if (incIds.length > 0) {
-			const byId = await fetchUsernamesById(incIds);
+	const load = useCallback(async () => {
+		if (loadInFlightRef.current) {
+			pendingReloadRef.current = true;
+			return;
+		}
+		loadInFlightRef.current = true;
+		const gen = ++loadGenRef.current;
+		try {
+			const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+			const [
+				tradesRes,
+				sounderRows,
+				swapRows,
+				incRes,
+				blessingRes,
+				curseRes,
+				tickleInfoRes,
+				accRes,
+			] = await Promise.all([
+				rpc<TradeRow[]>("my_tickle_trades"),
+				fetchSounderMessages(100),
+				fetchMySatchelSwaps(20),
+				supabase
+					.from("friendships")
+					.select("requester_id")
+					.eq("receiver_id", userId)
+					.eq("status", "pending"),
+				supabase
+					.from("blessings")
+					.select("id, kind, sent_at, sender_id")
+					.eq("receiver_id", userId)
+					.order("sent_at", { ascending: false })
+					// Pull up to 100 so the What-happened feed's "load more up to
+					// 100" has enough history (was 40 — capped what could be paged).
+					.limit(100),
+				supabase
+					.from("curses")
+					.select("id, kind, sent_at, sender_id")
+					.eq("receiver_id", userId)
+					.order("sent_at", { ascending: false })
+					.limit(100),
+				rpc<TickleInfo>("tickle_info", { uid: userId }),
+				// Recently-accepted outgoing friend requests — bounded to last 7 days.
+				supabase
+					.from("friendships")
+					.select("receiver_id, updated_at")
+					.eq("requester_id", userId)
+					.eq("status", "accepted")
+					.gt("updated_at", sevenDaysAgo)
+					.order("updated_at", { ascending: false })
+					.limit(10),
+			]);
+			if (gen !== loadGenRef.current) return;
+
+			const incIds = (incRes.data ?? []).map((r) => r.requester_id);
+			const rawBlessings = blessingRes.data ?? [];
+			const rawCurses = curseRes.data ?? [];
+			const accList = accRes.data ?? [];
+
+			// Hydrate all actor usernames across all 4 feeds in ONE batched query.
+			const allActorIds = [
+				...incIds,
+				...rawBlessings.map((r) => r.sender_id),
+				...rawCurses.map((r) => r.sender_id),
+				...accList.map((r) => r.receiver_id),
+			];
+			const byId = allActorIds.length > 0 ? await fetchUsernamesById(allActorIds) : new Map<string, string>();
+			if (gen !== loadGenRef.current) return;
+
+			const trades = tradesRes ?? [];
+			setIncomingTrades(trades.filter((t) => t.status === "pending" && t.target_id === userId));
+			setOutgoingTrades(trades.filter((t) => t.status === "pending" && t.requester_id === userId));
+			setAnswered(trades.filter((t) => t.status === "fulfilled" && t.requester_id === userId));
+			setGifted(trades.filter((t) => t.status === "fulfilled" && t.target_id === userId));
+			setSounderMessages(sounderRows);
+			setSwaps(swapRows);
 			setFriendReqs(
 				incIds.map((id) => ({
 					requester_id: id,
-					username: byId.get(id) ?? null
-				}))
+					username: byId.get(id) ?? null,
+				})),
 			);
-		} else {
-			setFriendReqs([]);
-		}
-
-		// Blessings / curses received — recent, for the passive band.
-		const hydrate = async (table: "blessings" | "curses"): Promise<RitualRow[]> => {
-			const { data } = await supabase
-				.from(table)
-				.select("id, kind, sent_at, sender_id")
-				.eq("receiver_id", userId)
-				.order("sent_at", { ascending: false })
-				// Pull up to 100 so the What-happened feed's "load more up to
-				// 100" has enough history (was 40 — capped what could be paged).
-				.limit(100);
-			const rows = data ?? [];
-			if (rows.length === 0) return [];
-			const byId = await fetchUsernamesById(rows.map((r) => r.sender_id));
-			return rows.map((r) => ({
-				id: r.id,
-				kind: r.kind,
-				sent_at: r.sent_at,
-				from_username: byId.get(r.sender_id) ?? null
-			}));
-		};
-		setBlessings(await hydrate("blessings"));
-		setCurses(await hydrate("curses"));
-
-		// Tickle balance — for the Give-vs-Need affordance on
-		// incoming trade cards. tickle_info returns the
-		// regen-catchup balance, which is what the player can
-		// actually spend right now.
-		const t = await rpc<TickleInfo>("tickle_info", { uid: userId });
-		setBalance(typeof t?.balance === "number" ? t.balance : null);
-
-		// Recently-accepted outgoing friend requests — surfaced in the
-		// passive band as "X accepted your request" cards. Bounded to
-		// the last 7 days so the band doesn't accumulate forever; once
-		// the friend is in your list, the card is just an echo.
-		const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-		const { data: accRows } = await supabase
-			.from("friendships")
-			.select("receiver_id, updated_at")
-			.eq("requester_id", userId)
-			.eq("status", "accepted")
-			.gt("updated_at", sevenDaysAgo)
-			.order("updated_at", { ascending: false })
-			.limit(10);
-		const accList = accRows ?? [];
-		if (accList.length === 0) {
-			setAcceptedFriends([]);
-		} else {
-			const accById = await fetchUsernamesById(
-				accList.map((r) => r.receiver_id)
+			setBlessings(
+				rawBlessings.map((r) => ({
+					id: r.id,
+					kind: r.kind,
+					sent_at: r.sent_at,
+					from_username: byId.get(r.sender_id) ?? null,
+				})),
 			);
+			setCurses(
+				rawCurses.map((r) => ({
+					id: r.id,
+					kind: r.kind,
+					sent_at: r.sent_at,
+					from_username: byId.get(r.sender_id) ?? null,
+				})),
+			);
+			setBalance(typeof tickleInfoRes?.balance === "number" ? tickleInfoRes.balance : null);
 			setAcceptedFriends(
 				accList.map((r) => ({
 					receiver_id: r.receiver_id,
-					username: accById.get(r.receiver_id) ?? null,
-					updated_at: r.updated_at
-				}))
+					username: byId.get(r.receiver_id) ?? null,
+					updated_at: r.updated_at,
+				})),
 			);
+			setLoading(false);
+		} finally {
+			loadInFlightRef.current = false;
+			if (pendingReloadRef.current) {
+				pendingReloadRef.current = false;
+				void load();
+			}
 		}
-
-		setLoading(false);
 	}, [userId]);
+
+	const scheduleRealtimeLoad = useCallback(() => {
+		if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current);
+		realtimeTimerRef.current = setTimeout(() => {
+			realtimeTimerRef.current = null;
+			void load();
+		}, 350);
+	}, [load]);
+
+	React.useEffect(() => {
+		return () => {
+			loadGenRef.current++;
+			if (realtimeTimerRef.current) {
+				clearTimeout(realtimeTimerRef.current);
+				realtimeTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	useFocusEffect(
 		useCallback(() => {
-			load();
+			void load();
 		}, [load])
 	);
 
 	// Realtime: subscribe to the four social tables, scoped to
-	// rows the caller is party to. Any event re-runs load() so
-	// the inbox repopulates without needing a tab swipe.
-	//
-	// `tickle_trades` + `friendships` have two columns the caller
-	// could be in (requester/receiver), so we register two filters
-	// per table and let either fire load(). uid is the userId prop
-	// (already resolved) — a falsy prop skips the subscribe. Lifecycle
-	// owned by usePostgresChanges.
+	// rows the caller is party to. Coalesced via a 350ms trailing
+	// debounce so bursts and post-action updates collapse into one load().
 	usePostgresChanges({
 		topic: "inbox",
 		uid: userId,
@@ -336,35 +378,35 @@ export function Inbox({ userId, onActionableCount }: Props) {
 				event: "INSERT",
 				table: "blessings",
 				filter: `receiver_id=eq.${uid}`,
-				callback: () => load()
+				callback: scheduleRealtimeLoad
 			},
 			// Incoming curses → "cursed you" passive row + hoofprints panel
 			{
 				event: "INSERT",
 				table: "curses",
 				filter: `receiver_id=eq.${uid}`,
-				callback: () => load()
+				callback: scheduleRealtimeLoad
 			},
 			// New incoming trade request (someone asked you)
 			{
 				event: "INSERT",
 				table: "tickle_trades",
 				filter: `target_id=eq.${uid}`,
-				callback: () => load()
+				callback: scheduleRealtimeLoad
 			},
 			// Your outgoing trade was fulfilled / cancelled (target side wrote)
 			{
 				event: "UPDATE",
 				table: "tickle_trades",
 				filter: `requester_id=eq.${uid}`,
-				callback: () => load()
+				callback: scheduleRealtimeLoad
 			},
 			// New friend request landed (you're the receiver)
 			{
 				event: "INSERT",
 				table: "friendships",
 				filter: `receiver_id=eq.${uid}`,
-				callback: () => load()
+				callback: scheduleRealtimeLoad
 			},
 			// Your outgoing request was accepted (you're the requester,
 			// status flipped pending → accepted)
@@ -372,10 +414,10 @@ export function Inbox({ userId, onActionableCount }: Props) {
 				event: "UPDATE",
 				table: "friendships",
 				filter: `requester_id=eq.${uid}`,
-				callback: () => load()
+				callback: scheduleRealtimeLoad
 			}
 		],
-		deps: [userId, load]
+		deps: [userId, scheduleRealtimeLoad]
 	});
 
 	// Report the actionable count (friend + trade requests) upward so

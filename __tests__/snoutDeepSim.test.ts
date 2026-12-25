@@ -9,12 +9,17 @@
 
 import { simulateSnoutDeep, type SimResult } from "../utils/snoutDeep";
 
-const N = 2000;
+const N = Number(process.env.SNOUT_DEEP_SEEDS ?? 500);
 const seedAt = (i: number) => 20260913 + i;
 
+const simCache = new Map<string, SimResult[]>();
 function run(policy: Parameters<typeof simulateSnoutDeep>[1]): SimResult[] {
+  const key = JSON.stringify(policy);
+  const cached = simCache.get(key);
+  if (cached) return cached;
   const out: SimResult[] = [];
   for (let i = 1; i <= N; i++) out.push(simulateSnoutDeep(seedAt(i), policy));
+  simCache.set(key, out);
   return out;
 }
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;

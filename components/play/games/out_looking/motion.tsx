@@ -132,10 +132,6 @@ export function SeatPig({
 	const walking = !still && (Math.abs(rest.x - spot.x) > 0.5 || Math.abs(rest.y - spot.y) > 0.5);
 	const animation: PigAnimation = walking ? "walk" : spot.pose;
 	const facing: Facing | undefined = walking ? (spot.x >= rest.x ? "right" : "left") : (spot.facing ?? undefined);
-	// Frame sync, so a worn item rides the moving pig; a frame from another
-	// family never leaks into this one.
-	const [frame, setFrame] = useState<{ animation: PigAnimation; idx: number }>({ animation, idx: 0 });
-	const frameIdx = still || frame.animation !== animation ? 0 : frame.idx;
 
 	return (
 		<Animated.View
@@ -150,8 +146,7 @@ export function SeatPig({
 					pigAnimation={animation}
 					facing={facing}
 					pigFrozen={still}
-					pigFrameIdx={frameIdx}
-					onPigFrame={(idx) => setFrame({ animation, idx })}
+					pigFrameIdx={still ? 0 : undefined}
 				/>
 			</Animated.View>
 			{walking ? null : <PigMark mark={spot.mark} size={spot.size} />}

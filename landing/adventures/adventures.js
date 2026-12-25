@@ -37,7 +37,7 @@
 			</div>
 			<div class="bag-stage sticker sticker--sky sticker--sm sticker--straight" aria-hidden="true">
 				<img src="./assets/homegrown-adventures/open-adventure-bag.webp" alt="" />
-				<img class="bag-rosie" src="./rosie.png" alt="" />
+				<img class="bag-rosie" src="/rosie.webp" alt="" />
 			</div>
 			<div class="choice-scroll">
 				${v("tool","Choose one Tool")}
@@ -64,7 +64,7 @@
 		<section class="screen scene-screen return-screen" aria-labelledby="screen-title">
 			<img class="scene-image" src="./assets/homegrown-adventures/return-homecoming-discovery.webp" alt="A lantern-lit Barn worktable facing an open hedge gate at dusk" />
 			<div class="scene-shade return-shade"></div>
-			<img class="return-rosie" src="./rosie.png" alt="Rosie home from her Adventure" />
+			<img class="return-rosie" src="/rosie.webp" alt="Rosie home from her Adventure" />
 			<div class="scene-copy sticker return-card">
 				<p class="hand-label">${r(e.kind)} \xB7 Rosie is Home</p>
 				<h2 id="screen-title" tabindex="-1">${r(e.name)}</h2>
@@ -90,7 +90,7 @@
 				<p class="next-question sticker sticker--sun sticker--flat sticker--straight">${r(e.next)}</p>
 			</div>
 			<div class="memory-strip sticker sticker--sky sticker--sm sticker--straight">
-				<img src="./rosie.png" alt="Rosie waiting beside the Adventure journal" />
+				<img src="/rosie.webp" alt="Rosie waiting beside the Adventure journal" />
 				<div><small>Home remembers</small><strong>${r(e.name)}</strong><span>${r(e.trace)}</span></div>
 			</div>
 			<div class="validation-sheet sticker sticker--straight">

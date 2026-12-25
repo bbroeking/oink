@@ -2,7 +2,7 @@ import { build, transform } from "esbuild";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "../../..");
@@ -41,11 +41,15 @@ const html = readFileSync(join(here, "shell.html"), "utf8")
 writeFileSync(htmlOutput, html);
 
 mkdirSync(landingAssets, { recursive: true });
-const landingHtml = html.replace("<head>", '<head>\n\t<base href="/adventures/" />');
+const landingHtml = html
+	.replace("<head>", '<head>\n\t<base href="/adventures/" />')
+	.replace('href="./favicon.png"', 'href="/favicon.png"');
 writeFileSync(join(landingOutput, "index.html"), landingHtml);
-copyFileSync(jsOutput, join(landingOutput, "adventures.js"));
+const landingJs = readFileSync(jsOutput, "utf8").replaceAll("./rosie.webp", "/rosie.webp");
+writeFileSync(join(landingOutput, "adventures.js"), landingJs);
 copyFileSync(cssOutput, join(landingOutput, "adventures.css"));
-copyFileSync(join(root, "docs/rosie.png"), join(landingOutput, "rosie.png"));
+rmSync(join(landingOutput, "rosie.png"), { force: true });
+copyFileSync(join(root, "landing/favicon.png"), join(root, "docs/favicon.png"));
 
 for (const name of [
 	"adventure-clearing-lantern.webp",

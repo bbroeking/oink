@@ -1,4 +1,4 @@
--- Run after 20261224010000_season_3_flip.sql and the habitat pass chain.
+-- Run after 20261224170000_season_3_flip.sql and the habitat pass chain.
 BEGIN;
 
 ALTER TABLE public.user_items ADD COLUMN IF NOT EXISTS sponsor_tickle_count integer NOT NULL DEFAULT 0;

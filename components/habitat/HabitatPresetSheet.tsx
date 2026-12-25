@@ -34,7 +34,7 @@ export function HabitatPresetSheet({ accountId, visible, onClose, positions, roo
   onActivated: (snapshot: HabitatSnapshot) => void;
   backend?: HabitatPresetBackend;
 }) {
-  const presets = useHabitatPresets(accountId, backend);
+  const presets = useHabitatPresets(accountId, backend, visible);
   const [names, setNames] = useState<Record<1 | 2, string>>({ 1: "Room 1", 2: "Room 2" });
   const [edited, setEdited] = useState<ReadonlySet<1 | 2>>(new Set());
   useEffect(() => {

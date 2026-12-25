@@ -736,14 +736,29 @@ export function TrufflePatch({
   // Explainer open/close — mount then show; on close drop visible and unmount a
   // teardown beat later (matches the app's two-phase dialog teardown so the
   // native Modal never unmounts mid-dismissal).
+  const helpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (helpTimerRef.current) {
+      clearTimeout(helpTimerRef.current);
+      helpTimerRef.current = null;
+    }
+  }, []);
   const openHelp = useCallback(() => {
     Haptics.selectionAsync().catch(() => {});
+    if (helpTimerRef.current) {
+      clearTimeout(helpTimerRef.current);
+      helpTimerRef.current = null;
+    }
     setHelpMounted(true);
     setHelpOpen(true);
   }, []);
   const closeHelp = useCallback(() => {
     setHelpOpen(false);
-    setTimeout(() => setHelpMounted(false), HELP_TEARDOWN_MS);
+    if (helpTimerRef.current) clearTimeout(helpTimerRef.current);
+    helpTimerRef.current = setTimeout(() => {
+      helpTimerRef.current = null;
+      setHelpMounted(false);
+    }, HELP_TEARDOWN_MS);
   }, []);
 
   useEffect(() => {

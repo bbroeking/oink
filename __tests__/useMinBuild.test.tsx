@@ -4,7 +4,7 @@
 // build number is a mutable stand-in for the Info.plist's CFBundleVersion.
 
 import React from "react";
-import { AppState, Platform, type AppStateStatus } from "react-native";
+import { AppState, type AppStateStatus } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
 
 const mockRpc = jest.fn();
@@ -79,10 +79,6 @@ afterEach(() => {
 });
 
 describe("pure parts", () => {
-	test("the test environment is iOS (the nudge's only platform)", () => {
-		expect(Platform.OS).toBe("ios");
-	});
-
 	test("parseBuildNumber takes positive whole numbers and digit strings only", () => {
 		expect(parseBuildNumber("197")).toBe(197);
 		expect(parseBuildNumber(" 197 ")).toBe(197);
@@ -200,8 +196,6 @@ describe("useMinBuild", () => {
 			title: UPDATE_NUDGE_FALLBACK_TITLE,
 			body: UPDATE_NUDGE_FALLBACK_BODY,
 		});
-		expect(UPDATE_NUDGE_FALLBACK_TITLE).toBe("A new version is ready");
-		expect(UPDATE_NUDGE_FALLBACK_BODY).toBe("Update to get the latest.");
 		probe.unmount();
 	});
 

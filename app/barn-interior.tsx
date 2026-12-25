@@ -556,6 +556,7 @@ export function BarnInterior({
           catalog={habitat.data.catalog}
           enabled={isFocused && journal.supported && !habitat.starterWelcomePending}
           backend={journalBackend}
+          journal={journal}
           onPreview={(item) => {
             const target = compatiblePosition(item.category);
             if (!target) return;

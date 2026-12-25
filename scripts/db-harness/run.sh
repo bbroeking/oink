@@ -200,12 +200,46 @@ CHAIN=(
 	scripts/db-harness/00h_tickle_breakdown_prep.sql
 )
 
+if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+	echo "ERROR: Docker daemon is not reachable. Start Colima first:" >&2
+	echo "  colima start" >&2
+	exit 1
+fi
+
 NAME="pgharness_$$"
 docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD=postgres postgres:15-alpine >/dev/null
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
-# The alpine image restarts once during init — wait for the FINAL server.
-until docker logs "$NAME" 2>&1 | grep -q "init process complete"; do :; done
-until docker exec "$NAME" pg_isready -U postgres >/dev/null 2>&1; do :; done
+# The alpine image restarts once during init — wait (bounded) for the FINAL server.
+ready=0
+for _ in $(seq 1 120); do
+	if docker logs "$NAME" 2>&1 | grep -q "init process complete"; then
+		ready=1
+		break
+	fi
+	if ! docker ps -q --filter "name=^/${NAME}$" | grep -q .; then
+		echo "ERROR: postgres container exited during init:" >&2
+		docker logs "$NAME" 2>&1 | tail -25 >&2 || true
+		exit 1
+	fi
+	sleep 0.25
+done
+if [ "$ready" -ne 1 ]; then
+	echo "ERROR: timed out waiting for postgres init inside container $NAME" >&2
+	docker logs "$NAME" 2>&1 | tail -25 >&2 || true
+	exit 1
+fi
+pg_ready=0
+for _ in $(seq 1 60); do
+	if docker exec "$NAME" pg_isready -U postgres >/dev/null 2>&1; then
+		pg_ready=1
+		break
+	fi
+	sleep 0.25
+done
+if [ "$pg_ready" -ne 1 ]; then
+	echo "ERROR: timed out waiting for pg_isready inside container $NAME" >&2
+	exit 1
+fi
 
 # The commuter schedule intentionally replaces the legacy uniform clock. Apply
 # it only after historical clock smokes pin their own migrations, then exercise
@@ -353,14 +387,14 @@ cat scripts/db-harness/00_stub.sql "${CHAIN[@]}" "$@" \
 		scripts/db-harness/A8_costumes_all_pigs_smoke.sql \
 		supabase/migrations/20260916140000_my_drives_opener_pig.sql \
 		supabase/migrations/20261213190000_extend_the_feast_to_0301.sql \
-		supabase/migrations/20261224010000_season_3_flip.sql \
+		supabase/migrations/20261224170000_season_3_flip.sql \
 		scripts/db-harness/D0_season_3_flip_smoke.sql \
-		supabase/migrations/20261224011000_season_3_rpc_permissions.sql \
+		supabase/migrations/20261224171000_season_3_rpc_permissions.sql \
 		scripts/db-harness/00zg_season3_prep.sql \
 		<(sed -n '/^CREATE OR REPLACE FUNCTION public.grant_season_xp(/,/^\$function\$;$/p' supabase/migrations/20260613000000_xp_for_social_actions.sql) \
 		<(sed -n '/^REVOKE ALL ON FUNCTION public.grant_season_xp(/,/;$/p' supabase/migrations/20260780500000_prestige_security_hotfix.sql) \
 		<(sed -n '/^CREATE OR REPLACE FUNCTION public.update_home_tickle(/,/^\$\$;$/p; /^REVOKE .*public.update_home_tickle(/p; /^GRANT .*public.update_home_tickle(/p' supabase/migrations/20260803000000_rewarded_ads.sql) \
-		supabase/migrations/20261224020000_season_3_farm.sql \
+		supabase/migrations/20261224180000_season_3_farm.sql \
 		scripts/db-harness/D1_season_3_farm_smoke.sql \
 		scripts/db-harness/D3_season_3_guestbook_smoke.sql \
 		scripts/db-harness/D4_season_3_calendar_smoke.sql \

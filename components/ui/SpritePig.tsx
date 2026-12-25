@@ -16,6 +16,19 @@ import { costumeSkinSource } from "@/utils/costumeFit";
 
 export type { PigAnimation } from "./pigRendererContract";
 
+const mergedFramesCache = new Map<string, Record<string, number>>();
+function framesForPig(pigId: PigId): Record<string, number> {
+	let cached = mergedFramesCache.get(pigId);
+	if (!cached) {
+		cached = {
+			...(PIG_FRAMES[pigId] ?? PIG_FRAMES.rosie),
+			...PIG_FRAMES_EXTRA[pigId],
+		};
+		mergedFramesCache.set(pigId, cached);
+	}
+	return cached;
+}
+
 interface Props {
 	animation: PigAnimation;
 	active?: boolean;
@@ -91,23 +104,35 @@ export function SpritePig({
 	// The retired gold-Rosie experiment survives only as an explicit preview
 	// override. No persisted setting can alter production character art.
 	const prototypeSkinTint = skinTintOverride ?? null;
-	const frames = { ...(PIG_FRAMES[pigId] ?? PIG_FRAMES.rosie), ...PIG_FRAMES_EXTRA[pigId] };
+	const frames = framesForPig(pigId);
 	const sourceOf = (name: string) =>
 		costumeSkin ? costumeSkinSource(costumeSkin, name) : (frames[name] ?? PIG_FRAMES.rosie[name]);
 	// The old optional gold-wash prototype only applies to Rosie. Recruitable
 	// pigs already have authored coats and must never be flattened by a tint.
 	const skinTint = pigId === "rosie" ? prototypeSkinTint : null;
+	// Static pigs (frozen list avatars, shop product shots, reduce-motion) never
+	// advance frames — mount only the displayed frame instead of 12 hidden Images.
+	const singleFrameOnly = reduced || (!active && frameIdx !== undefined);
 	return (
 		<View style={[{ width: size, height: size }, style]}>
-			{activeFrames.map((f, i) => (
+			{singleFrameOnly ? (
 				<Image
-					key={i}
-					source={sourceOf(f)}
-					style={[styles.fill, { opacity: i === safeIdx ? 1 : 0 }]}
+					source={sourceOf(activeFrames[safeIdx])}
+					style={[styles.fill, { opacity: 1 }]}
 					resizeMode="contain"
 					fadeDuration={0}
 				/>
-			))}
+			) : (
+				activeFrames.map((f, i) => (
+					<Image
+						key={i}
+						source={sourceOf(f)}
+						style={[styles.fill, { opacity: i === safeIdx ? 1 : 0 }]}
+						resizeMode="contain"
+						fadeDuration={0}
+					/>
+				))
+			)}
 			{skinTint && (
 				<View style={styles.fill} pointerEvents="none">
 					<Image

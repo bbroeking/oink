@@ -43,6 +43,7 @@ import {
 	HUNGER_STAGES,
 	HUNGER_LEVEL_CREDIT_PREVIEW,
 	formatCredit,
+	type HungerMeter,
 } from "@/hooks/useHungerMeter";
 import { AVATAR_SIZE, SPACE } from "@/constants/theme";
 import { seasonTheme, type SeasonTheme } from "@/utils/seasonTheme";
@@ -55,17 +56,21 @@ export function SeasonGuideModal({
 	visible,
 	onDismiss,
 	theme = seasonTheme("snout_season_1"),
+	meter: providedMeter,
 }: {
 	visible: boolean;
 	onDismiss: () => void;
 	/** The active season's fiction; Season 1's when absent. */
 	theme?: SeasonTheme;
+	/** Optional parent-owned meter so the modal reuses Season's live fetch. */
+	meter?: HungerMeter;
 }) {
 	// Unmanaged native Modal (season-tab guide, outside the popup queue): hold the
 	// queue while visible so a foreground poll can't present a queued popup over it
 	// — the #50152 wedge (issue #4).
 	useUnmanagedModalHold(visible);
-	const meter = useHungerMeter();
+	const fetchedMeter = useHungerMeter(undefined, visible && !providedMeter);
+	const meter = providedMeter ?? fetchedMeter;
 	const goals = theme.valleyTruffleGoals ?? HUNGER_LEVEL_CREDIT_PREVIEW;
 
 	return (

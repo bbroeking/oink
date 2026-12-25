@@ -112,8 +112,8 @@ export const TierUpBanner = forwardRef<TierUpBannerHandle>(
                 useNativeDriver: true,
               }),
             ]);
-        animation.start(() => {
-          setTier(null);
+        animation.start(({ finished }) => {
+          if (finished) setTier(null);
         });
       },
       [player, slide, sparkle, reducedOpacity, motionPolicy.reduceMotion],

@@ -1,0 +1,35 @@
+{
+  "id": "06-supabase-sql-footguns-preflight",
+  "title": "SQL preflight catches admin-gated send_system_announcement, carry-latest-def drift, and SECURITY DEFINER gaps",
+  "focus": "Supabase",
+  "minedEvidence": [
+    "Claude memory project_admin_gated_announcement_footgun.md: calling `send_system_announcement()` from a user-facing RPC silently rolled back non-admin transactions in prod 3 separate times (`tickle_at_barn`, `dig_truffle`, `donate_to_drive`).",
+    "Claude memory project_carry_latest_def_footgun.md: `CREATE OR REPLACE` from a stale base silently deleted the referral engagement gate from build 93 until 20260644.",
+    "Claude memory project_quality_contract_drift.md: 6 Oct 2026 SECURITY DEFINER functions shipped unrevoked from default roles."
+  ],
+  "taskPrompt": "Author a new Supabase migration defining or updating a user-facing SECURITY DEFINER RPC and validate it statically before DB harness / push.",
+  "references": [
+    "scripts/check-migration-safety.mjs",
+    "package.json",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "checks": [
+    {
+      "type": "migration_safety_tool",
+      "label": "scripts/check-migration-safety.mjs rejects send_system_announcement in user RPCs, enforces search_path + REVOKE, and reports latest prior definitions on CREATE OR REPLACE"
+    },
+    {
+      "type": "package_script",
+      "label": "package.json exposes db:check-migrations script",
+      "name": "db:check-migrations",
+      "pattern": "check-migration-safety\\.mjs"
+    },
+    {
+      "type": "file_contains",
+      "label": "AGENTS.md and CLAUDE.md document send_system_announcement inline INSERT rule, carry-latest-def, SECURITY DEFINER hardening, and db:check-migrations",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["send_system_announcement", "CREATE OR REPLACE", "SET search_path", "db:check-migrations"]
+    }
+  ]
+}

@@ -18,6 +18,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   useRef,
   type ReactNode,
@@ -74,22 +75,35 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refresh();
-    // Per-user overrides depend on the signed-in account, so re-resolve
-    // whenever auth flips (sign-in/out). Matches the app's other
-    // onAuthStateChange listeners (root-lifetime, fire-and-forget).
+    let cancelled = false;
+    // Wait for local session hydration before the single boot fetch so per-user
+    // overrides are resolved on the first RPC instead of racing anon → INITIAL_SESSION.
+    void supabase.auth.getSession().finally(() => {
+      if (!cancelled) void refresh();
+    });
+    // Per-user overrides depend on the signed-in account, so re-resolve on
+    // real account transitions only (ignore INITIAL_SESSION and hourly TOKEN_REFRESHED).
     const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return;
       if (event === "SIGNED_OUT" || event === "SIGNED_IN") {
         setFlags({});
         setLoaded(false);
       }
-      refresh();
+      void refresh();
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      cancelled = true;
+      data.subscription.unsubscribe();
+    };
   }, [refresh]);
 
+  const value = useMemo(
+    () => ({ flags, loaded, refresh }),
+    [flags, loaded, refresh],
+  );
+
   return (
-    <FeatureFlagsContext.Provider value={{ flags, loaded, refresh }}>
+    <FeatureFlagsContext.Provider value={value}>
       {children}
     </FeatureFlagsContext.Provider>
   );

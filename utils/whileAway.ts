@@ -160,9 +160,13 @@ export function groupBarnVisits(events: readonly WhileAwayEvent[]): WhileAwayRow
 	const visits = events.filter(isPlainVisit);
 	if (visits.length < 2) return [...events];
 	const names: string[] = [];
+	const seenNames = new Set<string>();
 	for (const visit of visits) {
 		const name = visitorNameOf(visit.body) ?? UNKNOWN_VISITOR;
-		if (!names.includes(name)) names.push(name);
+		if (!seenNames.has(name)) {
+			seenNames.add(name);
+			names.push(name);
+		}
 	}
 	const group: WhileAwayVisitGroup = {
 		source: "visits",

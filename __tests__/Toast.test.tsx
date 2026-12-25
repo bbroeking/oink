@@ -34,18 +34,18 @@ function texts(renderer: TestRenderer.ReactTestRenderer) {
 		.map((node) => node.props.children as string);
 }
 
-describe("Toast", () => {
-	beforeEach(() => {
-		jest.useFakeTimers();
-		jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(
-			() => {},
-		);
-	});
-	afterEach(() => {
-		jest.useRealTimers();
-		jest.restoreAllMocks();
-	});
+beforeEach(() => {
+	jest.useFakeTimers();
+	jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(
+		() => {},
+	);
+});
+afterEach(() => {
+	jest.useRealTimers();
+	jest.restoreAllMocks();
+});
 
+describe("Toast", () => {
 	test("is a polite live region that announces its title", () => {
 		const renderer = mount(<ToastHost />);
 		act(() => showToast({ tone: "success", title: "Bought the cap", text: "it's in your closet" }));
@@ -124,17 +124,6 @@ describe("Toast", () => {
 });
 
 describe("PurchaseToast compat", () => {
-	beforeEach(() => {
-		jest.useFakeTimers();
-		jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(
-			() => {},
-		);
-	});
-	afterEach(() => {
-		jest.useRealTimers();
-		jest.restoreAllMocks();
-	});
-
 	test("maps the legacy `type` onto `tone` and re-exports the host", () => {
 		expect(PurchaseToastHost).toBe(ToastHost);
 		expect(showPurchaseToast).toBe(showAppToast);
@@ -150,16 +139,6 @@ describe("PurchaseToast compat", () => {
 });
 
 describe("Toast hosts stack", () => {
-	beforeEach(() => {
-		jest.useFakeTimers();
-		jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(
-			() => {},
-		);
-	});
-	afterEach(() => {
-		jest.useRealTimers();
-		jest.restoreAllMocks();
-	});
 	const cards = (r: TestRenderer.ReactTestRenderer) =>
 		r.root.findAll((node) => node.props.accessibilityLiveRegion === "polite");
 
@@ -190,16 +169,6 @@ describe("Toast hosts stack", () => {
 });
 
 describe("Toast top line", () => {
-	beforeEach(() => {
-		jest.useFakeTimers();
-		jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(
-			() => {},
-		);
-	});
-	afterEach(() => {
-		jest.useRealTimers();
-		jest.restoreAllMocks();
-	});
 	const wrapTop = (r: TestRenderer.ReactTestRenderer) => {
 		const wrap = r.root.findAll(
 			(n) => StyleSheet.flatten(n.props.style)?.position === "absolute" && n.props.pointerEvents === "box-none",

@@ -3,44 +3,10 @@
 // pig they're about to meet on the Barn screen — no disconnect
 // between the splash art and the gameplay character.
 //
-// Layout: cream backdrop, Rosie hero portrait scaled to ~72% width
-// upper-center, then a paper-sticker card with the title + a platform
-// sign-in button + an "Use email instead" link that expands a
-// hidden email/password form. The platform split: iOS gets Apple
-// Sign-In, Android gets "Continue with Google" — never both, so the
-// off-platform provider's empty frame can't render. The email path is
-// primarily for the App Store reviewer demo account but is available
-// to anyone who taps the link.
-//
-// Rebuilt on the design system 2026-09-11 (wave 3 · area E): both wells are
-// `TextField` (the refusal is the field's own written line, and the well wears
-// the error chrome rather than leaving a loose red string to carry it), the
-// three text links and the submit are `Button`, and both provider buttons now
-// share one chrome and one mark system. [E16, E23]
-//
-// Recomposed for small phones 2026-10-04 (polish pass, iPhone SE captures 110 /
-// 111). Rosie was meant to be 72% of the width but drew at her asset's own
-// 370×383pt on every phone: React Native's `Image` writes the source's size
-// into its style first, and that `height: 383` beat the percentage width
-// through `aspectRatio`. On a 667pt-tall phone the hero overflowed its flex box
-// and spilled both ways — her ears under the status bar, "Meet Rosie" and the
-// tagline under the card — and the email form hid the heading even on a 17 Pro.
-// Now she takes whatever height the scene can spare, capped at her own 383pt
-// and floored at the portrait size, so the 17 Pro lands on exactly the same
-// points as before while an SE shrinks her until heading, tagline, card and
-// the Terms · Privacy line all fit; the scene is a scroller (it scrolls only
-// when even the floor can't fit — the email form on an SE, or large text), and
-// the keyboard insets it natively and lifts the focused field into view.
-//
-// Measured, not flexed (2026-10-04, after/110–111). The first cut gave her a
-// slot that flex-grew into the hero's spare height, but inside a scroller that
-// slot is never offered a definite height to shrink against: she still drew at
-// her 383pt ceiling on the SE (a Yoga run of this tree reproduces it), the
-// legal line sat below the fold and the email form cut her ears off under the
-// status bar. Her height is now arithmetic, `fitRosieHeight`: the scene's
-// height (the window less its safe areas) less everything that is not her,
-// with the words and the card measured as they lay out, so a Dynamic Type
-// change or the email form re-fits her.
+// Layout: cream backdrop, Rosie hero portrait upper-center (sized via
+// `fitRosieHeight` so it fits small phones and Dynamic Type cleanly), then a
+// paper-sticker card with the title + platform sign-in button (Apple on iOS,
+// Google on Android) + expandable email/password form.
 import React, { useState } from "react";
 import {
 	StyleSheet,

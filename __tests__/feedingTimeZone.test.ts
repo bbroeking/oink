@@ -121,3 +121,108 @@ test("cache hydration cannot overwrite a zone already confirmed by the server", 
   await hydration;
   expect(feedingTimeZone()).toBe("Europe/London");
 });
+
+test("zonedCivilToEpochMs matches reference scan across DST gaps, folds, and diverse zones", () => {
+  const { zonedCivilToEpochMs, zonedCivilParts } = require("@/utils/feedingTimeZone");
+  const stamp = (c: { year: number; month: number; day: number; hour: number; minute: number; second?: number }) =>
+    Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute, c.second ?? 0);
+
+  // Reference ±36h scan (exact PostgreSQL AT TIME ZONE semantics)
+  const reference = (
+    civil: { year: number; month: number; day: number; hour: number; minute: number; second?: number },
+    zone: string,
+  ) => {
+    const wanted = stamp(civil);
+    const offsets = new Set<number>();
+    for (let hours = -36; hours <= 36; hours += 6) {
+      const sample = wanted + hours * 3600000;
+      offsets.add(stamp(zonedCivilParts(sample, zone)) - sample);
+    }
+    const candidates = [...offsets]
+      .map((offset) => wanted - offset)
+      .filter((candidate) => stamp(zonedCivilParts(candidate, zone)) === wanted)
+      .sort((a, b) => a - b);
+    if (candidates.length > 0) return candidates[candidates.length - 1];
+    const before = wanted - 36 * 3600000;
+    return wanted - (stamp(zonedCivilParts(before, zone)) - before);
+  };
+
+  const zones = [
+    "America/New_York",
+    "America/Los_Angeles",
+    "Europe/London",
+    "Australia/Lord_Howe",
+    "Pacific/Auckland",
+    "UTC",
+  ];
+  // Check transition dates (spring gap, fall fold, winter, summer) across every hour 0..23
+  const dates: [number, number, number][] = [
+    [2026, 1, 15],
+    [2026, 3, 8],  // US spring forward
+    [2026, 3, 29], // Europe spring forward
+    [2026, 4, 5],  // AU/NZ fall back
+    [2026, 7, 15],
+    [2026, 9, 27], // NZ spring forward
+    [2026, 10, 4], // AU spring forward
+    [2026, 10, 25], // Europe fall back
+    [2026, 11, 1], // US fall back
+  ];
+
+  for (const zone of zones) {
+    for (const [year, month, day] of dates) {
+      for (let hour = 0; hour < 24; hour++) {
+        for (const minute of [0, 30]) {
+          const civil = { year, month, day, hour, minute };
+          expect(zonedCivilToEpochMs(civil, zone)).toBe(reference(civil, zone));
+        }
+      }
+    }
+  }
+});
+
+describe("steady-state feeding timezone registration skip", () => {
+  test("skips redundant set_feeding_time_zone RPCs when device zone is unchanged", async () => {
+    resetFeedingTimeZoneSession("pig-a");
+    mockRpc.mockResolvedValue({
+      ok: true,
+      feeding_time_zone: "America/New_York",
+      pending_feeding_time_zone: null,
+      pending_effective_at: null,
+    });
+    await registerDeviceFeedingTimeZone("pig-a");
+    await registerDeviceFeedingTimeZone("pig-a");
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+
+    // Account reset clears the in-process skip cache.
+    resetFeedingTimeZoneSession("pig-b");
+    await registerDeviceFeedingTimeZone("pig-b");
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+  });
+
+  test("retries after a failed or ok:false response and re-registers when pending transition elapses", async () => {
+    resetFeedingTimeZoneSession("pig-a");
+    mockRpc
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ok: false, reason: "unauthenticated" })
+      .mockResolvedValueOnce({
+        ok: true,
+        feeding_time_zone: "America/New_York",
+        pending_feeding_time_zone: "America/Los_Angeles",
+        pending_effective_at: new Date(Date.now() - 1000).toISOString(),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        feeding_time_zone: "America/Los_Angeles",
+        pending_feeding_time_zone: null,
+        pending_effective_at: null,
+      });
+
+    await registerDeviceFeedingTimeZone("pig-a");
+    await registerDeviceFeedingTimeZone("pig-a");
+    await registerDeviceFeedingTimeZone("pig-a");
+    // Pending effective_at already elapsed -> must NOT skip!
+    await registerDeviceFeedingTimeZone("pig-a");
+    expect(mockRpc).toHaveBeenCalledTimes(4);
+    expect(feedingTimeZone()).toBe("America/Los_Angeles");
+  });
+});

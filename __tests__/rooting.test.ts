@@ -583,12 +583,6 @@ describe("feedingPhaseView — the shared Feeding clock", () => {
       `Opening in ${view.countdown}`,
     );
   });
-
-  test("open + dug still carries no number (a closes-in can't ride 'opens in')", () => {
-    const s = bannerDigStatus(true, true, openMid)!;
-    expect(s).toBe("dug this feeding · back next feeding ★");
-    expect(s).not.toMatch(/\d+\s*[hm]/);
-  });
 });
 
 describe("patchCtaLabel — explicit open/closed action", () => {

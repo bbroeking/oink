@@ -30,6 +30,7 @@ const COLLATION: Intl.CollatorOptions = {
 	sensitivity: "base",
 	numeric: true,
 };
+const FRIEND_COLLATOR = new Intl.Collator(undefined, COLLATION);
 
 /** The name the list shows, trimmed — a name is not its whitespace. */
 function nameOf(friend: OrderableFriend): string {
@@ -61,13 +62,13 @@ export function compareFriends(
 	const nameB = nameOf(b);
 	if (!nameA !== !nameB) return nameA ? -1 : 1;
 	if (nameA && nameB) {
-		const byName = nameA.localeCompare(nameB, undefined, COLLATION);
+		const byName = FRIEND_COLLATOR.compare(nameA, nameB);
 		if (byName !== 0) return byName;
 	}
 
 	const codeA = codeOf(a);
 	const codeB = codeOf(b);
-	const byCode = codeA.localeCompare(codeB, undefined, COLLATION);
+	const byCode = FRIEND_COLLATOR.compare(codeA, codeB);
 	if (byCode !== 0) return byCode;
 
 	return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -78,5 +79,22 @@ export function sortFriends<T extends OrderableFriend>(
 	friends: readonly T[],
 	favorites: ReadonlySet<string>
 ): T[] {
-	return [...friends].sort((a, b) => compareFriends(a, b, favorites));
+	const keyed = friends.map((friend) => ({
+		friend,
+		pinned: favorites.has(friend.id) ? 0 : 1,
+		name: nameOf(friend),
+		code: codeOf(friend),
+	}));
+	keyed.sort((a, b) => {
+		if (a.pinned !== b.pinned) return a.pinned - b.pinned;
+		if (!a.name !== !b.name) return a.name ? -1 : 1;
+		if (a.name && b.name) {
+			const byName = FRIEND_COLLATOR.compare(a.name, b.name);
+			if (byName !== 0) return byName;
+		}
+		const byCode = FRIEND_COLLATOR.compare(a.code, b.code);
+		if (byCode !== 0) return byCode;
+		return a.friend.id < b.friend.id ? -1 : a.friend.id > b.friend.id ? 1 : 0;
+	});
+	return keyed.map((entry) => entry.friend);
 }

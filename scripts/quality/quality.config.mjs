@@ -28,7 +28,7 @@ export const QUALITY_CONFIG = Object.freeze({
      * migration automatically joins this security contract.
      */
     migrationFloor: "20260775000000",
-    allowedAnonFunctions: new Set(["season_state"]),
+    allowedAnonFunctions: new Set(["season_state", "analytics_overview"]),
 
     /**
      * Trigger functions cannot be invoked as ordinary functions, but they

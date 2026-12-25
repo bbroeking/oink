@@ -1,0 +1,30 @@
+{
+  "id": "04-rn-fabric-and-ui-invariants",
+  "title": "RN Fabric, Metro, AppIcon, emoji, and server-config invariants live in repo docs (not private memory)",
+  "focus": "React Native / Expo",
+  "minedEvidence": [
+    "Claude private memory held 5 recurring RN/UI footguns invisible to Codex/T3/Antigravity: Fabric overlay pointerEvents='none' + ScrollView inside Pressable, no raw emojis in UI, server-fetched config over bare constants, Metro --lan vs --localhost (::1) + stale watcher, and iOS AppIcon.appiconset dual-copy."
+  ],
+  "taskPrompt": "Implement a new React Native overlay/UI surface and game-rhythm parameter in TTP without tripping Fabric touch, design-token, emoji, or config-sync regressions.",
+  "references": ["AGENTS.md", "CLAUDE.md"],
+  "checks": [
+    {
+      "type": "file_contains",
+      "label": "AGENTS.md and CLAUDE.md document Fabric pointerEvents='none' and ancestor Pressable ScrollView trap",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["pointerEvents=\"none\"|pointerEvents='none'", "ScrollView"]
+    },
+    {
+      "type": "file_contains",
+      "label": "AGENTS.md and CLAUDE.md document no raw emojis in UI and server-fetched config over bare constants",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["emoji", "configCell|server-fetched|server-authoritative"]
+    },
+    {
+      "type": "file_contains",
+      "label": "AGENTS.md and CLAUDE.md document Metro --lan / stale-watcher recovery and AppIcon.appiconset dual copy",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["--lan", "AppIcon\\.appiconset"]
+    }
+  ]
+}

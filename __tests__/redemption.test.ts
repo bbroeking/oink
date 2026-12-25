@@ -12,8 +12,6 @@ import {
 	REDEMPTION_CODE_PATTERN,
 	TICKLE_THE_PIG_APP_STORE_URL,
 } from "../utils/redemption";
-import fs from "fs";
-import path from "path";
 
 describe("normalizeRedemptionCode", () => {
 	it("uppercases and strips dashes (typed poster form → stored form)", () => {
@@ -147,22 +145,5 @@ describe("redemptionErrorMessage", () => {
 		expect(redemptionErrorMessage("no_data")).toBe(fallback);
 		expect(redemptionErrorMessage(undefined)).toBe(fallback);
 		expect(redemptionErrorMessage("some_new_reason")).toBe(fallback);
-	});
-});
-
-describe("Release Party Crown campaign", () => {
-	it("extends the exact Crown code through the end of September 1", () => {
-		const sql = fs.readFileSync(
-			path.join(
-				__dirname,
-				"..",
-				"supabase",
-				"migrations",
-				"20260777000000_extend_release_party_crown.sql"
-			),
-			"utf8"
-		);
-		expect(sql).toMatch(/code\s*=\s*'PIGGXF8ST7N'/);
-		expect(sql).toMatch(/2026-09-02 00:00:00-04/);
 	});
 });

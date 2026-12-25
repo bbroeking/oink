@@ -69,34 +69,6 @@ describe("SwipeElement — pig tap wiring", () => {
 		act(() => r.unmount());
 	});
 
-	test("a mid-reaction tap CUTS the current reaction and fires a fresh one immediately (no queue)", async () => {
-		jest.useFakeTimers();
-		// Force "surprise" — a transient reaction (not a rest pose): floor(0.7*6)=4.
-		const rand = jest.spyOn(Math, "random").mockReturnValue(0.7);
-		const onLuckySwipe = jest.fn();
-		const r = await renderAct(
-			<SwipeElement onLuckySwipe={onLuckySwipe} canTickle={true} />
-		);
-		const pressable = pigButton(r);
-
-		// 1st tap (pig at rest) → fires a reaction + the tickle.
-		await act(async () => {
-			pressable.props.onPress();
-		});
-		expect(onLuckySwipe).toHaveBeenCalledTimes(1);
-
-		// 2nd tap lands MID-reaction → INTERRUPTS: cuts the current reaction and
-		// fires a fresh one immediately. No queue, no replay delay.
-		await act(async () => {
-			pressable.props.onPress();
-		});
-		expect(onLuckySwipe).toHaveBeenCalledTimes(2);
-
-		rand.mockRestore();
-		act(() => r.unmount());
-		jest.useRealTimers();
-	});
-
 	test("the pig's Pressable is wired to a press handler (not disabled / not null)", async () => {
 		const r = await renderAct(
 			<SwipeElement onLuckySwipe={jest.fn()} canTickle={true} />

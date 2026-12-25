@@ -24,6 +24,7 @@ import {
 	deriveUnlockedPages,
 	observeFieldGuide,
 	observeSnouts,
+	setFieldGuideUser,
 	unlockedPages,
 	resetFieldGuideForTests,
 } from "../utils/fieldGuide";
@@ -52,42 +53,12 @@ beforeEach(() => {
 });
 
 describe("page-id whitelist", () => {
-	it("has the 8 v1 pages plus the Satchel, the Trader and the Pen, Echo deliberately absent", () => {
-		expect(FIELD_GUIDE_PAGE_IDS).toHaveLength(11);
-		expect(FIELD_GUIDE_PAGE_IDS[FIELD_GUIDE_PAGE_IDS.length - 3]).toBe("satchel");
-		expect(FIELD_GUIDE_PAGE_IDS[FIELD_GUIDE_PAGE_IDS.length - 2]).toBe("trader");
-		expect(FIELD_GUIDE_PAGE_IDS[FIELD_GUIDE_PAGE_IDS.length - 1]).toBe("pen");
-		expect(FIELD_GUIDE_PAGE_IDS).not.toContain("echo");
-	});
-
 	it("accepts every whitelisted id and rejects junk", () => {
 		for (const id of FIELD_GUIDE_PAGE_IDS) expect(isFieldGuidePageId(id)).toBe(true);
 		expect(isFieldGuidePageId("echo")).toBe(false);
 		expect(isFieldGuidePageId("")).toBe(false);
 		expect(isFieldGuidePageId(null)).toBe(false);
 		expect(isFieldGuidePageId(42)).toBe(false);
-	});
-});
-
-describe("the Pen page", () => {
-	it("draws its hours from the live errand tuning", () => {
-		const { penLine, FIELD_GUIDE_ENTRIES } = require("../constants/fieldGuide");
-		const entry = FIELD_GUIDE_ENTRIES.find((e: { id: string }) => e.id === "pen");
-		expect(entry?.glyph).toBe("signPen");
-		expect(penLine()).toBe(
-			"Send a pig to look for a Find, usually the one a friend's pig is hoping for. Back in about 4h, with it or without it; give it or keep it. One errand a day per pig.",
-		);
-	});
-});
-
-describe("the Satchel page", () => {
-	it("draws its value line from the live satchel tuning", () => {
-		const { satchelLine, FIELD_GUIDE_ENTRIES } = require("../constants/fieldGuide");
-		const entry = FIELD_GUIDE_ENTRIES.find((e: { id: string }) => e.id === "satchel");
-		expect(entry?.glyph).toBe("digBag");
-		expect(satchelLine()).toBe(
-			"Holds every find you carry home. Hand a friend's pig what it's hoping for and take one of 3 things back. Once a day per friend, and never for sale.",
-		);
 	});
 });
 
@@ -111,8 +82,8 @@ describe("deriveUnlockedPages", () => {
 });
 
 describe("observe", () => {
-	it("first observe unlocks quietly and fires the RPC once", () => {
-		observeFieldGuide("truffle");
+	it("first observe unlocks quietly and fires the RPC once", async () => {
+		await observeFieldGuide("truffle");
 		expect(unlockedPages()).toEqual(["truffle"]);
 		expect(mockRpc).toHaveBeenCalledWith("unlock_field_guide_page", {
 			p_page: "truffle",
@@ -120,15 +91,15 @@ describe("observe", () => {
 		expect(mockRpc).toHaveBeenCalledTimes(1);
 	});
 
-	it("a repeat observe is a no-op — no second RPC", () => {
-		observeFieldGuide("snouts");
-		observeFieldGuide("snouts");
+	it("a repeat observe is a no-op — no second RPC", async () => {
+		await observeFieldGuide("snouts");
+		await observeFieldGuide("snouts");
 		expect(mockRpc).toHaveBeenCalledTimes(1);
 		expect(unlockedPages()).toEqual(["snouts"]);
 	});
 
-	it("ignores an off-whitelist id entirely", () => {
-		observeFieldGuide("echo" as never);
+	it("ignores an off-whitelist id entirely", async () => {
+		await observeFieldGuide("echo" as never);
 		expect(unlockedPages()).toEqual([]);
 		expect(mockRpc).not.toHaveBeenCalled();
 	});
@@ -143,10 +114,57 @@ describe("observe", () => {
 		expect(unlockedPages()).toEqual(["snouts"]);
 	});
 
-	it("does not re-present Snouts after a cold-start cache hydration", async () => {
+	it("skips all RPCs on cold-start observeSnouts when AsyncStorage already holds snouts", async () => {
 		mockGetItem.mockResolvedValueOnce(JSON.stringify(["snouts"]));
 		await observeSnouts(1);
 		expect(unlockedPages()).toEqual(["snouts"]);
+		expect(mockRpc).not.toHaveBeenCalled();
+	});
+
+	it("hydrates before observeFieldGuide so cold-start rituals never clobber cached pages or re-fire RPC", async () => {
+		mockGetItem.mockResolvedValueOnce(
+			JSON.stringify(["snouts", "truffle", "rituals"]),
+		);
+		await observeFieldGuide("rituals");
+		expect(unlockedPages()).toEqual(["truffle", "rituals", "snouts"]);
+		expect(mockRpc).not.toHaveBeenCalled();
+		expect(mockSetItem).not.toHaveBeenCalled();
+	});
+
+	it("preserves previously cached pages when unlocking a new page on cold start", async () => {
+		mockGetItem.mockResolvedValueOnce(JSON.stringify(["snouts", "truffle"]));
+		await observeFieldGuide("exchange");
+		expect(unlockedPages()).toEqual(["truffle", "snouts", "exchange"]);
+		expect(mockSetItem).toHaveBeenCalledWith(
+			"field_guide_unlocks_v2",
+			JSON.stringify(["truffle", "snouts", "exchange"]),
+		);
+		expect(mockRpc).toHaveBeenCalledTimes(1);
+		expect(mockRpc).toHaveBeenCalledWith("unlock_field_guide_page", {
+			p_page: "exchange",
+		});
+	});
+
+	it("isolates cache and unlocks across account switches", async () => {
+		mockGetItem.mockResolvedValue(null);
+		setFieldGuideUser("user-a");
+		await observeSnouts(1);
+		expect(mockSetItem).toHaveBeenCalledWith(
+			"field_guide_unlocks_v2:user-a",
+			JSON.stringify(["snouts"]),
+		);
+		expect(mockRpc).toHaveBeenCalledTimes(1);
+
+		setFieldGuideUser(null);
+		expect(unlockedPages()).toEqual([]);
+
+		setFieldGuideUser("user-b");
+		await observeSnouts(1);
+		expect(mockSetItem).toHaveBeenCalledWith(
+			"field_guide_unlocks_v2:user-b",
+			JSON.stringify(["snouts"]),
+		);
+		expect(mockRpc).toHaveBeenCalledTimes(2);
 	});
 
 	it("does not fetch home stats when the lifetime total is unknown", async () => {

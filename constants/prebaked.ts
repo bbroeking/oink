@@ -34,17 +34,7 @@ export interface PrebakedFrames {
 	wave?: string[];
 }
 
-export const ITEM_PREBAKED: Record<string, PrebakedFrames> = {
-	// Uncomment + populate when prebaked art lands. Example:
-	// crown: {
-	//   idle: [
-	//     "prebaked_crown_idle_1",
-	//     "prebaked_crown_idle_2",
-	//     "prebaked_crown_idle_3",
-	//     "prebaked_crown_idle_4",
-	//   ],
-	// },
-};
+export const ITEM_PREBAKED: Record<string, PrebakedFrames> = {};
 
 export function isPrebaked(itemId: string | null | undefined): boolean {
 	return !!itemId && itemId in ITEM_PREBAKED;
