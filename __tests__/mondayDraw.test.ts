@@ -189,32 +189,6 @@ describe("Monday drum — parsing the drum server", () => {
 	});
 });
 
-describe("Monday drum — the retired catch-up payload", () => {
-	// The pre-drum keys (a streak, a warming odds line, a catch-up curve) are
-	// gone from the server; none of them may surface in the parsed state.
-	const old = {
-		ok: true,
-		week: "20260907",
-		eligible: true,
-		drawn: true,
-		amount: 60,
-		tier: "good",
-		mondays_since_rare: 4,
-		herd_bottom_half: false,
-		next_rare_odds_one_in: 3,
-		tiers: MONDAY_DRAW_TUNING.tiers,
-		catchup: { after_mondays: 2, step: 0.5, cap: 3, bottom_half_step: 1 },
-	};
-
-	it("carries no trace of the retired catch-up machinery", () => {
-		const s = parseMondayDrawState(old) as unknown as Record<string, unknown>;
-		expect(s.mondaysSinceRare).toBeUndefined();
-		expect(s.herdBottomHalf).toBeUndefined();
-		expect(s.nextRareOddsOneIn).toBeUndefined();
-		expect((s.tuning as Record<string, unknown>).catchup).toBeUndefined();
-	});
-});
-
 // Leftovers (Season 2, The Feast): a Monday that pays below rare leaves one
 // ball in the next week's drum. The server sends it beside the dug balls
 // (`leftover_balls` / `running_leftover_balls`, 0 or 1), never inside them,

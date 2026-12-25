@@ -433,6 +433,7 @@ export class PlayRuntime {
 			this.clearLinger();
 			const client = this.ensureClient();
 			if (client.status === "idle") client.connect();
+			else if (client.status === "suspended") client.resume();
 			return;
 		}
 		const client = this.client;

@@ -34,7 +34,7 @@
 // one numeral line, the rank is said once on its row, the rank sheet states one
 // clock, closing anything Settings opened goes back to Settings, and the long
 // story's rules draw at last (iOS never drew their one-side-coloured dashes).
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
 	ScrollView,
 	StyleSheet,
@@ -433,10 +433,12 @@ export function Account({ session }: { session: Session }) {
 	// state's retry run exactly the same thing. [E7]
 	const loadProfile = useCallback(() => {
 			// active_title joins through the FK on profiles.active_title_id.
+			// renames_used and wallow_count are both live columns in profiles
+			// (utils/database.types.ts), so read them in one trip instead of 3.
 			supabase
 				.from("profiles")
 				.select(
-					"username, discriminator, tickles_earned, tickles_lifetime_base, counter, active_hat_id, active_glasses_id, active_neck_id, active_bow_id, active_held_id, is_vip, vip_until, referred_by, distinct_active_days, war_wins, tickles_wasted_total, referrals_completed, active_title:titles!profiles_active_title_id_fkey(name, placement)"
+					"username, discriminator, tickles_earned, tickles_lifetime_base, counter, renames_used, wallow_count, active_hat_id, active_glasses_id, active_neck_id, active_bow_id, active_held_id, is_vip, vip_until, referred_by, distinct_active_days, war_wins, tickles_wasted_total, referrals_completed, active_title:titles!profiles_active_title_id_fkey(name, placement)"
 				)
 				.eq("id", session.user.id)
 				.single()
@@ -448,6 +450,7 @@ export function Account({ session }: { session: Session }) {
 						tickles_lifetime_base?: number;
 						counter?: number;
 						renames_used?: number;
+						wallow_count?: number;
 						active_hat_id?: string | null;
 						active_glasses_id?: string | null;
 						active_neck_id?: string | null;
@@ -480,6 +483,8 @@ export function Account({ session }: { session: Session }) {
 					setTicklesEarned(row.tickles_earned ?? 0);
 					setTicklesLifetimeBase(row.tickles_lifetime_base ?? 0);
 					setSnouts(row.counter ?? 0);
+					setRenamesUsed(row.renames_used ?? 0);
+					setWallowCount(row.wallow_count ?? 0);
 					setActiveHat(row.active_hat_id ?? null);
 					setActiveSlotIds({
 						active_hat_id: row.active_hat_id ?? null,
@@ -504,40 +509,31 @@ export function Account({ session }: { session: Session }) {
 				// A rejected read is the same unknown as a null row. [E7]
 				() => setProfileState("error"),
 			);
-			// renames_used shipped with the rename migration (it IS in the live
-			// schema — see utils/database.types.ts). Still fetched separately so a
-			// per-column failure can't 400 the main profile select and zero out the
-			// whole page. Fails soft to 0.
-			supabase
-				.from("profiles")
-				.select("renames_used")
-				.eq("id", session.user.id)
-				.single()
-				.then(({ data, error }) => {
-					if (!error) {
-						setRenamesUsed(data?.renames_used ?? 0);
-					}
-				});
-			// Isolated fail-soft reads. profiles.wallow_count is live, but the
-			// Wallow RPCs around it are still dark, so a missing function must not
-			// break Account — keep each read on its own request.
-			supabase
-				.from("profiles")
-				.select("wallow_count")
-				.eq("id", session.user.id)
-				.single()
-				.then(({ data, error }) => {
-					if (!error) setWallowCount(data?.wallow_count ?? 0);
-				});
-			rpc<SeasonState>("season_state").then((state) => {
-				if (typeof state?.xp === "number") setSeasonXp(state.xp);
-				const season = state?.season;
-				if (season) {
-					setPassXp(wallowCycleXp(season.total_tiers, season.xp_per_tier));
-				}
-			});
 	}, [session.user.id]);
 	useFocusEffect(loadProfile);
+
+	useEffect(() => {
+		setSeasonXp(null);
+		setPassXp(null);
+	}, [session.user.id]);
+
+	// Fetch season_state lazily only when the Wallow Rank sheet opens instead
+	// of on every Account tab focus (seasonXp/passXp are used solely inside it).
+	useEffect(() => {
+		if (!wallowOpen) return;
+		let cancelled = false;
+		rpc<SeasonState>("season_state").then((state) => {
+			if (cancelled) return;
+			if (typeof state?.xp === "number") setSeasonXp(state.xp);
+			const season = state?.season;
+			if (season) {
+				setPassXp(wallowCycleXp(season.total_tiers, season.xp_per_tier));
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [wallowOpen, session.user.id]);
 
 	const retryProfile = () => {
 		setProfileState("loading");
@@ -832,7 +828,6 @@ export function Account({ session }: { session: Session }) {
 		if (result.ok) {
 			const pro = await isPro();
 			if (pro) {
-				await rpc("dev_set_vip", { target: true });
 				setIsVip(true);
 				showToast({
 					tone: "success",

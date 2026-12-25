@@ -88,12 +88,15 @@ export interface ResultRow {
 export interface Store {
 	readonly kind: "memory" | "supabase";
 	loadPlayer(userId: string): Promise<PlayerRecord | null>;
+	loadPlayers(userIds: string[]): Promise<Map<string, PlayerRecord>>;
 	loadSocialGraph(userId: string): Promise<SocialGraph>;
 	loadRatings(userId: string): Promise<Partial<Record<GameId, RatingRecord>>>;
 	saveRatings(rows: RatingRow[]): Promise<void>;
 	/** Expo push tokens for whichever of these pigs have one. */
 	getPushTokens(userIds: string[]): Promise<Map<string, string>>;
 	getSettings(): Promise<StoredSettings>;
+	/** Inserts a fresh invite; returns false on primary-key collision (code already taken). */
+	insertInvite(invite: InviteRecord): Promise<boolean>;
 	saveInvite(invite: InviteRecord): Promise<void>;
 	loadInvite(code: string): Promise<InviteRecord | null>;
 	/** Invites that may still matter: open, or full and unexpired. */

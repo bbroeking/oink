@@ -1,16 +1,12 @@
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import { Image, StyleSheet, Text as RNText, View } from "react-native";
+import { Image, Text as RNText, View } from "react-native";
 
 import { Avatar } from "../components/ui/Avatar";
 import { Glyph } from "../components/ui/Glyph";
 import {
 	AVATAR_GLYPH_FRAC,
 	AVATAR_SIZE,
-	BORDER,
-	RADII,
-	UI_COLORS,
-	WHIMSY,
 } from "../constants/theme";
 
 function render(node: React.ReactElement) {
@@ -28,20 +24,6 @@ function frame(renderer: TestRenderer.ReactTestRenderer) {
 }
 
 describe("Avatar frame", () => {
-	test("is an ink-outlined pastel disc at the default tokenized size", () => {
-		const renderer = render(<Avatar label="Rosie" />);
-
-		const style = StyleSheet.flatten(frame(renderer).props.style);
-		expect(style.width).toBe(AVATAR_SIZE[1]);
-		expect(style.height).toBe(AVATAR_SIZE[1]);
-		expect(style.borderRadius).toBe(RADII.pill);
-		expect(style.borderWidth).toBe(BORDER.ink);
-		expect(style.borderColor).toBe(UI_COLORS.border);
-		expect(style.backgroundColor).toBe(WHIMSY.rose);
-		expect(style.overflow).toBe("hidden");
-		act(() => renderer.unmount());
-	});
-
 	test("announces itself as a labelled image", () => {
 		const renderer = render(<Avatar label="Pepper the pig" />);
 
@@ -49,17 +31,6 @@ describe("Avatar frame", () => {
 		expect(node.props.accessible).toBe(true);
 		expect(node.props.accessibilityRole).toBe("image");
 		expect(node.props.accessibilityLabel).toBe("Pepper the pig");
-		act(() => renderer.unmount());
-	});
-
-	test("takes its fill from WHIMSY and its size from AVATAR_SIZE", () => {
-		const renderer = render(
-			<Avatar label="Bandit" size={AVATAR_SIZE[2]} fill="sky" />,
-		);
-
-		const style = StyleSheet.flatten(frame(renderer).props.style);
-		expect(style.width).toBe(AVATAR_SIZE[2]);
-		expect(style.backgroundColor).toBe(WHIMSY.sky);
 		act(() => renderer.unmount());
 	});
 

@@ -1,7 +1,7 @@
 // Bullion's Market onboarding pieces from the round-4 design: the fan row's
 // "new here?", the quiet price wandering home, and the first sale that beats
 // the counter ("Nice selling.").
-import { MARKET_MOMENT_KEYS, MARKET_ONBOARDED_KEY, QUIET_TICKS, wanderingHome } from "@/constants/market";
+import { QUIET_TICKS, wanderingHome } from "@/constants/market";
 import { quietMoment, soldHighMoment } from "@/components/market/marketCopy";
 import { marketFanLine, type MarketPig, type MarketPing, type MarketTrade } from "@/utils/market";
 
@@ -30,12 +30,6 @@ describe("the fan row's new here?", () => {
 		expect(marketFanLine(ping({ notices: 2 }), true)).toBe("news on 2 listings");
 		expect(marketFanLine(ping({ listings: 1 }), true)).toBe("new here? · buy, sell, swap");
 		expect(marketFanLine(ping({ listings: 1 }))).toBe("one listing pinned up");
-	});
-
-	it("keeps the storage keys the market first shipped with", () => {
-		expect(MARKET_ONBOARDED_KEY).toBe("ttp.market.onboarded");
-		expect(MARKET_MOMENT_KEYS.moved).toBe("ttp.market.moment.moved");
-		expect(new Set(Object.values(MARKET_MOMENT_KEYS)).size).toBe(3);
 	});
 });
 

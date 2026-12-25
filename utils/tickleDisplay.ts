@@ -18,10 +18,16 @@ export function formatBarnTickleTotal(
 	const wholeTotal = Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0;
 	if (wholeTotal < 1_000_000) return wholeTotal.toLocaleString(locale);
 
-	const unit =
-		COMPACT_UNITS.find(({ value }) => wholeTotal >= value) ??
-		COMPACT_UNITS[COMPACT_UNITS.length - 1];
-	const scaled = wholeTotal / unit.value;
+	let unitIndex = COMPACT_UNITS.findIndex(({ value }) => wholeTotal >= value);
+	if (unitIndex < 0) unitIndex = COMPACT_UNITS.length - 1;
+	let unit = COMPACT_UNITS[unitIndex];
+	let scaled = wholeTotal / unit.value;
+	// If rounding at 0-decimal precision crosses 1000 (e.g. 999.5M -> 1000M),
+	// promote to the next larger compact unit so it renders as "1B" not "1,000M".
+	if (scaled >= 10 && Math.round(scaled) >= 1000 && unitIndex > 0) {
+		unit = COMPACT_UNITS[unitIndex - 1];
+		scaled = wholeTotal / unit.value;
+	}
 	const precision = scaled < 10 ? 1 : 0;
 	const compact = scaled.toLocaleString(locale, {
 		minimumFractionDigits: 0,

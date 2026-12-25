@@ -192,7 +192,7 @@ describe("useHabitatExpansionDiscovery", () => {
       }),
       acknowledge: jest.fn().mockRejectedValue(new Error("offline")),
     };
-    const storage = jest
+    jest
       .spyOn(AsyncStorage, "multiSet")
       .mockRejectedValueOnce(new Error("storage unavailable"));
     let tree!: TestRenderer.ReactTestRenderer;
@@ -206,7 +206,73 @@ describe("useHabitatExpansionDiscovery", () => {
     });
     expect(current.pending).toBe(false);
     expect(backend.acknowledge).toHaveBeenCalledTimes(1);
-    storage.mockRestore();
+    act(() => tree.unmount());
+  });
+
+  it("skips backend.fetch on subsequent mounts once locally dismissed and confirmed", async () => {
+    const fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      available: true,
+      pending: true,
+      version: HABITAT_EXPANSION_VERSION,
+    });
+    const acknowledge = jest.fn().mockResolvedValue({ ok: true, replayed: false });
+    const backend: HabitatExpansionDiscoveryBackend = { fetch, acknowledge };
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(
+        <Probe accountId="a" enabled backend={backend} />,
+      );
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      expect(await current.acknowledge()).toBe(true);
+    });
+    expect(await AsyncStorage.getItem(habitatExpansionDismissedKey("a"))).toBe("1");
+    expect(await AsyncStorage.getItem(habitatExpansionPendingAckKey("a"))).toBeNull();
+    act(() => tree.unmount());
+
+    await act(async () => {
+      tree = TestRenderer.create(
+        <Probe accountId="a" enabled backend={backend} />,
+      );
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(current.available).toBe(true);
+    expect(current.pending).toBe(false);
+    expect(await AsyncStorage.getItem(habitatExpansionPendingAckKey("a"))).toBeNull();
+    act(() => tree.unmount());
+  });
+
+  it("caches dismissal on secondary devices when server reports already acknowledged", async () => {
+    const fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      available: true,
+      pending: false,
+      version: HABITAT_EXPANSION_VERSION,
+    });
+    const backend: HabitatExpansionDiscoveryBackend = {
+      fetch,
+      acknowledge: jest.fn(),
+    };
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(
+        <Probe accountId="a" enabled backend={backend} />,
+      );
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(await AsyncStorage.getItem(habitatExpansionDismissedKey("a"))).toBe("1");
+    act(() => tree.unmount());
+
+    await act(async () => {
+      tree = TestRenderer.create(
+        <Probe accountId="a" enabled backend={backend} />,
+      );
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(current.available).toBe(true);
+    expect(current.pending).toBe(false);
     act(() => tree.unmount());
   });
 });

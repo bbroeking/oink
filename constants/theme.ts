@@ -534,12 +534,6 @@ export const GRADIENT = {
 	gold: ["#F8D068", "#F5C44A"],
 } as const;
 
-// The ember ramp for boost/heat surfaces. No ramp existed to promote — the
-// pass track burns a single WHIMSY.flame — so this names the flame→goblin
-// gradient the audit asked for before a second orange gets invented. [C-23]
-// (2026-09-11) Unused by design until a heat surface needs it.
-export const EMBER_GRADIENT = [WHIMSY.flame, WHIMSY.goblin] as const;
-
 // Podium metals — deliberately NOT WHIMSY.slopGold. First place is a medal,
 // membership is an identity; they must not read as the same thing. [C-13]
 // (2026-09-11)

@@ -187,28 +187,46 @@ export function useSeason(): UseSeason {
 
 	const refresh = useCallback(async () => {
 		const version = ++readVersion.current;
-		const data = await rpc<SeasonState>("season_state");
-		if (version === readVersion.current) {
-			if (data) {
-				setState(data);
-				setLoadError(false);
-			} else {
-				setLoadError(true);
-			}
+		const [data, profileRes] = await Promise.all([
+			rpc<SeasonState>("season_state"),
+			// Alignment placard + YOUR TAKE read directly off the profile
+			// (season_state doesn't carry them), fetched in parallel with
+			// season_state and fail-soft so profile errors never block it.
+			(async () => {
+				try {
+					const { data: sess } = await supabase.auth.getSession();
+					const id = sess.session?.user?.id ?? null;
+					if (!id) {
+						return { id: null, alignmentScore: 0, ticklesEarned: null as number | null };
+					}
+					const { data: prof } = await supabase
+						.from("profiles")
+						.select("alignment_score, tickles_earned")
+						.eq("id", id)
+						.single();
+					return {
+						id,
+						alignmentScore: prof?.alignment_score ?? 0,
+						ticklesEarned: prof?.tickles_earned ?? 0,
+					};
+				} catch {
+					return null;
+				}
+			})(),
+		]);
+		if (version !== readVersion.current) return;
+		if (data) {
+			setState(data);
+			setLoadError(false);
+		} else {
+			setLoadError(true);
 		}
-		// Alignment placard reads the player's score directly off the profile
-		// (season_state doesn't carry it).
-		const { data: sess } = await supabase.auth.getSession();
-		const id = sess.session?.user?.id;
-		setUid(id ?? null);
-		if (id) {
-			const { data: prof } = await supabase
-				.from("profiles")
-				.select("alignment_score, tickles_earned")
-				.eq("id", id)
-				.single();
-			setAlignmentScore(prof?.alignment_score ?? 0);
-			setTicklesEarned(prof?.tickles_earned ?? 0);
+		if (profileRes) {
+			setUid(profileRes.id);
+			if (profileRes.id) {
+				setAlignmentScore(profileRes.alignmentScore);
+				setTicklesEarned(profileRes.ticklesEarned);
+			}
 		}
 	}, []);
 

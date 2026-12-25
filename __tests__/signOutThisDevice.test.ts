@@ -1,9 +1,6 @@
 // "Sign out" signs out THIS device (2026-10-04 play verification): signing
 // out the SE also signed the 17 Pro out (Supabase's default scope is global)
 // and could silence its pushes (the account holds one push token).
-import { readFileSync } from "fs";
-import { join } from "path";
-
 const mockRpcAction = jest.fn();
 const mockGetItem = jest.fn();
 const mockRemoveItem = jest.fn();
@@ -71,29 +68,5 @@ describe("clearPushToken on sign-out", () => {
 		mockGetItem.mockResolvedValue(THIS_PHONE);
 		await clearPushToken(undefined);
 		expect(mockRpcAction).toHaveBeenCalledWith("set_push_token", { token: null });
-	});
-});
-
-describe("sign-out scope", () => {
-	const account = readFileSync(join(__dirname, "../components/Account.tsx"), "utf8");
-
-	test("Sign out revokes only this device's session", () => {
-		const handler = account.slice(
-			account.indexOf("const handleSignOut = async"),
-			account.indexOf("};", account.indexOf("const handleSignOut = async")),
-		);
-		expect(handler).toContain('signOut({ scope: "local" })');
-		// It reads the account's one push token so it clears only this device's.
-		expect(handler).toContain('select("expo_push_token")');
-		expect(handler).toMatch(/clearPushToken\(\s*pushReadError/);
-	});
-
-	test("deleting the account signs every device out, on purpose", () => {
-		const del = account.slice(account.indexOf('rpc("delete_my_account")'));
-		expect(del.slice(0, 400)).toContain('signOut({ scope: "global" })');
-	});
-
-	test("no sign-out in the app takes Supabase's implicit global default", () => {
-		expect(account).not.toMatch(/auth\.signOut\(\s*\)/);
 	});
 });

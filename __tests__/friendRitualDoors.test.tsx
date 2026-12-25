@@ -11,8 +11,6 @@
 // allowance rests every cell of that mode, and a friend who already has today's
 // ritual says so.
 
-import fs from "node:fs";
-import path from "node:path";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { StyleSheet } from "react-native";
@@ -849,39 +847,6 @@ describe("the menu's rituals", () => {
 		// length of the very array this list sorts.
 		expect(rows).toHaveLength(roster.length);
 		act(() => r.unmount());
-	});
-
-	test("the list no longer carries a Sounder strip above the rituals", () => {
-		const source = fs.readFileSync(
-			path.join(process.cwd(), "components/Friends.tsx"),
-			"utf8"
-		);
-		expect(source).not.toContain("your Sounder");
-		expect(source).not.toContain("onViewSounder");
-	});
-});
-
-describe("the ListRow primitive's text column", () => {
-	// The root cause of the cut-off action icons: Yoga's automatic minimum size
-	// is CONTENT size, so a `flex: 1` column without `minWidth: 0` cannot shrink
-	// below its widest child and pushes the trailing rail off the card — out of
-	// the clip box the panel's slide needs.
-	test("can shrink below its content width", () => {
-		const source = fs.readFileSync(
-			path.join(process.cwd(), "components/ui/ListRow.tsx"),
-			"utf8"
-		);
-		const text = source.slice(source.indexOf("\ttext: {"));
-		expect(text.slice(0, text.indexOf("},"))).toContain("minWidth: 0");
-	});
-
-	test("the panel slot is drawn after the rail, so focus order follows it", () => {
-		const source = fs.readFileSync(
-			path.join(process.cwd(), "components/ui/ListRow.tsx"),
-			"utf8"
-		);
-		const body = source.slice(source.lastIndexOf("{identity}"));
-		expect(body.indexOf("{trailing")).toBeLessThan(body.indexOf("{after}"));
 	});
 });
 

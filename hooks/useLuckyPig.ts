@@ -127,6 +127,7 @@ export interface UseLuckyPig {
 
 export function useLuckyPig(opts: UseLuckyPigOptions): UseLuckyPig {
 	const [luckyTicklesLeft, setLuckyTicklesLeft] = useState(0);
+	const luckyTicklesLeftRef = useRef(0);
 	const [luckyModalOpen, setLuckyModalOpen] = useState(false);
 	const luckyModalOpenRef = useRef(false);
 	// A lucky title, when granted, is folded into the same reward modal.
@@ -145,7 +146,10 @@ export function useLuckyPig(opts: UseLuckyPigOptions): UseLuckyPig {
 	useEffect(() => {
 		AsyncStorage.getItem(LUCKY_STORAGE_KEY).then((raw) => {
 			const n = raw ? parseInt(raw, 10) : 0;
-			if (!Number.isNaN(n) && n > 0) setLuckyTicklesLeft(n);
+			if (!Number.isNaN(n) && n > 0) {
+				luckyTicklesLeftRef.current = n;
+				setLuckyTicklesLeft(n);
+			}
 		});
 		AsyncStorage.getItem(LUCKY_EVER_KEY).then((raw) => {
 			everTriggeredRef.current = raw === "1";
@@ -157,6 +161,7 @@ export function useLuckyPig(opts: UseLuckyPigOptions): UseLuckyPig {
 	}, []);
 
 	const persistLucky = useCallback((n: number) => {
+		luckyTicklesLeftRef.current = n;
 		setLuckyTicklesLeft(n);
 		AsyncStorage.setItem(LUCKY_STORAGE_KEY, String(n)).catch(() => {});
 	}, []);
@@ -177,9 +182,10 @@ export function useLuckyPig(opts: UseLuckyPigOptions): UseLuckyPig {
 	const rollOnTickle = useCallback(
 		(): LuckyTickleOutcome => {
 			// Already in a window — roll the double die instead.
-			if (luckyTicklesLeft > 0) {
+			const currentLeft = luckyTicklesLeftRef.current;
+			if (currentLeft > 0) {
 				const doubleEarned = Math.random() < LUCKY_DOUBLE_CHANCE;
-				persistLucky(Math.max(0, luckyTicklesLeft - 1));
+				persistLucky(Math.max(0, currentLeft - 1));
 				return { triggered: false, doubleEarned };
 			}
 
@@ -241,7 +247,7 @@ export function useLuckyPig(opts: UseLuckyPigOptions): UseLuckyPig {
 			}
 			return { triggered: true, doubleEarned: false };
 		},
-		[luckyTicklesLeft, bumpPreFirstTickles, markFirstLucky, persistLucky]
+		[bumpPreFirstTickles, markFirstLucky, persistLucky]
 	);
 
 	// Fires the review prompt ~1.2s after the lucky-pig modal chain

@@ -66,11 +66,10 @@ export function useBarnThreshold({
   useEffect(() => clearHandoff, []);
 
   const enter = useCallback(() => {
-    if (live.current !== "open") return false;
+    if (live.current !== "open" || handoff.current !== null) return false;
     // The sprite's doors part first and alone: a feedback beat of "the thing you
     // touched answered" before the screen-sized panels take over.
     setStructure("opening");
-    clearHandoff();
     handoff.current = setTimeout(() => {
       handoff.current = null;
       settle("closing");

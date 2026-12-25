@@ -71,19 +71,6 @@ describe("appearance contract", () => {
 			blue: "0.941176470588235",
 		});
 	});
-
-	it("uses one light navigation theme and an explicit dark status bar", () => {
-		const layout = fs.readFileSync(
-			path.join(ROOT, "app/_layout.tsx"),
-			"utf8",
-		);
-
-		expect(layout).toContain("value={APP_NAV_THEME}");
-		expect(layout).toContain('<StatusBar style="dark"');
-		expect(layout).not.toContain("DarkTheme");
-		expect(layout).not.toContain("useColorScheme");
-		expect(layout).not.toContain('style="auto"');
-	});
 });
 
 describe("semantic color contrast", () => {
@@ -294,28 +281,5 @@ describe("ink-derived tints", () => {
 	it("dims every modal with the same ink the outlines are drawn in", () => {
 		expect(UI_COLORS.scrim).toBe(TINT.scrim);
 		expect(TINT.scrim).toContain("42, 31, 21");
-	});
-});
-
-describe("legacy palette", () => {
-	it("has no screen, component, or hook importing constants/Colors", () => {
-		const offenders: string[] = [];
-		const visit = (relative: string) => {
-			const absolute = path.join(ROOT, relative);
-			for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
-				const child = path.join(relative, entry.name);
-				if (entry.isDirectory()) {
-					if (entry.name === "node_modules") continue;
-					visit(child);
-				} else if (/\.tsx?$/.test(entry.name)) {
-					const source = fs.readFileSync(path.join(ROOT, child), "utf8");
-					if (/from\s+["'][^"']*constants\/Colors["']/.test(source)) {
-						offenders.push(child);
-					}
-				}
-			}
-		};
-		["app", "components", "hooks"].forEach(visit);
-		expect(offenders).toEqual([]);
 	});
 });

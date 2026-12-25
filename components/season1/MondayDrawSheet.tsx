@@ -323,7 +323,9 @@ function BallRow({
 }) {
 	const motion = useMotionPolicy();
 	const count = Math.min(MAX_BALLS_DRAWN, Math.max(0, Math.floor(rolls?.length ?? balls)));
-	const winnerIndex = winner && rolls ? rolls.indexOf(winner) : -1;
+	const rawWinnerIndex = winner && rolls ? rolls.indexOf(winner) : -1;
+	const winnerIndex =
+		rawWinnerIndex >= 0 && count > 0 ? Math.min(rawWinnerIndex, count - 1) : -1;
 	const revealed = winner != null;
 	const [drop] = useState(() => new Animated.Value(revealed ? 1 : 0));
 	const [lift] = useState(() => new Animated.Value(revealed ? 1 : 0));

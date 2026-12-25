@@ -161,6 +161,15 @@ export class MemoryStore implements Store {
 		return copy(this.data.players[userId] ?? null);
 	}
 
+	async loadPlayers(userIds: string[]): Promise<Map<string, PlayerRecord>> {
+		const out = new Map<string, PlayerRecord>();
+		for (const id of new Set(userIds)) {
+			const record = this.data.players[id];
+			if (record) out.set(id, copy(record));
+		}
+		return out;
+	}
+
 	async loadSocialGraph(userId: string): Promise<SocialGraph> {
 		const friends = this.data.friendships.flatMap(([a, b]) => (a === userId ? [b] : b === userId ? [a] : []));
 		const blocked = this.data.blocks.flatMap(([a, b]) => (a === userId ? [b] : []));
@@ -200,6 +209,13 @@ export class MemoryStore implements Store {
 
 	async getSettings(): Promise<StoredSettings> {
 		return copy(this.data.settings);
+	}
+
+	async insertInvite(invite: InviteRecord): Promise<boolean> {
+		if (this.data.invites[invite.code]) return false;
+		this.data.invites[invite.code] = copy(invite);
+		this.changed();
+		return true;
 	}
 
 	async saveInvite(invite: InviteRecord): Promise<void> {

@@ -88,13 +88,16 @@ export function useHabitatExpansionDiscovery(
       ]);
       if (callGeneration !== generation.current) return;
       const locallyDismissed = stored[0]?.[1] === "1";
-      let pendingRequestId = stored[1]?.[1] ?? null;
+      const pendingRequestId = stored[1]?.[1] ?? null;
       if (locallyDismissed && !pendingRequestId) {
-        pendingRequestId = createHabitatRequestId();
-        await AsyncStorage.setItem(
-          habitatExpansionPendingAckKey(accountId),
-          pendingRequestId,
-        );
+        setState({
+          available: true,
+          pending: false,
+          version: HABITAT_EXPANSION_VERSION,
+        });
+        setResolvedAccountId(accountId);
+        setError(null);
+        return;
       }
       if (pendingRequestId)
         request.current = { accountId, id: pendingRequestId };
@@ -116,8 +119,19 @@ export function useHabitatExpansionDiscovery(
       setError(null);
       if (locallyDismissed && result.pending && pendingRequestId)
         void confirm(accountId, result.version, pendingRequestId);
-      else if (!result.pending)
-        void AsyncStorage.removeItem(habitatExpansionPendingAckKey(accountId));
+      else if (!result.pending) {
+        try {
+          await AsyncStorage.removeItem(habitatExpansionPendingAckKey(accountId));
+          if (result.available) {
+            await AsyncStorage.setItem(
+              habitatExpansionDismissedKey(accountId),
+              "1",
+            );
+          }
+        } catch {
+          // Local cache is an optimization; server state remains authoritative.
+        }
+      }
     } catch {
       if (callGeneration === generation.current) {
         setResolvedAccountId(accountId);

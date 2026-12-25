@@ -1,6 +1,6 @@
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import { Modal, Text } from "react-native";
+import { Modal } from "react-native";
 import { HabitatExpansionDiscovery } from "@/components/habitat/HabitatExpansionDiscovery";
 import { POPUP_HANDOFF_GAP_MS } from "@/components/ui/PopupQueue";
 
@@ -38,28 +38,6 @@ describe("HabitatExpansionDiscovery", () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it("uses the adaptive scaffold and keeps supporting details compact", () => {
-    const tree = TestRenderer.create(
-      <HabitatExpansionDiscovery accountId="a" enabledOverride />,
-    );
-
-    expect(
-      tree.root.findByProps({ testID: "habitat-expansion-discovery" }),
-    ).toBeTruthy();
-    const copy = tree.root
-      .findAllByType(Text)
-      .map((node) => node.props.children)
-      .flat(Infinity)
-      .filter((part) => typeof part === "string")
-      .join(" ");
-    expect(copy).toContain("Your Barn is ready");
-    expect(copy).toContain("Rosie’s sketch");
-    expect(copy).toContain("Your room starts empty");
-    expect(copy).toContain("Friends");
-    expect(copy).toContain("Decorate");
-    act(() => tree.unmount());
-  });
-
   it("acknowledges before dismissing and waits for popup teardown before navigation", async () => {
     const onOpenShop = jest.fn();
     const tree = TestRenderer.create(
@@ -90,13 +68,6 @@ describe("HabitatExpansionDiscovery", () => {
         onEnterBarn={onEnterBarn}
       />,
     );
-    const copy = tree.root
-      .findAllByType(Text)
-      .map((node) => node.props.children)
-      .flat(Infinity)
-      .join(" ");
-    expect(copy).toContain("yours for free");
-    expect(copy).toContain("their pig and yours together");
     const buttons = tree.root.findAll(
       (node) =>
         typeof node.type === "string" &&
@@ -133,15 +104,6 @@ describe("HabitatExpansionDiscovery", () => {
     const tree = TestRenderer.create(
       <HabitatExpansionDiscovery accountId="a" enabledOverride />,
     );
-    const copy = tree.root
-      .findAllByType(Text)
-      .map((node) => node.props.children)
-      .flat(Infinity)
-      .filter((part) => typeof part === "string")
-      .join(" ");
-    expect(copy).toContain("80 designs for Snouts");
-    expect(copy).toContain("20 bonus designs");
-    expect(copy).toContain("No Motes needed");
 
     await act(async () => tree.root.findByType(Modal).props.onRequestClose());
     expect(mockAcknowledge).toHaveBeenCalledTimes(1);

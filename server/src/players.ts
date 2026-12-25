@@ -25,9 +25,12 @@ export interface Player {
 }
 
 const CACHE_LIMIT = 20_000;
+const CARD_CACHE_LIMIT = 2_000;
+const CARD_CACHE_TTL_MS = 5 * 60_000;
 
 export class PlayerDirectory {
 	private readonly players = new Map<string, Player>();
+	private readonly cards = new Map<string, { card: PlayerCard; expiresAt: number }>();
 
 	constructor(
 		private readonly deps: { store: Store; settings: Settings; clock: Clock; log: Logger; access: AccessMode },
@@ -96,17 +99,70 @@ export class PlayerDirectory {
 		);
 	}
 
-	/** A card for any pig, loading it if needed (an inviter after a restart). */
+	/** A card for any pig, loading it if needed (an inviter after a restart or
+	 *  public invite preview). Bounded TTL cache avoids repeated profile hits. */
 	async card(userId: string): Promise<PlayerCard> {
 		const cached = this.players.get(userId);
 		if (cached) return cached.card;
+		const now = this.deps.clock.now();
+		const entry = this.cards.get(userId);
+		if (entry && entry.expiresAt > now) return entry.card;
+		if (entry) this.cards.delete(userId);
 		try {
 			const record = await this.deps.store.loadPlayer(userId);
-			return { userId, name: record?.username?.trim() || NAMELESS_PIG, look: record?.look ?? { ...DEFAULT_LOOK } };
+			const card: PlayerCard = {
+				userId,
+				name: record?.username?.trim() || NAMELESS_PIG,
+				look: record?.look ?? { ...DEFAULT_LOOK },
+			};
+			this.rememberCard(card, now);
+			return card;
 		} catch (err) {
 			this.deps.log.warn("card lookup failed", { userId, err });
 			return { userId, name: NAMELESS_PIG, look: { ...DEFAULT_LOOK } };
 		}
+	}
+
+	/** Batches card lookups for boot rehydration in one store query. */
+	async loadCards(userIds: string[]): Promise<Map<string, PlayerCard>> {
+		const out = new Map<string, PlayerCard>();
+		const missing: string[] = [];
+		const now = this.deps.clock.now();
+		for (const id of new Set(userIds)) {
+			const player = this.players.get(id);
+			if (player) {
+				out.set(id, player.card);
+				continue;
+			}
+			const entry = this.cards.get(id);
+			if (entry && entry.expiresAt > now) {
+				out.set(id, entry.card);
+				continue;
+			}
+			if (entry) this.cards.delete(id);
+			missing.push(id);
+		}
+		if (missing.length > 0) {
+			try {
+				const records = await this.deps.store.loadPlayers(missing);
+				for (const id of missing) {
+					const record = records.get(id);
+					const card: PlayerCard = {
+						userId: id,
+						name: record?.username?.trim() || NAMELESS_PIG,
+						look: record?.look ?? { ...DEFAULT_LOOK },
+					};
+					this.rememberCard(card, now);
+					out.set(id, card);
+				}
+			} catch (err) {
+				this.deps.log.warn("batch card lookup failed", { count: missing.length, err });
+				for (const id of missing) {
+					out.set(id, { userId: id, name: NAMELESS_PIG, look: { ...DEFAULT_LOOK } });
+				}
+			}
+		}
+		return out;
 	}
 
 	rating(userId: string, game: GameId): number {
@@ -134,11 +190,21 @@ export class PlayerDirectory {
 	}
 
 	private remember(player: Player): void {
+		this.cards.delete(player.userId);
 		this.players.delete(player.userId);
 		this.players.set(player.userId, player);
 		if (this.players.size > CACHE_LIMIT) {
 			const oldest = this.players.keys().next().value;
 			if (oldest !== undefined) this.players.delete(oldest);
+		}
+	}
+
+	private rememberCard(card: PlayerCard, now: number): void {
+		this.cards.delete(card.userId);
+		this.cards.set(card.userId, { card, expiresAt: now + CARD_CACHE_TTL_MS });
+		if (this.cards.size > CARD_CACHE_LIMIT) {
+			const oldest = this.cards.keys().next().value;
+			if (oldest !== undefined) this.cards.delete(oldest);
 		}
 	}
 }

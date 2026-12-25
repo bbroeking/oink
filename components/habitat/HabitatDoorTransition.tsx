@@ -81,12 +81,17 @@ export function HabitatDoorTransition({ children, direction = "enter", tempo = "
   // than swinging open at every cold start.
   const [progress] = useState(() => new Animated.Value(mountedOpen ? DOORS_OPEN : motion.from));
   const firstSwing = useRef(true);
+  const onOpenedRef = useRef(onOpened);
+  const onClosedRef = useRef(onClosed);
+  onOpenedRef.current = onOpened;
+  onClosedRef.current = onClosed;
+  const reduceMotion = policy.reduceMotion;
   useEffect(() => {
-    const next = habitatDoorMotion(policy.reduceMotion, direction, tempo);
+    const next = habitatDoorMotion(reduceMotion, direction, tempo);
     const settle = (finished: boolean) => {
       if (!finished) return;
-      if (direction === "enter") onOpened?.();
-      else onClosed?.();
+      if (direction === "enter") onOpenedRef.current?.();
+      else onClosedRef.current?.();
     };
     const alreadyThere = firstSwing.current && mountedOpen && next.to === DOORS_OPEN;
     firstSwing.current = false;
@@ -106,7 +111,7 @@ export function HabitatDoorTransition({ children, direction = "enter", tempo = "
       : Animated.timing(progress, { toValue: next.to, duration: next.duration, useNativeDriver: true });
     animation.start(({ finished }) => settle(finished));
     return () => animation.stop();
-  }, [direction, mountedOpen, onClosed, onOpened, policy, progress, tempo]);
+  }, [direction, mountedOpen, reduceMotion, progress, tempo]);
   const travel = motion.travel;
   const panelOpacity = progress.interpolate({ inputRange: PANEL_FADE_INPUT, outputRange: PANEL_FADE_OUTPUT, ...CLAMP_BOTH });
   const contentOpacity = progress.interpolate({ inputRange: [0, 1], outputRange: [0, 1], ...CLAMP_BOTH });

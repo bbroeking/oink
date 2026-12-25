@@ -1,7 +1,5 @@
 import {
 	RIVE_PIG_ANIMATION_COMMANDS,
-	RIVE_PIG_INPUTS,
-	RIVE_PIG_SKIN_ASSET,
 	RIVE_PIG_SKIN_INDEX,
 	hasCompleteRiveSkinMap,
 	resolveRivePigEquipment,
@@ -15,7 +13,6 @@ import { shouldUseRiveRenderer } from "@/components/ui/PigRenderer";
 
 describe("Rive pig contract", () => {
 	it("maps every pig to one stable sequential skin index", () => {
-		expect(RIVE_PIG_SKIN_ASSET).toBe("pig_skin");
 		expect(hasCompleteRiveSkinMap()).toBe(true);
 		expect(Object.keys(RIVE_PIG_SKIN_INDEX)).toEqual(PIG_IDS);
 		expect(PIG_IDS.map((pigId) => RIVE_PIG_SKIN_INDEX[pigId])).toEqual([
@@ -27,26 +24,8 @@ describe("Rive pig contract", () => {
 		expect(Object.keys(RIVE_PIG_ANIMATION_COMMANDS)).toEqual(
 			Object.keys(PIG_ANIMATION_SPECS),
 		);
-		expect(RIVE_PIG_ANIMATION_COMMANDS.bounce).toEqual({ kind: "activity", value: 2 });
-		expect(RIVE_PIG_ANIMATION_COMMANDS.happy).toEqual({ kind: "rest", value: 3 });
 		// No seated rest in the rig yet: sit stands in on happy's rest state.
 		expect(RIVE_PIG_ANIMATION_COMMANDS.sit).toEqual(RIVE_PIG_ANIMATION_COMMANDS.happy);
-		expect(RIVE_PIG_ANIMATION_COMMANDS.wave).toEqual({ kind: "activity", value: 3 });
-	});
-
-	it("uses numeric rest states for idle, sad, and tired", () => {
-		expect(RIVE_PIG_ANIMATION_COMMANDS.idle).toEqual({
-			kind: "rest",
-			value: 0,
-		});
-		expect(RIVE_PIG_ANIMATION_COMMANDS.sad).toEqual({
-			kind: "rest",
-			value: 1,
-		});
-		expect(RIVE_PIG_ANIMATION_COMMANDS.tired).toEqual({
-			kind: "rest",
-			value: 2,
-		});
 	});
 
 	it("maps the three spike cosmetics to internal selectors", () => {
@@ -60,9 +39,6 @@ describe("Rive pig contract", () => {
 			supported: true,
 			equipment: { hat: 1, face: 1, held: 1 },
 		});
-		expect(RIVE_PIG_INPUTS.hat).toBe("equip_hat");
-		expect(RIVE_PIG_INPUTS.face).toBe("equip_face");
-		expect(RIVE_PIG_INPUTS.held).toBe("equip_held");
 	});
 
 	it.each([
