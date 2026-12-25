@@ -17,6 +17,17 @@
 
 set -euo pipefail
 
+# Canonical distributable builds follow docs/RELEASE_CHECKLIST.md (write
+# docs/builds/YYYY-MM-DD-build-N.md before building, prefer `eas build --local`
+# + Transporter). Guard this helper with the same runtime invariants.
+export NODE_OPTIONS="${NODE_OPTIONS:-"--max-old-space-size=16384"}"
+if [ -z "${SENTRY_AUTH_TOKEN:-}" ] && [ -f ".env.sentry-build-plugin" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source ".env.sentry-build-plugin"
+  set +a
+fi
+
 WORKSPACE="ios/ttp.xcworkspace"
 SCHEME="ttp"
 CONFIG="Release"
