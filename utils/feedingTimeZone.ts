@@ -1,5 +1,6 @@
 import {
   feedingClockRequest,
+  feedingNowMs,
   isCurrentFeedingClockRequest,
   invalidateFeedingClockSnapshot,
   resetFeedingClockSession,
@@ -28,17 +29,51 @@ type TimeZoneState = {
 let effectiveZone = DIG_TIME_ZONE;
 let activeUserId: string | null = null;
 let pendingRefreshAtMs: number | null = null;
+let lastRegisteredZone: string | null = null;
 let zoneRevision = 0;
 const listeners = new Set<() => void>();
 
+const MAX_ZONE_VALIDITY_CACHE = 256;
+const MAX_FORMATTER_CACHE = 64;
+const zoneValidityCache = new Map<string, boolean>();
+const civilFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function getCivilFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = civilFormatterCache.get(timeZone);
+  if (formatter) return formatter;
+  formatter = new Intl.DateTimeFormat("en-US-u-ca-gregory-nu-latn", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  if (civilFormatterCache.size >= MAX_FORMATTER_CACHE) {
+    civilFormatterCache.clear();
+  }
+  civilFormatterCache.set(timeZone, formatter);
+  return formatter;
+}
+
 function isIanaTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || value.length === 0) return false;
+  const cached = zoneValidityCache.get(value);
+  if (cached !== undefined) return cached;
+  let valid = false;
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(0);
-    return true;
+    getCivilFormatter(value);
+    valid = true;
   } catch {
-    return false;
+    valid = false;
   }
+  if (zoneValidityCache.size >= MAX_ZONE_VALIDITY_CACHE) {
+    zoneValidityCache.clear();
+  }
+  zoneValidityCache.set(value, valid);
+  return valid;
 }
 
 export function feedingTimeZone(): string {
@@ -69,6 +104,7 @@ export function resetFeedingTimeZoneSession(
   zoneRevision += 1;
   resetFeedingClockSession(userId);
   pendingRefreshAtMs = null;
+  lastRegisteredZone = null;
   if (effectiveZone !== DIG_TIME_ZONE) {
     effectiveZone = DIG_TIME_ZONE;
     listeners.forEach((listener) => listener());
@@ -76,26 +112,37 @@ export function resetFeedingTimeZoneSession(
 }
 
 function civilParts(epochMs: number, timeZone: string): CivilTime {
-  const parts = new Intl.DateTimeFormat("en-US-u-ca-gregory-nu-latn", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(epochMs));
-  const value = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find((part) => part.type === type)?.value);
-  return {
-    year: value("year"),
-    month: value("month"),
-    day: value("day"),
-    hour: value("hour"),
-    minute: value("minute"),
-    second: value("second"),
-  };
+  const parts = getCivilFormatter(timeZone).formatToParts(epochMs);
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let hour = 0;
+  let minute = 0;
+  let second = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    switch (part.type) {
+      case "year":
+        year = Number(part.value);
+        break;
+      case "month":
+        month = Number(part.value);
+        break;
+      case "day":
+        day = Number(part.value);
+        break;
+      case "hour":
+        hour = Number(part.value);
+        break;
+      case "minute":
+        minute = Number(part.value);
+        break;
+      case "second":
+        second = Number(part.value);
+        break;
+    }
+  }
+  return { year, month, day, hour, minute, second };
 }
 
 export function zonedCivilParts(epochMs: number, timeZone: string): CivilTime {
@@ -116,6 +163,10 @@ function civilStamp(civil: CivilTime): number {
   );
 }
 
+function zoneOffsetAt(epochMs: number, timeZone: string): number {
+  return civilStamp(civilParts(epochMs, timeZone)) - epochMs;
+}
+
 /** Convert an IANA-zone wall clock to an instant. Folds choose the later,
  * standard-time instant to match PostgreSQL `timestamp AT TIME ZONE`; gaps
  * move forward by the size of the gap. */
@@ -125,22 +176,44 @@ export function zonedCivilToEpochMs(
 ): number {
   const zone = isIanaTimeZone(timeZone) ? timeZone : DIG_TIME_ZONE;
   const wanted = civilStamp(civil);
-  const offsets = new Set<number>();
-  for (let hours = -36; hours <= 36; hours += 6) {
-    const sample = wanted + hours * 3600000;
-    offsets.add(civilStamp(civilParts(sample, zone)) - sample);
-  }
-  const candidates = [...offsets]
-    .map((offset) => wanted - offset)
-    .filter((candidate) => civilStamp(civilParts(candidate, zone)) === wanted)
-    .sort((a, b) => a - b);
-  if (candidates.length > 0) return candidates[candidates.length - 1];
 
-  // Missing local time: the offset before the transition preserves elapsed
-  // wall time across the gap (02:30 becomes 03:30 for a one-hour spring jump).
+  // Fast path: probe around the estimated instant (±24h straddles any DST
+  // transition, including 30-min offsets and ±14h zones). Outside a DST
+  // window, offsetBefore === offsetAfter and the first candidate is unique.
+  const offset0 = zoneOffsetAt(wanted, zone);
+  const guess = wanted - offset0;
+  const offsetBefore = zoneOffsetAt(guess - 24 * 3600000, zone);
+  const offsetAfter = zoneOffsetAt(guess + 24 * 3600000, zone);
+
+  if (offsetBefore === offsetAfter && offsetBefore === offset0) {
+    if (civilStamp(civilParts(guess, zone)) === wanted) return guess;
+  }
+
+  // Transition window (DST fold or gap): evaluate the distinct candidate
+  // offsets observed around the wall time; folds select the later instant.
+  let best = -Infinity;
+  const cand0 = wanted - offset0;
+  if (civilStamp(civilParts(cand0, zone)) === wanted && cand0 > best) {
+    best = cand0;
+  }
+  if (offsetBefore !== offset0) {
+    const candB = wanted - offsetBefore;
+    if (civilStamp(civilParts(candB, zone)) === wanted && candB > best) {
+      best = candB;
+    }
+  }
+  if (offsetAfter !== offset0 && offsetAfter !== offsetBefore) {
+    const candA = wanted - offsetAfter;
+    if (civilStamp(civilParts(candA, zone)) === wanted && candA > best) {
+      best = candA;
+    }
+  }
+  if (best !== -Infinity) return best;
+
+  // Missing local time (spring-forward gap): the offset before the transition
+  // preserves elapsed wall time across the gap (02:30 -> 03:30 for +1h jump).
   const before = wanted - 36 * 3600000;
-  const offsetBefore = civilStamp(civilParts(before, zone)) - before;
-  return wanted - offsetBefore;
+  return wanted - zoneOffsetAt(before, zone);
 }
 
 function applyServerState(userId: string, state: TimeZoneState): boolean {
@@ -200,6 +273,14 @@ export async function registerDeviceFeedingTimeZone(
   if (activeUserId !== userId) return false;
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (!isIanaTimeZone(deviceZone)) return false;
+  // Skip steady-state foreground re-registration when this session has already
+  // registered the same device zone and no pending zone transition has elapsed.
+  if (
+    lastRegisteredZone === deviceZone &&
+    (pendingRefreshAtMs === null || pendingRefreshAtMs > feedingNowMs())
+  ) {
+    return false;
+  }
   const request = feedingClockRequest(userId);
   try {
     const { rpc } = require("@/utils/rpc") as typeof import("@/utils/rpc");
@@ -211,6 +292,9 @@ export async function registerDeviceFeedingTimeZone(
       !state ||
       !isCurrentFeedingClockRequest(userId, request)
     ) return false;
+    if (state.ok !== false && isIanaTimeZone(state.feeding_time_zone)) {
+      lastRegisteredZone = deviceZone;
+    }
     return await applyFeedingStateTimeZone(userId, state);
   } catch {
     // Older backends do not have the RPC yet; Eastern remains the safe clock.

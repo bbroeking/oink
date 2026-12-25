@@ -289,7 +289,10 @@ export class Hub implements Presence {
 
 		let player;
 		try {
-			player = await this.deps.players.load(userId, { name });
+			[player] = await Promise.all([
+				this.deps.players.load(userId, { name }),
+				this.deps.settings.ensureFresh(),
+			]);
 		} catch (err) {
 			this.deps.log.error("loading a player failed", { userId, err });
 			this.close(session, CLOSE.internal, "try again");
@@ -319,6 +322,13 @@ export class Hub implements Presence {
 		this.deps.log.info("pig signed in", { userId, session: session.id, client: msg.client });
 
 		const rooms = await this.deps.rooms.summariesFor(userId);
+		if (
+			session.superseded ||
+			session.ws.readyState !== WebSocket.OPEN ||
+			this.sessions.get(userId) !== session
+		) {
+			return;
+		}
 		this.write(session, {
 			t: "welcome",
 			userId,

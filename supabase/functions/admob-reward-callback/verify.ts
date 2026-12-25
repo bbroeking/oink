@@ -62,13 +62,23 @@ export function ecdsaSignatureToP1363(
 	return out;
 }
 
-function signedQuery(url: string): { content: string; params: URLSearchParams } {
+function signedQuery(url: string): {
+	content: string;
+	signedParams: URLSearchParams;
+	tailParams: URLSearchParams;
+} {
 	const queryStart = url.indexOf("?");
+	const hashStart = queryStart >= 0 ? url.indexOf("#", queryStart) : -1;
+	const queryEnd = hashStart >= 0 ? hashStart : url.length;
 	const signatureStart = url.indexOf("&signature=", queryStart);
-	if (queryStart < 0 || signatureStart < 0) throw new Error("missing_signature");
+	if (queryStart < 0 || signatureStart < 0 || signatureStart >= queryEnd) {
+		throw new Error("missing_signature");
+	}
+	const content = url.slice(queryStart + 1, signatureStart);
 	return {
-		content: url.slice(queryStart + 1, signatureStart),
-		params: new URL(url).searchParams,
+		content,
+		signedParams: new URLSearchParams(content),
+		tailParams: new URLSearchParams(url.slice(signatureStart + 1, queryEnd)),
 	};
 }
 
@@ -88,9 +98,9 @@ export async function verifyAdMobRewardCallback(
 		nowMs?: number;
 	}
 ): Promise<AdMobRewardCallback> {
-	const { content, params } = signedQuery(url);
-	const signatureText = params.get("signature");
-	const keyId = params.get("key_id");
+	const { content, signedParams, tailParams } = signedQuery(url);
+	const signatureText = tailParams.get("signature");
+	const keyId = tailParams.get("key_id");
 	if (!signatureText || !keyId) throw new Error("missing_signature");
 	const publicKey = await resolveKey(keyId);
 	if (!publicKey) throw new Error("unknown_key");
@@ -102,12 +112,12 @@ export async function verifyAdMobRewardCallback(
 	);
 	if (!verified) throw new Error("invalid_signature");
 
-	const attemptId = params.get("custom_data") ?? "";
-	const transactionId = params.get("transaction_id") ?? "";
-	const adUnit = params.get("ad_unit") ?? "";
-	const rewardAmount = Number(params.get("reward_amount"));
-	const rewardItem = params.get("reward_item") ?? "";
-	const timestampMs = Number(params.get("timestamp"));
+	const attemptId = signedParams.get("custom_data") ?? "";
+	const transactionId = signedParams.get("transaction_id") ?? "";
+	const adUnit = signedParams.get("ad_unit") ?? "";
+	const rewardAmount = Number(signedParams.get("reward_amount"));
+	const rewardItem = signedParams.get("reward_item") ?? "";
+	const timestampMs = Number(signedParams.get("timestamp"));
 	if (!UUID_RE.test(attemptId)) throw new Error("invalid_attempt");
 	if (!transactionId || transactionId.length > 200) throw new Error("invalid_transaction");
 	if (adUnit !== expectedAdUnit) throw new Error("invalid_ad_unit");
@@ -121,4 +131,90 @@ export async function verifyAdMobRewardCallback(
 		throw new Error("invalid_timestamp");
 	}
 	return { attemptId, transactionId, adUnit, rewardAmount, rewardItem, timestampMs };
+}
+
+export const ADMOB_VERIFIER_KEY_URL =
+	"https://www.gstatic.com/admob/reward/verifier-keys.json";
+
+function pemBytes(pem: string): Uint8Array<ArrayBuffer> {
+	const base64 = pem.replace(/-----[^-]+-----/g, "").replace(/\s/g, "");
+	const binary = atob(base64);
+	return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+export interface KeyResolverOptions {
+	keyUrl?: string;
+	ttlMs?: number;
+	minRefreshIntervalMs?: number;
+	fetchImpl?: typeof fetch;
+	now?: () => number;
+}
+
+/**
+ * Caches Google's AdMob ECDSA verifier keys with:
+ * - in-flight promise deduplication (no cold-start thundering herd),
+ * - rate-limited force-refresh on unknown keyId (recovers immediately on key
+ *   rotation without allowing unknown-keyId DoS against Google's key URL), and
+ * - preservation of the last known-good key map if a refresh fails.
+ */
+export function createGoogleKeyResolver(options: KeyResolverOptions = {}) {
+	const keyUrl = options.keyUrl ?? ADMOB_VERIFIER_KEY_URL;
+	const ttlMs = options.ttlMs ?? 6 * 60 * 60_000;
+	const minRefreshIntervalMs = options.minRefreshIntervalMs ?? 60_000;
+	const fetchImpl = options.fetchImpl ?? fetch;
+	const now = options.now ?? (() => Date.now());
+
+	let cachedKeys: Map<string, CryptoKey> | null = null;
+	let keysExpireAt = 0;
+	let lastFetchAt = -Infinity;
+	let inflight: Promise<Map<string, CryptoKey>> | null = null;
+
+	const refresh = async (): Promise<Map<string, CryptoKey>> => {
+		if (inflight) return inflight;
+		const run = (async () => {
+			lastFetchAt = now();
+			const response = await fetchImpl(keyUrl);
+			if (!response.ok) throw new Error("key_fetch_failed");
+			const payload = (await response.json()) as {
+				keys?: { keyId: string | number; pem: string }[];
+			};
+			const imported = new Map<string, CryptoKey>();
+			for (const key of payload.keys ?? []) {
+				imported.set(
+					String(key.keyId),
+					await crypto.subtle.importKey(
+						"spki",
+						pemBytes(key.pem),
+						{ name: "ECDSA", namedCurve: "P-256" },
+						false,
+						["verify"]
+					)
+				);
+			}
+			cachedKeys = imported;
+			keysExpireAt = now() + ttlMs;
+			return imported;
+		})().finally(() => {
+			inflight = null;
+		});
+		inflight = run;
+		return run;
+	};
+
+	return async function resolveGoogleKey(keyId: string): Promise<CryptoKey | null> {
+		const currentNow = now();
+		if (!cachedKeys || currentNow >= keysExpireAt) {
+			const keys = await refresh();
+			return keys.get(keyId) ?? null;
+		}
+		const found = cachedKeys.get(keyId);
+		if (found) return found;
+		// Unknown keyId — force a rate-limited refresh to pick up Google key
+		// rotation without waiting up to 6 hours, keeping cachedKeys intact on error.
+		if (currentNow - lastFetchAt >= minRefreshIntervalMs) {
+			const keys = await refresh();
+			return keys.get(keyId) ?? null;
+		}
+		return null;
+	};
 }

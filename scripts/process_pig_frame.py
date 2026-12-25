@@ -84,26 +84,6 @@ def clean_pig(im, dilate=5):
     return Image.fromarray(arr)
 
 
-def deshadow(im, T=200):
-    """Remove the baked ground shadow + give the frame hard binary alpha to
-    match the cleaned idle/walk/... frames. strip_white can't reach the grey
-    ground shadow (it floods WHITE, the shadow is grey), so it survives as
-    semi-transparent / opaque grey pixels under the feet. The pig is saturated
-    pink + dark-brown outline + white highlights; the shadow is NEUTRAL grey
-    midtone — so we drop pixels that are (a) semi-transparent or (b) grey &
-    midtone, and harden the rest to alpha 255. Near-black outline (saturated/
-    dark) and white highlights (bright) are kept."""
-    import numpy as np
-    arr = np.array(im.convert("RGBA"))
-    a = arr[:, :, 3]
-    rgb = arr[:, :, :3].astype(int)
-    mx = rgb.max(2); sat = mx - rgb.min(2)
-    grey_mid = (sat < 30) & (mx > 90) & (mx < 225)   # the neutral shadow tone
-    drop = (a < T) | grey_mid
-    arr[:, :, 3] = np.where(drop, 0, 255).astype(np.uint8)
-    return Image.fromarray(arr)
-
-
 def antialias_edges(im, scale=4, rad=1.5, edge=(50, 38, 35)):
     """Re-introduce anti-aliasing on a hard binary-alpha frame. The shipped
     frames were all hard-thresholded (semi-alpha == 0), so every silhouette is a
@@ -129,29 +109,6 @@ def antialias_edges(im, scale=4, rad=1.5, edge=(50, 38, 35)):
            .resize((W, H), Image.LANCZOS))
     r2, g2, b2 = rgb.split()
     return Image.merge("RGBA", (r2, g2, b2, af))
-
-
-def thicken_lines(im, grow=1, dark_thresh=110):
-    """Thicken the dark linework (outer outline + internal lines) by `grow` px for
-    a bolder storybook look. Dilates the dark-pixel mask and paints the growth
-    with the median outline colour: the outer outline grows outward (a bolder
-    border, silhouette +grow px), internal lines grow into the fill. Follow with
-    antialias_edges to smooth the thickened edge."""
-    import numpy as np
-    from PIL import ImageFilter
-    im = im.convert("RGBA")
-    arr = np.array(im); a = arr[:, :, 3]; rgb = arr[:, :, :3]
-    dark = (a >= 128) & (rgb.max(2) < dark_thresh)
-    if not dark.any():
-        return im
-    dcol = np.median(rgb[dark], axis=0).astype(np.uint8)
-    grown = np.array(Image.fromarray((dark * 255).astype("uint8"))
-                     .filter(ImageFilter.MaxFilter(2 * grow + 1))) > 0
-    paint = grown & ~dark
-    for c in range(3):
-        arr[:, :, c][paint] = dcol[c]
-    arr[:, :, 3][grown] = 255
-    return Image.fromarray(arr)
 
 
 def strip_white(im, thresh=55):

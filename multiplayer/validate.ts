@@ -23,15 +23,3 @@ export function actionType<T extends string>(raw: unknown, types: readonly T[]):
 	if (!isRecord(raw)) return null;
 	return isOneOf(raw.type, types) ? raw.type : null;
 }
-
-/** An array of ints, each within [min, max], of exactly `length` (or any length
- *  up to `maxLength` when length is omitted). */
-export function isIntArray(
-	value: unknown,
-	opts: { min: number; max: number; length?: number; maxLength?: number },
-): value is number[] {
-	if (!Array.isArray(value)) return false;
-	if (opts.length !== undefined && value.length !== opts.length) return false;
-	if (opts.maxLength !== undefined && value.length > opts.maxLength) return false;
-	return value.every((v) => isInt(v, opts.min, opts.max));
-}

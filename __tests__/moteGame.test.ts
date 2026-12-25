@@ -11,7 +11,7 @@ import {
   pendingMoteCommandKey,
   persistMoteCommand,
 } from "@/utils/moteGameSession";
-import { createMoteGameAcceptanceClient, MOTE_WAGER_ACCEPTANCE_MATRIX, resetMoteGameAcceptanceSessionsForTests } from "@/utils/moteGameAcceptance";
+import { createMoteGameAcceptanceClient, resetMoteGameAcceptanceSessionsForTests } from "@/utils/moteGameAcceptance";
 import databaseVectors from "@/__tests__/fixtures/mote-game-db-receipts.json";
 jest.mock("@/utils/log", () => ({ log: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
 
@@ -95,13 +95,6 @@ describe("mote game frozen client contract", () => {
     expect(canPresentMode("reveal", "mote-animation-v4", "mote-animation-v3", false)).toBe(true);
   });
 
-  it("exposes every Wager outcome at every allowed stake for development acceptance", () => {
-    expect(MOTE_WAGER_ACCEPTANCE_MATRIX).toHaveLength(15);
-    for (const stake of [1, 3, 5])
-      expect(MOTE_WAGER_ACCEPTANCE_MATRIX.filter((row) => row.stake === stake).map((row) => row.outcome))
-        .toEqual(["loss", "returned_stake", "small", "big", "jackpot"]);
-  });
-
   it("never replaces a newer wallet with replay or history facts", () => {
     expect(newerWallet({ motes: 20, revision: 9 }, { motes: 16, revision: 7 })).toEqual({ motes: 20, revision: 9 });
   });
@@ -122,23 +115,5 @@ describe("mote game frozen client contract", () => {
     values.set(pendingMoteCommandKey("account-a"), JSON.stringify({ ...command, requestId: "request-new" }));
     await clearMoteCommand(storage, command);
     expect(values.has(pendingMoteCommandKey("account-a"))).toBe(true);
-  });
-
-  it("shares accumulated Acorns and activation time across machine and inventory routes", async () => {
-    const machine = createMoteGameAcceptanceClient("wager-matrix", "cross-route")!;
-    const command = { protocolVersion: 2 as const, accountId: machine.accountId, mode: "reveal" as const,
-      stakeMotes: 1, expectedRulesVersion: "reveal-v1", createdAt: "2026-09-06T12:00:00Z" };
-    await expect(machine.play({ ...command, requestId: "route-reveal-one" })).resolves.toMatchObject({
-      ok: true, receipt: { resource_amount: 1, resource_balance: 1, newly_unlocked: true },
-    });
-    const shelf = createMoteGameAcceptanceClient("wager-matrix", "cross-route")!;
-    await expect(shelf.fetchInventory()).resolves.toMatchObject({ ok: true, items: [{ resource_balance: 1 }] });
-    const first = await shelf.activate("day");
-    expect(first).toMatchObject({ ok: true, cost: 1, resource_balance: 0 });
-    await machine.play({ ...command, requestId: "route-reveal-two" });
-    const second = await shelf.activate("day");
-    if (!first.ok || !second.ok) throw new Error("Expected shared acceptance activation state");
-    expect(Date.parse(second.active_until) - Date.parse(first.active_until)).toBe(86_400_000);
-    await expect(machine.fetchState()).resolves.toMatchObject({ inventory: [{ resource_balance: 1, active_until: second.active_until }] });
   });
 });

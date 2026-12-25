@@ -100,7 +100,7 @@ def main():
     sw = draw.textlength(sub, font=sf)
     arrow(draw, tx + sw + 18, 410, 13, ROSE_DEEP)
 
-    img.save(OUT, "PNG")
+    img.save(OUT, "PNG", optimize=True)
     print(f"wrote {OUT} ({W}x{H})")
 
 

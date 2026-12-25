@@ -72,6 +72,7 @@ import {
 	useMemo,
 	useRef,
 	useState,
+	useSyncExternalStore,
 	type ReactNode,
 } from "react";
 
@@ -117,12 +118,14 @@ interface QueueApi {
 	/** Pre-shell gate (see usePopupHold). +1/-1 reference count. */
 	hold: () => void;
 	unhold: () => void;
-	activeId: string | null;
-	/** True while any hold is active (see usePopupHeld). */
-	held: boolean;
+	subscribe: (listener: () => void) => () => void;
+	getActiveId: () => string | null;
+	getHeld: () => boolean;
 }
 
 const PopupCtx = createContext<QueueApi | null>(null);
+const noopSubscribe = () => () => {};
+const alwaysFalse = () => false;
 
 // Lowest priority number wins; ties keep arrival order (stable sort).
 function pickWinner(reqs: Req[]): Req | null {
@@ -135,39 +138,40 @@ export function PopupQueueProvider({ children }: { children: ReactNode }) {
 	// membership alone never changes what's on screen (only the machine does),
 	// and a ref is always current inside the drain timer's admission callback.
 	const reqsRef = useRef<Req[]>([]);
-	const [machine, setMachine] = useState<Machine>({
+	const machineRef = useRef<Machine>({
 		phase: "idle",
 		presentedId: null,
 	});
-	const machineRef = useRef(machine);
-	// Bumped on every membership change so the settle effect runs once per
-	// commit AFTER all slot effects in that commit have recorded their wants —
-	// this is what makes same-commit multi-arrival pick the priority winner
-	// instead of whichever slot's effect happened to run first, and what folds
-	// a slot's same-commit drop+re-request churn into a no-op.
+	// Bumped on every membership/machine change so the settle effect runs once
+	// per commit AFTER all slot effects in that commit have recorded their wants.
 	const [, setVersion] = useState(0);
 	const drainTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	// Pre-shell holds (auth / username setup / onboarding screens). While any
 	// hold is active the machine admits NOTHING — wants keep queueing, and a
 	// popup that managed to present before the hold registered is drained.
-	// Without this, launch popups (which mount at the root, above the whole
-	// Stack) present OVER the onboarding storybook — on top of being bad UX,
-	// a reinstall (AsyncStorage wipe re-arms onboarding while a seasoned
-	// account's schism/finale/achievements all want at once) put a modal
-	// fight on top of a gate screen the player can't leave.
 	const holdsRef = useRef(0);
-	// Render mirror of holdsRef for usePopupHeld — the ref serves the machine's
-	// timers and callbacks; readers outside the queue need a state to re-render on.
-	const [held, setHeld] = useState(false);
+	const listenersRef = useRef(new Set<() => void>());
+	const notifySubscribers = useCallback(() => {
+		listenersRef.current.forEach((listener) => listener());
+	}, []);
 
 	// The single writer: every machine transition goes through here so the
 	// ref mirror (read by callbacks/timers) can never lag the render state.
-	const write = useCallback((next: Machine) => {
-		// Session-level "a popup presented this login" signal for the quiet-login
-		// Sounder nudge. Fire on the EDGE into presenting a given id (idle→present
-		machineRef.current = next;
-		setMachine(next);
-	}, []);
+	const write = useCallback(
+		(next: Machine) => {
+			const prev = machineRef.current;
+			const prevActive = prev.phase === "presenting" ? prev.presentedId : null;
+			const nextActive = next.phase === "presenting" ? next.presentedId : null;
+			machineRef.current = next;
+			if (prevActive !== nextActive) {
+				notifySubscribers();
+			}
+			if (prev.phase !== next.phase || prev.presentedId !== next.presentedId) {
+				setVersion((v) => v + 1);
+			}
+		},
+		[notifySubscribers]
+	);
 
 	// Enter 'draining': hide whatever is presented and hold the quiet window.
 	// ONE timer per drain, never restarted by later events — one drain yields
@@ -203,16 +207,18 @@ export function PopupQueueProvider({ children }: { children: ReactNode }) {
 	}, []);
 
 	const hold = useCallback(() => {
+		const wasHeld = holdsRef.current > 0;
 		holdsRef.current += 1;
-		setHeld(true);
+		if (!wasHeld) notifySubscribers();
 		setVersion((v) => v + 1);
-	}, []);
+	}, [notifySubscribers]);
 
 	const unhold = useCallback(() => {
+		const wasHeld = holdsRef.current > 0;
 		holdsRef.current = Math.max(0, holdsRef.current - 1);
-		setHeld(holdsRef.current > 0);
+		if (wasHeld && holdsRef.current === 0) notifySubscribers();
 		setVersion((v) => v + 1);
-	}, []);
+	}, [notifySubscribers]);
 
 	// Dismiss-handler path. Hides the presented modal NOW; the slot stays in
 	// the wanting set until its two-phase state clear flips `want` false (the
@@ -226,6 +232,20 @@ export function PopupQueueProvider({ children }: { children: ReactNode }) {
 		},
 		[beginDrain]
 	);
+
+	const subscribe = useCallback((listener: () => void) => {
+		listenersRef.current.add(listener);
+		return () => {
+			listenersRef.current.delete(listener);
+		};
+	}, []);
+
+	const getActiveId = useCallback(
+		() => (machineRef.current.phase === "presenting" ? machineRef.current.presentedId : null),
+		[]
+	);
+
+	const getHeld = useCallback(() => holdsRef.current > 0, []);
 
 	// Settle: the single arbitration point, run once per commit after every
 	// slot effect in that commit has updated the wanting set.
@@ -267,10 +287,12 @@ export function PopupQueueProvider({ children }: { children: ReactNode }) {
 		[]
 	);
 
-	const activeId = machine.phase === "presenting" ? machine.presentedId : null;
+	// Stable context value: never changes reference on activeId/held flips, so
+	// consumers subscribe selectively via useSyncExternalStore and never suffer
+	// app-wide re-renders or drop/request/hold/unhold effect churn.
 	const value = useMemo<QueueApi>(
-		() => ({ request, drop, release, hold, unhold, activeId, held }),
-		[request, drop, release, hold, unhold, activeId, held]
+		() => ({ request, drop, release, hold, unhold, subscribe, getActiveId, getHeld }),
+		[request, drop, release, hold, unhold, subscribe, getActiveId, getHeld]
 	);
 
 	return <PopupCtx.Provider value={value}>{children}</PopupCtx.Provider>;
@@ -323,7 +345,9 @@ export function useUnmanagedModalHold(open: boolean) {
 // first and only pay the handoff-gap latency when something is actually up.
 export function usePopupActive(): boolean {
 	const ctx = useContext(PopupCtx);
-	return !!ctx?.activeId;
+	const subscribe = ctx?.subscribe ?? noopSubscribe;
+	const getSnapshot = useCallback(() => Boolean(ctx?.getActiveId()), [ctx]);
+	return useSyncExternalStore(subscribe, getSnapshot, alwaysFalse);
 }
 
 // True while any HOLD is active — a pre-shell gate or an unmanaged native
@@ -334,7 +358,9 @@ export function usePopupActive(): boolean {
 // every touch (the 2026-09-20 dig freeze). The tap waits for the hold to lift.
 export function usePopupHeld(): boolean {
 	const ctx = useContext(PopupCtx);
-	return !!ctx?.held;
+	const subscribe = ctx?.subscribe ?? noopSubscribe;
+	const getSnapshot = useCallback(() => Boolean(ctx?.getHeld()), [ctx]);
+	return useSyncExternalStore(subscribe, getSnapshot, alwaysFalse);
 }
 
 export function usePopupSlot(id: string, want: boolean, priority = 100) {
@@ -347,7 +373,13 @@ export function usePopupSlot(id: string, want: boolean, priority = 100) {
 		return () => ctx.drop(id);
 	}, [ctx, id, want, priority]);
 
-	const visible = !!ctx && want && ctx.activeId === id;
+	const subscribe = ctx?.subscribe ?? noopSubscribe;
+	const getIsActive = useCallback(
+		() => (ctx ? ctx.getActiveId() === id : false),
+		[ctx, id]
+	);
+	const isActive = useSyncExternalStore(subscribe, getIsActive, alwaysFalse);
+	const visible = want && isActive;
 	const release = useCallback(() => ctx?.release(id), [ctx, id]);
 	return { visible, release };
 }

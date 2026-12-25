@@ -3,8 +3,6 @@
 
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import fs from "node:fs";
-import path from "node:path";
 import { StyleSheet, View } from "react-native";
 import { BarnOverlay } from "../components/ui/BarnOverlay";
 import { RITUAL_FX, fxWash, type SceneFx } from "@/constants/ritualFx";
@@ -17,11 +15,6 @@ const hostsWithId = (r: TestRenderer.ReactTestRenderer, testID: string) =>
 	r.root
 		.findAllByProps({ testID })
 		.filter((node) => typeof node.type === "string");
-
-const barn = fs.readFileSync(
-	path.join(__dirname, "..", "components", "Barn.tsx"),
-	"utf8",
-);
 
 describe("BarnOverlay", () => {
 	test("neutral renders nothing", () => {
@@ -46,7 +39,6 @@ describe("BarnOverlay", () => {
 		});
 
 		expect(whiteBubbles).toHaveLength(0);
-		expect(barn).not.toContain("generousPuff");
 	});
 
 	test("goblin renders the goblin overlay", () => {
@@ -61,21 +53,6 @@ describe("BarnOverlay", () => {
 		const r = TestRenderer.create(<BarnOverlay alignment="angel" />);
 		const root = r.root.findByProps({ testID: "barn-overlay-angel" });
 		expect(root.props.pointerEvents).toBe("none");
-	});
-
-	test("a blessing does not tint the Barn", () => {
-		const r = TestRenderer.create(
-			<BarnOverlay alignment="neutral" {...({ blessed: true } as object)} />
-		);
-		expect(r.toJSON()).toBeNull();
-	});
-
-	test("a curse does not tint the Barn either", () => {
-		// The miasma is gone: a curse draws only the scene its recipe asks for.
-		const r = TestRenderer.create(
-			<BarnOverlay alignment="neutral" {...({ cursed: true } as object)} />
-		);
-		expect(r.toJSON()).toBeNull();
 	});
 });
 

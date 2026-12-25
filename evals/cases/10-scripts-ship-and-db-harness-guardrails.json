@@ -1,0 +1,28 @@
+{
+  "id": "10-scripts-ship-and-db-harness-guardrails",
+  "title": "scripts/ship-ios.sh and scripts/db-harness/run.sh enforce repo invariants and fail fast with clear hints",
+  "focus": "Scripts / Tooling",
+  "minedEvidence": [
+    "scripts/ship-ios.sh ran xcodebuild archive without NODE_OPTIONS='--max-old-space-size=16384', without sourcing .env.sentry-build-plugin, and without checking docs/RELEASE_CHECKLIST.md or pre-written build changelogs.",
+    "scripts/db-harness/run.sh lacked a Docker/Colima preflight check and used an unbounded busy-spin `until docker logs ...; do :; done` loop."
+  ],
+  "taskPrompt": "Invoke local iOS ship or DB harness scripts safely with clear preflight checks when prerequisites are missing.",
+  "references": ["scripts/ship-ios.sh", "scripts/db-harness/run.sh"],
+  "checks": [
+    {
+      "type": "bash_syntax",
+      "label": "scripts/ship-ios.sh has valid bash syntax",
+      "file": "scripts/ship-ios.sh"
+    },
+    {
+      "type": "file_contains",
+      "label": "scripts/ship-ios.sh sets 16GB Metro heap, loads .env.sentry-build-plugin when present, and references docs/RELEASE_CHECKLIST.md",
+      "file": "scripts/ship-ios.sh",
+      "patterns": ["max-old-space-size=16384", "\\.env\\.sentry-build-plugin", "RELEASE_CHECKLIST\\.md"]
+    },
+    {
+      "type": "db_harness_preflight",
+      "label": "scripts/db-harness/run.sh fails fast with a 'colima start' hint when Docker is unavailable and bounds its readiness wait"
+    }
+  ]
+}

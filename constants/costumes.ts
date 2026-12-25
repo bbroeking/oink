@@ -8,7 +8,7 @@
 // finds it (the Closet shows the viewer's own pig's skin when it has one). A
 // costume with no complete skin for any pig has no tile, which is also what
 // keeps it off the Closet and the stall in this binary.
-import { COSTUME_FRAMES } from "./costumeFrames.generated";
+import { COSTUME_FRAMES, COSTUME_IDLE_1 } from "./costumeFrames.generated";
 
 /** Player-facing names (docs/design/halloween-2026/content.json). */
 export const COSTUME_NAMES: Readonly<Record<string, string>> = {
@@ -28,9 +28,16 @@ export const COSTUME_NAMES: Readonly<Record<string, string>> = {
 /** The pig whose skin is a costume's catalog tile, when it has one. */
 const TILE_PIG = "rosie";
 
-export const COSTUME_THUMBNAILS: Record<string, number> = Object.fromEntries(
-	Object.entries(COSTUME_FRAMES).flatMap(([id, pigs]) => {
-		const skin = pigs[TILE_PIG] ?? Object.values(pigs)[0];
-		return skin?.idle_1 !== undefined ? [[id, skin.idle_1]] : [];
-	}),
-);
+export const COSTUME_THUMBNAILS: Record<string, number> = COSTUME_IDLE_1
+	? Object.fromEntries(
+			Object.entries(COSTUME_IDLE_1).flatMap(([id, pigs]) => {
+				const loader = pigs[TILE_PIG] ?? Object.values(pigs)[0];
+				return loader ? [[id, loader()]] : [];
+			}),
+		)
+	: Object.fromEntries(
+			Object.entries(COSTUME_FRAMES).flatMap(([id, pigs]) => {
+				const skin = pigs[TILE_PIG] ?? Object.values(pigs)[0];
+				return skin?.idle_1 !== undefined ? [[id, skin.idle_1]] : [];
+			}),
+		);

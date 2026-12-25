@@ -60,21 +60,25 @@ describe("Barn structure pose contract", () => {
 	});
 });
 
-describe("Barn structure motion", () => {
-	function mount(node: React.ReactElement) {
-		let tree!: TestRenderer.ReactTestRenderer;
-		act(() => {
-			tree = TestRenderer.create(node);
-		});
-		return tree;
-	}
-	const barn = (tree: TestRenderer.ReactTestRenderer) =>
-		tree.root.find(
-			(node) =>
-				node.props.accessibilityRole === "button" &&
-				typeof node.props.children === "function"
-		);
+function mount(node: React.ReactElement) {
+	let tree!: TestRenderer.ReactTestRenderer;
+	act(() => {
+		tree = TestRenderer.create(node);
+	});
+	return tree;
+}
 
+// react-test-renderer 19 cannot resolve `Pressable` by type; the composite
+// is the labelled button whose children are a render callback (the host View
+// it renders carries the same a11y props but already-rendered children).
+const barn = (tree: TestRenderer.ReactTestRenderer) =>
+	tree.root.find(
+		(node) =>
+			node.props.accessibilityRole === "button" &&
+			typeof node.props.children === "function"
+	);
+
+describe("Barn structure motion", () => {
 	test("the leaves swing on a spring, not a ramp", () => {
 		const spring = jest.spyOn(Animated, "spring");
 		const tree = mount(<BarnStructure state="opening" />);
@@ -142,24 +146,6 @@ describe("Barn structure motion", () => {
 });
 
 describe("Barn structure as the exterior entrance", () => {
-	function mount(node: React.ReactElement) {
-		let tree!: TestRenderer.ReactTestRenderer;
-		act(() => {
-			tree = TestRenderer.create(node);
-		});
-		return tree;
-	}
-
-	// react-test-renderer 19 cannot resolve `Pressable` by type; the composite
-	// is the labelled button whose children are a render callback (the host View
-	// it renders carries the same a11y props but already-rendered children).
-	const barn = (tree: TestRenderer.ReactTestRenderer) =>
-		tree.root.find(
-			(node) =>
-				node.props.accessibilityRole === "button" &&
-				typeof node.props.children === "function"
-		);
-
 	test("a closed barn opens on tap", () => {
 		const onPress = jest.fn();
 		const tree = mount(<BarnStructure state="closed" onPress={onPress} />);

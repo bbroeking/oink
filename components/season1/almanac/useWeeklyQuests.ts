@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router/react-navigation";
 import * as Haptics from "expo-haptics";
 import { rpc } from "@/utils/rpc";
+import { invalidateBountyReadyCount } from "@/utils/bounties";
 
 export interface WeeklyBounty {
 	code: string;
@@ -58,6 +59,7 @@ export function useWeeklyQuests(enabled = true): WeeklyQuests {
 			setBusyCode(null);
 			if (r?.ok) {
 				Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+				invalidateBountyReadyCount();
 				refresh();
 				return true;
 			}

@@ -1,8 +1,7 @@
 /* GENERATED from constants/theme.ts by scripts/build-web-tokens.mjs — do not edit */
 /* The primitive layer (design-system-spec §3 rule 7 / findings-G-web §7.3).
-   One rule per app primitive; every value is a token from tokens.css. */
-
-@import url("tokens.css");
+   One rule per app primitive; every value is a token from tokens.css.
+   Pages <link> tokens.css ahead of sticker.css so both download in parallel. */
 
 /* --- Sticker — the signature surface: ink outline, hand tilt, hard shadow --- */
 

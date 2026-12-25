@@ -1,5 +1,6 @@
 import React from "react";
 import { AppState, type AppStateStatus } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import TestRenderer, { act } from "react-test-renderer";
 import type { HalloweenLoginGiftResult } from "@/features/cards/domain/halloweenLoginGift";
 
@@ -72,7 +73,8 @@ async function mount(initialOptions: UseHalloweenLoginGiftOptions) {
 }
 
 describe("useHalloweenLoginGift", () => {
-	beforeEach(() => {
+	beforeEach(async () => {
+		await AsyncStorage.clear();
 		mockClaim.mockReset().mockResolvedValue({ ok: true, status: "inactive" });
 		mockAcknowledge.mockReset();
 		AppState.currentState = "active";
@@ -164,6 +166,44 @@ describe("useHalloweenLoginGift", () => {
 		const harness = await mount(options());
 		expect(mockAcknowledge).not.toHaveBeenCalled();
 		expect(harness.value.receipt).toBeNull();
+		// Foreground and subsequent remounts skip claim once acknowledged.
+		await act(async () => appStateChange("active"));
+		expect(mockClaim).toHaveBeenCalledTimes(1);
 		harness.unmount();
+
+		const remount = await mount(options());
+		expect(mockClaim).toHaveBeenCalledTimes(1);
+		expect(remount.value.receipt).toBeNull();
+		remount.unmount();
+	});
+
+	it("skips foreground recheck while an unacknowledged receipt is already held and persists ack across remount", async () => {
+		mockClaim.mockResolvedValue(receipt("r-held"));
+		mockAcknowledge.mockResolvedValue(receipt("r-held", "2026-10-20T12:05:00Z"));
+		const harness = await mount(options());
+		expect(mockClaim).toHaveBeenCalledTimes(1);
+		await act(async () => appStateChange("active"));
+		expect(mockClaim).toHaveBeenCalledTimes(1);
+		await act(async () => { expect(await harness.value.acknowledge()).toBe(true); });
+		await act(async () => appStateChange("active"));
+		expect(mockClaim).toHaveBeenCalledTimes(1);
+		harness.unmount();
+
+		const remount = await mount(options());
+		expect(mockClaim).toHaveBeenCalledTimes(1);
+		remount.unmount();
+	});
+
+	it("does not cache inactive across cold remounts so dark-launched campaigns still activate", async () => {
+		mockClaim.mockResolvedValueOnce({ ok: true, status: "inactive" })
+			.mockResolvedValueOnce(receipt("r-live"));
+		const first = await mount(options());
+		expect(first.value.receipt).toBeNull();
+		first.unmount();
+
+		const second = await mount(options());
+		expect(mockClaim).toHaveBeenCalledTimes(2);
+		expect(second.value.receipt?.receiptId).toBe("r-live");
+		second.unmount();
 	});
 });

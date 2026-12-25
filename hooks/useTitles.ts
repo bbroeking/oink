@@ -49,6 +49,8 @@ export interface UseTitles {
 	refresh: () => Promise<void>;
 }
 
+const TITLE_COLLATOR = new Intl.Collator();
+
 /** Worn first, then A–Z. The one you are wearing is the one you look for. */
 export function sortTitles<T extends TitleRow>(
 	rows: readonly T[],
@@ -57,7 +59,7 @@ export function sortTitles<T extends TitleRow>(
 	return [...rows].sort((a, b) => {
 		if (a.id === activeId) return -1;
 		if (b.id === activeId) return 1;
-		return a.name.localeCompare(b.name);
+		return TITLE_COLLATOR.compare(a.name, b.name);
 	});
 }
 
@@ -80,6 +82,13 @@ export function unearnedTitles<T extends TitleRow>(
 	return catalog.filter((row) => !mine.has(row.id));
 }
 
+const TITLES_CATALOG_TTL_MS = 15 * 60_000;
+let titlesCatalogCache: { rows: PickerTitleRow[]; expiresAt: number } | null = null;
+
+export function resetTitlesCatalogCacheForTests(): void {
+	titlesCatalogCache = null;
+}
+
 export function useTitles(userId: string | null): UseTitles {
 	const [owned, setOwned] = useState<PickerTitleRow[]>([]);
 	const [catalog, setCatalog] = useState<PickerTitleRow[]>([]);
@@ -92,6 +101,11 @@ export function useTitles(userId: string | null): UseTitles {
 			return;
 		}
 		setLoading(true);
+		const now = Date.now();
+		const cachedBoard =
+			titlesCatalogCache && titlesCatalogCache.expiresAt > now
+				? titlesCatalogCache.rows
+				: null;
 		// `user_titles` arrived with the 20260511 migration. On a client running
 		// against a database that has not taken it yet the query 404s — the
 		// picker then simply has nothing earned, rather than an error.
@@ -103,11 +117,19 @@ export function useTitles(userId: string | null): UseTitles {
 				// shape; declare the known row type through the builder instead.
 				.eq("user_id", userId)
 				.returns<OwnedRow[]>(),
-			supabase
-				.from("titles")
-				.select("id, name, placement, description, source")
-				.returns<PickerTitleRow[]>(),
+			cachedBoard
+				? Promise.resolve({ data: cachedBoard, error: null })
+				: supabase
+						.from("titles")
+						.select("id, name, placement, description, source")
+						.returns<PickerTitleRow[]>(),
 		]);
+		if (!cachedBoard && !board.error && board.data) {
+			titlesCatalogCache = {
+				rows: board.data,
+				expiresAt: Date.now() + TITLES_CATALOG_TTL_MS,
+			};
+		}
 		setOwned(
 			mine.error
 				? []

@@ -188,9 +188,9 @@ function HangingSign({
 	// -0.8° → 0.8° while focused via the breathe rhythm).
 	// Lazy state, not a ref: the values are render inputs (RitualBubble's idiom).
 	const [sway] = useState(() => new Animated.Value(0.5));
-	// One-shot swing-in fired on tap. 0 = at rest; 1 = the over-
-	// rotated start of the swing-in arc.
-	const [swing] = useState(() => new Animated.Value(0));
+	// One-shot swing-in fired on tap. 1 = at rest (0deg); 0 = the over-
+	// rotated start (-10deg) of the swing-in arc.
+	const [swing] = useState(() => new Animated.Value(1));
 	// Chain tug — vertical squash + slight stretch on tap.
 	const [tug] = useState(() => new Animated.Value(0));
 

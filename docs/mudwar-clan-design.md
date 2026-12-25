@@ -1,5 +1,10 @@
 # Mud Wars — clan layer design
 
+> **Retired.** The war system never shipped and its tables and functions were dropped in
+> `supabase/migrations/20260714000000_coop_dig_rebuild.sql`. The simulators cited below
+> (`scripts/sim_fronts.py`, `scripts/sim_deploy.py`) have been removed; recover them with
+> `git show 3b7e20ee:scripts/<name>`.
+
 > Living design doc. Driven by a self-paced `/loop`: each iteration appends to the
 > **Iteration log** at the bottom and rewrites the **Next prompt**. The success
 > test is the user's three pillars (below) — we keep iterating until the design

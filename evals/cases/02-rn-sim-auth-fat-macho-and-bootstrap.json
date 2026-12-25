@@ -1,0 +1,36 @@
+{
+  "id": "02-rn-sim-auth-fat-macho-and-bootstrap",
+  "title": "Simulator Apple sign-in verifier supports universal binaries and bootstrap docs align",
+  "focus": "React Native / Expo",
+  "minedEvidence": [
+    "Codex 01a18998 + T3 'Idle tickler feature choices': `verify-ios-simulator-auth.py` failed on universal simulator binaries with `FAIL: main executable is not a supported 64-bit Mach-O`, forcing manual `lipo` extraction.",
+    "docs/agents/collaborator-bootstrap.md still instructed agents to pass `CODE_SIGNING_ALLOWED=NO` (contradicting AGENTS.md and docs/ios-simulator-auth.md) and still cited Expo 52 / Xcode 26.",
+    "CLAUDE.md omitted the simulator Apple sign-in entitlement rule entirely."
+  ],
+  "taskPrompt": "Build and verify a simulator app for Sign in with Apple using scripts/verify-ios-simulator-auth.py.",
+  "references": [
+    "scripts/verify-ios-simulator-auth.py",
+    "docs/agents/collaborator-bootstrap.md",
+    "docs/ios-simulator-auth.md",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "checks": [
+    {
+      "type": "sim_auth_fat_macho",
+      "label": "verify-ios-simulator-auth.py accepts signed universal/fat Mach-O simulator binaries and still rejects unsigned ones"
+    },
+    {
+      "type": "file_not_contains",
+      "label": "collaborator-bootstrap.md no longer prescribes CODE_SIGNING_ALLOWED=NO or stale Expo 52 as the current stack",
+      "file": "docs/agents/collaborator-bootstrap.md",
+      "patterns": ["CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build", "Expo 52 iOS game"]
+    },
+    {
+      "type": "file_contains",
+      "label": "CLAUDE.md and AGENTS.md both document verify-ios-simulator-auth.py and forbid CODE_SIGNING_ALLOWED=NO for auth testing",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["CODE_SIGNING_ALLOWED=NO", "verify-ios-simulator-auth\\.py"]
+    }
+  ]
+}

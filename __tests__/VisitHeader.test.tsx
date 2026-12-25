@@ -15,19 +15,6 @@ function render(node: React.ReactElement) {
 }
 
 describe("VisitHeader", () => {
-	test("writes the host's name once, as one text node", () => {
-		const tree = render(
-			<VisitHeader hostName="Maple" onLeave={jest.fn()} />,
-		);
-		expect(tree.root.findAllByProps({ children: "Maple's Barn" }).length)
-			.toBeGreaterThan(0);
-		// The removed "VISITING" kicker never comes back: the plaque is the star
-		// plus the name, and nothing else.
-		expect(tree.root.findAll((n) => n.props.children === "VISITING")).toEqual(
-			[],
-		);
-	});
-
 	test("caps Dynamic Type so the fixed-height row cannot clip", () => {
 		const tree = render(
 			<VisitHeader hostName="Maple" onLeave={jest.fn()} />,

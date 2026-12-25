@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useState,
@@ -124,15 +125,25 @@ export function useHomeHabitatPigPublisher(
     if (!accountId || !enabled) return;
     return registerHabitatPigController(accountId);
   }, [accountId, enabled]);
-  useLayoutEffect(() => {
-    if (accountId && enabled)
-      publishHabitatPigPresentation(accountId, presentation);
-  }, [accountId, enabled, presentation]);
-  return useSyncExternalStore(
-    (listener) => subscribe(accountId, listener),
+  const subscribeAccount = useCallback(
+    (listener: () => void) => subscribe(accountId, listener),
+    [accountId],
+  );
+  const getHasConsumer = useCallback(
     () => Boolean(enabled && read(accountId).consumers > 0),
+    [accountId, enabled],
+  );
+  const hasConsumer = useSyncExternalStore(
+    subscribeAccount,
+    getHasConsumer,
     () => false,
   );
+  useLayoutEffect(() => {
+    if (accountId && enabled && hasConsumer) {
+      publishHabitatPigPresentation(accountId, presentation);
+    }
+  }, [accountId, enabled, hasConsumer, presentation]);
+  return hasConsumer;
 }
 
 export function useHabitatPigConsumer() {
@@ -141,10 +152,14 @@ export function useHabitatPigConsumer() {
     if (!account.accountId) return;
     return registerHabitatPigConsumer(account.accountId);
   }, [account.accountId]);
-  const state = useSyncExternalStore(
-    (listener) => subscribe(account.accountId, listener),
-    () => read(account.accountId),
-    () => EMPTY,
+  const subscribeAccount = useCallback(
+    (listener: () => void) => subscribe(account.accountId, listener),
+    [account.accountId],
   );
+  const getSnapshot = useCallback(
+    () => read(account.accountId),
+    [account.accountId],
+  );
+  const state = useSyncExternalStore(subscribeAccount, getSnapshot, () => EMPTY);
   return { ...account, ...state };
 }

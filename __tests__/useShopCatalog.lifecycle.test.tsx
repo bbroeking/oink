@@ -23,7 +23,11 @@ jest.mock("@/utils/supabase", () => ({
     from: (...args: unknown[]) => mockFrom(...args),
   },
 }));
-import { useShopCatalog, type UseShopCatalog } from "@/hooks/useShopCatalog";
+import {
+  resetHatsCatalogCacheForTests,
+  useShopCatalog,
+  type UseShopCatalog,
+} from "@/hooks/useShopCatalog";
 
 let catalog: UseShopCatalog;
 let renderer: TestRenderer.ReactTestRenderer;
@@ -42,6 +46,7 @@ async function mount() {
 
 describe("shop request lifecycle", () => {
   beforeEach(() => {
+    resetHatsCatalogCacheForTests();
     jest.useFakeTimers();
     AppState.currentState = "active";
     jest

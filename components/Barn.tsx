@@ -59,7 +59,6 @@ import {
 } from "@/constants/theme";
 import { MOTION_DURATION, useMotionPolicy } from "@/hooks/useMotionPolicy";
 import { PHONE_NARROW_MAX } from "@/constants/layoutBreakpoints";
-import type { PigFacing } from "./ui/pigRendererContract";
 import { HAT_IMAGES } from "@/constants/hats";
 import { LuckyPigModal } from "./LuckyPigModal";
 import {
@@ -160,18 +159,6 @@ const BARN_SAFE_EDGES = ["top", "left", "right"] as const;
 const COMPACT_STAGE_SCALE = 0.9;
 const HOOF_INSET = 14;
 const COMPACT_STAGE_LIFT = (ART_SIZE.stage / 2 - HOOF_INSET) * (1 - COMPACT_STAGE_SCALE);
-// The turn button's slot (below the tickle-bank pill, clear of the mound at
-// the bottom-left), its glyph, and what a screen reader hears for each pose.
-const TURN_BUTTON_TOP = 170;
-const TURN_GLYPH = SPACE.xl;
-// Hidden for now (2026-09-16): the side sprites aren't ready to be shown from
-// the Barn. Flip back on to bring the turn button back; the turn logic stays.
-const SHOW_TURN_BUTTON = false;
-const TURN_LABEL: Record<"front" | "left" | "right", string> = {
-	front: "Turn your pig to face left",
-	left: "Turn your pig to face right",
-	right: "Turn your pig to face the camera",
-};
 // Above the pig: the button is a control sitting in front of the scene, and a
 // tap in that corner must be an action, not a tickle. The mound draws over her
 // too — it stands in the yard's front row.
@@ -438,12 +425,6 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 	const toastY = useRef(new Animated.Value(TOAST_OFFSET)).current;
 	// Heart-particle ref — imperative spawn on successful tickle.
 	const heartFloatsRef = useRef<HeartFloatsHandle>(null);
-	// Which way Rosie looks at rest: the turn button steps front → left →
-	// right → front. Session state; the camera-facing pig is the default.
-	const [pigFacing, setPigFacing] = useState<PigFacing | undefined>(undefined);
-	const turnPig = useCallback(() => {
-		setPigFacing((f) => (f === undefined ? "left" : f === "left" ? "right" : undefined));
-	}, []);
 	// The Exterior's doorway. `useBarnThreshold` owns the sequencing (sprite
 	// doors → threshold panels → push, and the reopen on the way back); Barn owns
 	// the two things it can't: where the route goes and what the tap feels like.
@@ -522,7 +503,9 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 						useNativeDriver: true,
 					}),
 				]),
-			]).start(() => setToast(null));
+			]).start(({ finished }) => {
+				if (finished) setToast(null);
+			});
 		},
 		[motion, toastOpacity, toastY],
 	);
@@ -580,9 +563,8 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 		useCallback(() => {
 			fetchStats();
 			passEvents.check();
-			checkAlignment();
 			setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
-    }, []),
+		}, []),
 	);
 
 	// Foreground refresh — re-fetch stats every time the app returns to the
@@ -598,34 +580,12 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 		return () => sub.remove();
 	}, [fetchStats]);
 
-	// Toast every alignment shift while the app is open. Server-side
-	// `shift_alignment` already fires push notifications at milestone
-	// crossings (±10/±25/±50/±100) — those land when the app is
-	// closed. This handles the in-session "+2 toward Generous" beats.
-	const checkAlignment = async () => {
-		const { data: ures } = await supabase.auth.getUser();
-		const uid = ures?.user?.id;
-		if (!uid) return;
-		const { data, error } = await supabase
-			.from("profiles")
-			.select("alignment_score, wallow_count")
-			.eq("id", uid)
-			.single();
-		// A failed read is not a neutral alignment — leave the last known state
-		// alone rather than snapping the placard (and toasting a phantom shift)
-		// off a transport blip. The next focus/foreground pass retries.
-		if (error) return;
-		const prof = data;
-		setWallowCount(prof?.wallow_count ?? 0);
-		const score = prof?.alignment_score ?? 0;
-		// Hydrate the alignment state — drives BarnOverlay theming. The
-		// home_stats RPC primary path doesn't surface alignment_score, so
-		// this fetch is the only place the label gets updated in prod;
-		// without it BarnOverlay would stay stuck at "neutral" forever.
+	const applyAlignmentAndWallow = (score: number, wallow: number) => {
+		setWallowCount(wallow);
 		setAlignment(alignmentLabel(score));
 		const prev = prevAlignmentRef.current;
 		prevAlignmentRef.current = score;
-		// First focus after launch — establish the baseline, no toast.
+		// First observation after launch — establish the baseline, no toast.
 		if (prev === null || prev === score) return;
 		const delta = score - prev;
 		const dir = delta > 0 ? "Generous" : "Greedy";
@@ -634,6 +594,34 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 		const scoreText = (score >= 0 ? "+" : "") + score;
 		showToast(`${sign}${delta} toward ${dir}`, `Now ${scoreText} · ${label}`);
 	};
+
+	// Pre-migration fallback: only used when the server's home_stats() does
+	// not yet return alignment_score/wallow_count. Uses local session rather
+	// than a GoTrue getUser() round-trip.
+	const checkAlignment = async () => {
+		const { data: sres } = await supabase.auth.getSession();
+		const uid = sres?.session?.user?.id;
+		if (!uid) return;
+		const { data, error } = await supabase
+			.from("profiles")
+			.select("alignment_score, wallow_count")
+			.eq("id", uid)
+			.single();
+		if (error) return;
+		applyAlignmentAndWallow(data?.alignment_score ?? 0, data?.wallow_count ?? 0);
+	};
+
+	// Hydrate alignment + wallowCount straight from home_stats() once the
+	// migration is live (0 extra round-trips on focus/foreground), falling back
+	// to checkAlignment() only on pre-migration servers.
+	useEffect(() => {
+		if (!statsLoaded) return;
+		if (stats.alignmentScore !== null) {
+			applyAlignmentAndWallow(stats.alignmentScore, stats.wallowCount ?? 0);
+		} else {
+			void checkAlignment();
+		}
+	}, [statsLoaded, stats.fetchedAtMs, stats.alignmentScore, stats.wallowCount]);
 
 	// fetchStats is homeStats.refresh from useHomeStats (hooks/useHomeStats.ts).
 
@@ -1175,7 +1163,6 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 							equippedHeld={stats.activeHeld}
 							equippedCostume={stats.activeCostume}
 							ritual={presentation.pig}
-							facing={pigFacing}
 						/>
 						{/* Floating ♥/✦ particles drift up from above the pig on
 						    every successful tickle. Absolute-fills the swipe
@@ -1453,28 +1440,6 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 				style={styles.barnButton}
 			/>
 
-			{/* THE TURN BUTTON. Left edge under the tickle bank: each tap turns
-			    Rosie a step — front, left, right — so what she wears can be seen
-			    from the side (the face families and their side sprites,
-			    2026-09-15). A rest pose only: a tickle still plays from the front,
-			    mirrored, like a visit. */}
-			{SHOW_TURN_BUTTON ? (
-				<Sticker
-					color="paper"
-					radius={RADII.pill}
-					shadow="sm"
-					rotate={0}
-					onPress={turnPig}
-					accessibilityRole="button"
-					accessibilityLabel={TURN_LABEL[pigFacing ?? "front"]}
-					accessibilityHint="Turns your pig to show the other side"
-					testID="barn-turn"
-					style={styles.turnButton}
-				>
-					<Glyph name={pigFacing === "right" ? "arrowLeft" : "arrowRight"} size={TURN_GLYPH} />
-				</Sticker>
-			) : null}
-
 			{/* Tickle trades moved to the Friends-tab Inbox in the
 			    Season-0 social redesign — no Barn pill or modal. */}
 
@@ -1641,18 +1606,6 @@ const styles = StyleSheet.create({
 		right: PAGE_PAD,
 		bottom: BARN_BUTTON_BOTTOM,
 		zIndex: YARD_Z,
-	},
-	// The turn button: left edge, under the tickle-bank pill, in the sky —
-	// the bottom-left slot belongs to the buried mound. One TAP_MIN round.
-	turnButton: {
-		position: "absolute",
-		left: PAGE_PAD,
-		top: TURN_BUTTON_TOP,
-		zIndex: YARD_Z,
-		width: TAP_MIN,
-		height: TAP_MIN,
-		alignItems: "center",
-		justifyContent: "center",
 	},
 	// Boot-fetch recovery chip, bottom-left corner of the Barn page. Sized by
 	// its own copy now — the old fixed 76×60 box clipped at larger type.

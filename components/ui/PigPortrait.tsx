@@ -17,14 +17,15 @@ interface Props {
 	pigId: PigId;
 	size?: number;
 	style?: StyleProp<ViewStyle>;
+	tintColor?: string;
 }
 
-export function PigPortrait({ pigId, size = 300, style }: Props) {
+export function PigPortrait({ pigId, size = 300, style, tintColor }: Props) {
 	return (
 		<View style={[{ width: size, height: size }, style]}>
 			<Image
 				source={PIG_PORTRAITS[pigId]}
-				style={styles.fill}
+				style={[styles.fill, tintColor ? { tintColor } : null]}
 				resizeMode="contain"
 				fadeDuration={0}
 			/>

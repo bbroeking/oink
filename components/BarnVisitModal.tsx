@@ -62,7 +62,7 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { supabase } from "@/utils/supabase";
-import { costumeSlot, fetchWornCostume } from "@/utils/wornCostumes";
+import { costumeSlot, fetchWornCostumes } from "@/utils/wornCostumes";
 import { costumeName, costumeSkinFor } from "@/utils/costumeFit";
 import { rpcAction } from "@/utils/rpc";
 import { fetchBarnVisitStatus } from "@/utils/barnVisit";
@@ -349,9 +349,9 @@ function BarnVisitSession({
   }, [onClose]);
   useEffect(() => {
     mounted.current = true;
-    void supabase.auth.getUser().then(({ data }) => {
+    void supabase.auth.getSession().then(({ data }) => {
       if (mounted.current && authUserId.current === undefined)
-        authUserId.current = data.user?.id ?? null;
+        authUserId.current = data.session?.user?.id ?? null;
     });
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       const nextId = nextSession?.user.id ?? null;
@@ -590,123 +590,124 @@ function BarnVisitSession({
 		if (previewingTickledOut) return;
 		let cancelled = false;
 		(async () => {
-			const { data } = await supabase
-				.from("profiles")
-        .select(
-          `username, tickles_earned, active_background_id, active_pig_id, is_vip, ${EQUIP_SELECT}`,
-        )
-				.eq("id", targetUserId)
-				// Dynamic select string → declare the row type through the
-				// builder so .data lands as BarnProfileRow | null, no cast.
-				.returns<BarnProfileRow[]>()
-				.maybeSingle();
+			const { data: sres } = await supabase.auth.getSession();
+			const myId = sres?.session?.user?.id ?? null;
 			if (cancelled) return;
-			if (!data) {
+
+			// Run all independent visit reads in parallel instead of a 5-6 RTT waterfall.
+			const truffleTask = (async () => {
+				const { data: tr } = await supabase
+					.from("truffles")
+					.select("id, remaining")
+					.eq("host_id", targetUserId)
+					.is("dug_at", null)
+					.maybeSingle();
+				let canDig = !!tr && (tr.remaining ?? 0) > 0;
+				if (tr && myId) {
+					const { data: lastDig } = await supabase
+						.from("truffle_digs")
+						.select("dug_at")
+						.eq("truffle_id", tr.id)
+						.eq("digger_id", myId)
+						.order("dug_at", { ascending: false })
+						.limit(1)
+						.maybeSingle();
+					if (
+						lastDig &&
+						Date.now() - new Date(lastDig.dug_at).getTime() < 3 * 60 * 60 * 1000
+					) {
+						canDig = false;
+					}
+				}
+				return canDig;
+			})();
+
+			// Fire-and-forget fail-soft side reads (costumes batched into one query).
+			const costumeIds = myId ? [targetUserId, myId] : [targetUserId];
+			const costumesPromise = fetchWornCostumes(costumeIds);
+			const awayPromise = fetchHostPigAway(targetUserId);
+			const wishesPromise = fetchFriendWishes([targetUserId]);
+
+			const [hostRes, meRes, canDig, st] = await Promise.all([
+				supabase
+					.from("profiles")
+					.select(
+						`username, tickles_earned, active_background_id, active_pig_id, is_vip, ${EQUIP_SELECT}`,
+					)
+					.eq("id", targetUserId)
+					.returns<BarnProfileRow[]>()
+					.maybeSingle(),
+				myId
+					? supabase
+							.from("profiles")
+							.select(`tickles_earned, active_pig_id, is_vip, ${EQUIP_SELECT}`)
+							.eq("id", myId)
+							.returns<MyProfileRow[]>()
+							.maybeSingle()
+					: Promise.resolve({ data: null }),
+				truffleTask,
+				fetchBarnVisitStatus(targetUserId),
+			]);
+			if (cancelled) return;
+			const d = hostRes.data;
+			if (!d) {
 				setLoading(false);
 				return;
 			}
-			const d = data;
 			setBarn({
 				username: d.username ?? null,
 				tickles_earned: d.tickles_earned ?? 0,
 				active_background_id: d.active_background_id ?? null,
 			});
 			setHostEquip(rowToEquip(d));
-			void fetchWornCostume(targetUserId).then((costumeId) => {
-				if (cancelled || !costumeId) return;
-				setHostEquip((prev) => ({ ...prev, costume: costumeSlot(costumeId) }));
-			});
 			setHostPigId(
 				d.is_vip && isPigId(d.active_pig_id) ? d.active_pig_id : "rosie",
 			);
-			// Fail-soft: an un-pushed server answers nothing and the pig is home.
-			void fetchHostPigAway(targetUserId).then((away) => {
-				if (cancelled) return;
-				setHostAway(away.away ? { pig: away.away, endsAt: away.endsAt } : null);
-			});
-			// This-season tally: the Barn race counts THIS season's tickles only.
 			setFriendHearts(d.tickles_earned ?? 0); // HOST tally base
 
-			const { data: ures } = await supabase.auth.getUser();
-			if (ures.user) {
-				const { data: me } = await supabase
-					.from("profiles")
-          .select(`tickles_earned, active_pig_id, is_vip, ${EQUIP_SELECT}`)
-					.eq("id", ures.user.id)
-					// Dynamic select string → declare the row type through the
-					// builder so .data lands as MyProfileRow | null, no cast.
-					.returns<MyProfileRow[]>()
-					.maybeSingle();
-				if (!cancelled && me) {
-					const m = me;
-					setMyEquip(rowToEquip(m));
-					const myId = ures.user.id;
-					void fetchWornCostume(myId).then((costumeId) => {
-						if (cancelled || !costumeId) return;
-						setMyEquip((prev) => ({ ...prev, costume: costumeSlot(costumeId) }));
-					});
-					setMyPigId(
-						m.is_vip && isPigId(m.active_pig_id)
-							? m.active_pig_id
-							: "rosie",
-					);
-					setYouHearts(m.tickles_earned ?? 0); // YOU tally base
-          setIsVip(!!m.is_vip);
-				}
+			const m = meRes.data;
+			if (m) {
+				setMyEquip(rowToEquip(m));
+				setMyPigId(
+					m.is_vip && isPigId(m.active_pig_id) ? m.active_pig_id : "rosie",
+				);
+				setYouHearts(m.tickles_earned ?? 0); // YOU tally base
+				setIsVip(!!m.is_vip);
 			}
 
-			// The host's truffle is a shared, depleting pot: show the shovel only
-			// if it still has snouts left AND your latest bite is past the 3h
-			// re-dig cooldown (server 20260629; it stays authoritative — a stale
-			// shovel just gets the dig_cooldown / emptied note from dig()).
-			const { data: tr } = await supabase
-				.from("truffles")
-				.select("id, remaining")
-				.eq("host_id", targetUserId)
-				.is("dug_at", null)
-				.maybeSingle();
-			let canDig = !!tr && (tr.remaining ?? 0) > 0;
-			if (tr && ures.user) {
-				const { data: lastDig } = await supabase
-					.from("truffle_digs")
-					.select("dug_at")
-					.eq("truffle_id", tr.id)
-					.eq("digger_id", ures.user.id)
-					.order("dug_at", { ascending: false })
-					.limit(1)
-					.maybeSingle();
-				if (
-					lastDig &&
-					Date.now() - new Date(lastDig.dug_at).getTime() < 3 * 60 * 60 * 1000
-				) {
-					canDig = false;
-				}
-			}
-			if (!cancelled) setTruffleAvail(canDig);
+			setTruffleAvail(canDig);
 
-			// Whether you're locked to a different barn (one friend / 3h) or
-			// the pigs already napped. Visiting no longer spends YOUR tickle
-			// bank (server 20260646) — the bank fields in the response are
-			// ignored; the visit budget is the random 3–7 sleepy roll.
-			const st = await fetchBarnVisitStatus(targetUserId);
-			if (!cancelled && st.ok) {
+			if (st.ok) {
 				if (st.locked) {
 					setLockedUntil(st.next_at ?? null);
 					setRestingOnArrival(true);
 				}
 				if (st.resting) setRestingOnArrival(true);
-				// Your 3-visits-per-window budget, for the "visits left" bar.
 				if (st.visits_left != null) setVisitsLeft(st.visits_left);
 				if (st.visit_budget != null) setVisitBudget(st.visit_budget);
 			}
-			if (!cancelled && mounted.current) setLoading(false);
+			if (mounted.current) setLoading(false);
 
-			// The host pig's wish, and what its bag can spare for it — fail-soft:
-			// no answer, no bubble.
-			const fw = await fetchFriendWishes([targetUserId]);
-			if (!cancelled && fw.ok) {
-				setHostWish(fw.wishes.find((w) => w.target_id === targetUserId) ?? null);
-			}
+			void costumesPromise.then((map) => {
+				if (cancelled) return;
+				const hostCostume = map[targetUserId];
+				if (hostCostume) {
+					setHostEquip((prev) => ({ ...prev, costume: costumeSlot(hostCostume) }));
+				}
+				const myCostume = myId ? map[myId] : undefined;
+				if (myCostume) {
+					setMyEquip((prev) => ({ ...prev, costume: costumeSlot(myCostume) }));
+				}
+			});
+			void awayPromise.then((away) => {
+				if (cancelled) return;
+				setHostAway(away.away ? { pig: away.away, endsAt: away.endsAt } : null);
+			});
+			void wishesPromise.then((fw) => {
+				if (!cancelled && fw.ok) {
+					setHostWish(fw.wishes.find((w) => w.target_id === targetUserId) ?? null);
+				}
+			});
 		})();
 		return () => {
 			cancelled = true;
@@ -873,7 +874,7 @@ function BarnVisitSession({
 				schedule(tireOut, 520, token);
 			} else if (queuedTap.current) {
 				queuedTap.current = false;
-				schedule(() => void tickle(), 0, token);
+				schedule(() => void tickleRef.current(), 0, token);
 			}
 		} else if (r.reason === "cooldown") {
 			// `cooldown` is the server's ONE word for two different refusals —
@@ -897,6 +898,8 @@ function BarnVisitSession({
 			}
 		}
 	};
+	const tickleRef = useRef(tickle);
+	tickleRef.current = tickle;
 
 	// The host's name, resolved once. It reaches the screen in exactly one
 	// visible place (the header plaque); everything else that carries it is a
@@ -1294,6 +1297,7 @@ function BarnVisitSession({
 									reaction={hostReaction}
 									onReactionDone={() => setHostReaction(null)}
 									floats={floats}
+									burstRef={hostConfettiRef}
 								/>
 								)}
 								{greeted && !hostSpent && !hostAway && (

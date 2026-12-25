@@ -1,0 +1,26 @@
+{
+  "id": "05-supabase-held-migrations-and-cli",
+  "title": "Supabase docs guard against --include-all, parallel migration races, interactive login, and pg_cron reset wall",
+  "focus": "Supabase",
+  "minedEvidence": [
+    "Codex 01a19402: `npx supabase login` failed with NonInteractiveError; `migration list --linked` and dry-run pitfalls.",
+    "Gemini walkthrough + commit 3ca7b946: 3+ dark-feature migrations are permanently held unapplied locally — `--include-all` would catastrophically push dark migrations.",
+    "Claude memories project_parallel_session_migrations.md & project_local_db_validation.md: parallel sessions push mid-session; local `supabase db reset` dies at 20260579000000_judgement_day_cron.sql (pg_cron)."
+  ],
+  "taskPrompt": "Author, validate locally, and prepare a Supabase migration for user-approved push without touching held dark migrations or hanging on interactive login.",
+  "references": ["AGENTS.md", "CLAUDE.md", "scripts/db-harness/run.sh"],
+  "checks": [
+    {
+      "type": "file_contains",
+      "label": "AGENTS.md and CLAUDE.md forbid --include-all and require migration list / --dry-run --linked checks",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["--include-all", "migration list --linked", "--dry-run"]
+    },
+    {
+      "type": "file_contains",
+      "label": "AGENTS.md and CLAUDE.md document supabase@2 CLI, .env.supabase non-interactive auth, and db-harness/run.sh for the pg_cron wall",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["supabase@2", "\\.env\\.supabase|SUPABASE_ACCESS_TOKEN", "scripts/db-harness/run\\.sh", "pg_cron"]
+    }
+  ]
+}

@@ -14,7 +14,6 @@ jest.mock("../utils/log", () => ({
 import {
 	REFERRAL_CODE_PATTERN,
 	REFERRAL_URL_HOST,
-	PENDING_REFERRAL_CODE_KEY,
 	referralErrorMessage,
 	parseReferralCodeFromUrl,
 	parseReferralCodeFromClipboard,
@@ -209,14 +208,6 @@ describe("shareMessageForCode", () => {
 
 	test("opens with the come-tickle hook", () => {
 		expect(shareMessageForCode("ROSIE-K3T9")).toMatch(/^Come tickle a pig/);
-	});
-});
-
-describe("constants", () => {
-	test("PENDING_REFERRAL_CODE_KEY is a stable string", () => {
-		// Locked because app/_layout.tsx and the onboarding step both
-		// reach for the same AsyncStorage slot.
-		expect(PENDING_REFERRAL_CODE_KEY).toBe("pending_referral_code");
 	});
 });
 

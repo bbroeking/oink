@@ -214,6 +214,7 @@ export function SnoutDeepDig({
     Math.max(0, Math.floor((session.windowEndsAtMs - feedingNowMs()) / 1000)),
   );
   useEffect(() => {
+    if (!restored) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const schedule = () => {
       const remainingMs = session.windowEndsAtMs - feedingNowMs();
@@ -247,7 +248,7 @@ export function SnoutDeepDig({
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, [session.windowEndsAtMs, dispatch, onSync]);
+  }, [restored, session.windowEndsAtMs, dispatch, onSync]);
 
   // ── The end → submit, then the receipt ────────────────────────────────────
   const onDone = useCallback(

@@ -1,4 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AppState,
   Image,
@@ -80,6 +87,56 @@ export interface LivingMudSurfaceProps {
   style?: StyleProp<ViewStyle>;
 }
 
+type TrailHandle = {
+  push: (x: number, y: number) => void;
+  clear: () => void;
+};
+
+const BrushTrailOverlay = React.memo(
+  forwardRef<TrailHandle, { patchPath: ReturnType<typeof Skia.Path.Make> }>(
+    function BrushTrailOverlay({ patchPath }, ref) {
+      const [trail, setTrail] = useState<{ x: number; y: number; id: number }[]>(
+        [],
+      );
+      const nextTrailId = useRef(0);
+
+      useImperativeHandle(
+        ref,
+        () => ({
+          push(x: number, y: number) {
+            setTrail((current) => [
+              ...current.slice(-(TRAIL_LIMIT - 1)),
+              { x, y, id: nextTrailId.current++ },
+            ]);
+          },
+          clear() {
+            setTrail((current) => (current.length === 0 ? current : []));
+          },
+        }),
+        [],
+      );
+
+      if (trail.length === 0) return null;
+      return (
+        <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Group clip={patchPath}>
+            {trail.map((point, index) => (
+              <Circle
+                key={point.id}
+                cx={point.x}
+                cy={point.y}
+                r={TRAIL_RADIUS}
+                color={DIG_TILE.mud[0]}
+                opacity={(index + 1) / (trail.length + 2)}
+              />
+            ))}
+          </Group>
+        </Canvas>
+      );
+    },
+  ),
+);
+
 export function LivingMudSurface({
   board,
   layers,
@@ -100,11 +157,8 @@ export function LivingMudSurface({
     cols: PATCH_COLS,
     rows: PATCH_ROWS,
   });
-  const [trail, setTrail] = useState<{ x: number; y: number; id: number }[]>(
-    [],
-  );
+  const trailRef = useRef<TrailHandle>(null);
   const gesture = useRef(idleDigBrush());
-  const nextTrailId = useRef(0);
   const disabledRef = useRef(disabled);
   const reduceMotionRef = useRef(reduceMotion);
   const geometryRef = useRef(geometry);
@@ -118,7 +172,7 @@ export function LivingMudSurface({
 
   const resetGesture = () => {
     gesture.current = cancelDigBrush(gesture.current);
-    setTrail([]);
+    trailRef.current?.clear();
     onInteractionChangeRef.current?.(false);
   };
 
@@ -171,10 +225,7 @@ export function LivingMudSurface({
           moved.state.active &&
           !moved.state.cancelled
         ) {
-          setTrail((current) => [
-            ...current.slice(-(TRAIL_LIMIT - 1)),
-            { x, y, id: nextTrailId.current++ },
-          ]);
+          trailRef.current?.push(x, y);
         }
       },
       onPanResponderRelease: (event) => {
@@ -187,7 +238,7 @@ export function LivingMudSurface({
         );
         gesture.current = ended.state;
         emit(ended.actions);
-        setTrail([]);
+        trailRef.current?.clear();
         onInteractionChangeRef.current?.(false);
       },
       onPanResponderTerminate: resetGesture,
@@ -242,7 +293,11 @@ export function LivingMudSurface({
     return path;
   }, [geometry]);
 
-  const visible = visibleFindCells(board, layers);
+  const visible = useMemo(
+    () => visibleFindCells(board, layers),
+    [board, layers],
+  );
+  const gildedSet = useMemo(() => new Set(gildedIndices), [gildedIndices]);
   const cellW = geometry.width / PATCH_COLS;
   const cellH = geometry.height / PATCH_ROWS;
   const cellPatches = useMemo(
@@ -293,18 +348,38 @@ export function LivingMudSurface({
       }),
     [cellH, cellW],
   );
-  const truffleClusters = [
-    { kind: "truffle_l" as const, indices: board.truffleL },
-    { kind: "truffle_d" as const, indices: board.truffleD },
-  ].flatMap(({ kind, indices }) => {
-    if (
-      !indices.length ||
-      !indices.every((index) => (layers[index] ?? Infinity) <= 0)
-    )
-      return [];
-    const box = clusterBox(indices);
-    return box ? [{ kind, box }] : [];
-  });
+  // Combine all uncleared mud cells into one clip path when Skia supports
+  // addPath so the mud texture is drawn ONCE per frame instead of up to 30x.
+  const mudTextureClip = useMemo(() => {
+    const union = Skia.Path.Make();
+    if (typeof union.addPath !== "function") return null;
+    let hasMud = false;
+    for (let index = 0; index < TOTAL; index++) {
+      const depth = layers[index] ?? board.layers[index] ?? 0;
+      if (depth > 0) {
+        union.addPath(cellPatches[index]);
+        hasMud = true;
+      }
+    }
+    return hasMud ? union : null;
+  }, [board.layers, cellPatches, layers]);
+
+  const truffleClusters = useMemo(
+    () =>
+      [
+        { kind: "truffle_l" as const, indices: board.truffleL },
+        { kind: "truffle_d" as const, indices: board.truffleD },
+      ].flatMap(({ kind, indices }) => {
+        if (
+          !indices.length ||
+          !indices.every((index) => (layers[index] ?? Infinity) <= 0)
+        )
+          return [];
+        const box = clusterBox(indices);
+        return box ? [{ kind, box }] : [];
+      }),
+    [board.truffleD, board.truffleL, layers],
+  );
 
   return (
     <View
@@ -315,44 +390,67 @@ export function LivingMudSurface({
     >
       <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Group clip={patchPath}>
-          {Array.from({ length: TOTAL }, (_, index) => {
-            const depth = layers[index] ?? board.layers[index] ?? 0;
-            if (depth <= 0) return null;
-            return (
-              <Group key={`mud-${index}`} clip={cellPatches[index]}>
-                {mudTexture ? (
-                  <SkiaImage
-                    image={mudTexture}
-                    x={0}
-                    y={0}
-                    width={geometry.width}
-                    height={geometry.height}
-                    fit="cover"
-                  />
-                ) : null}
-                <Path
-                  path={cellPatches[index]}
-                  color={
-                    DIG_TILE.mud[Math.min(2, Math.max(0, Math.ceil(depth) - 1))]
-                  }
-                  opacity={mudTexture ? 0.12 + Math.min(depth, 3) * 0.035 : 1}
+          {mudTexture && mudTextureClip ? (
+            <>
+              <Group clip={mudTextureClip}>
+                <SkiaImage
+                  image={mudTexture}
+                  x={0}
+                  y={0}
+                  width={geometry.width}
+                  height={geometry.height}
+                  fit="cover"
                 />
               </Group>
-            );
-          })}
-          {trail.map((point, index) => (
-            <Circle
-              key={point.id}
-              cx={point.x}
-              cy={point.y}
-              r={TRAIL_RADIUS}
-              color={DIG_TILE.mud[0]}
-              opacity={(index + 1) / (trail.length + 2)}
-            />
-          ))}
+              {Array.from({ length: TOTAL }, (_, index) => {
+                const depth = layers[index] ?? board.layers[index] ?? 0;
+                if (depth <= 0) return null;
+                return (
+                  <Path
+                    key={`mud-${index}`}
+                    path={cellPatches[index]}
+                    color={
+                      DIG_TILE.mud[
+                        Math.min(2, Math.max(0, Math.ceil(depth) - 1))
+                      ]
+                    }
+                    opacity={0.12 + Math.min(depth, 3) * 0.035}
+                  />
+                );
+              })}
+            </>
+          ) : (
+            Array.from({ length: TOTAL }, (_, index) => {
+              const depth = layers[index] ?? board.layers[index] ?? 0;
+              if (depth <= 0) return null;
+              return (
+                <Group key={`mud-${index}`} clip={cellPatches[index]}>
+                  {mudTexture ? (
+                    <SkiaImage
+                      image={mudTexture}
+                      x={0}
+                      y={0}
+                      width={geometry.width}
+                      height={geometry.height}
+                      fit="cover"
+                    />
+                  ) : null}
+                  <Path
+                    path={cellPatches[index]}
+                    color={
+                      DIG_TILE.mud[
+                        Math.min(2, Math.max(0, Math.ceil(depth) - 1))
+                      ]
+                    }
+                    opacity={mudTexture ? 0.12 + Math.min(depth, 3) * 0.035 : 1}
+                  />
+                </Group>
+              );
+            })
+          )}
           {board.cells.map((cell, index) => {
             const depth = layers[index] ?? board.layers[index] ?? 0;
-            const gilded = gildedIndices.includes(index);
+            const gilded = gildedSet.has(index);
             const threshold = gilded ? gildSilhouetteDepth : 1;
             if (!cell || depth <= 0 || depth > threshold) return null;
             const row = Math.floor(index / PATCH_COLS);
@@ -375,6 +473,7 @@ export function LivingMudSurface({
           color={WHIMSY.ink}
         />
       </Canvas>
+      <BrushTrailOverlay ref={trailRef} patchPath={patchPath} />
 
       {visible
         .filter(({ kind }) => kind !== "truffle_l" && kind !== "truffle_d")

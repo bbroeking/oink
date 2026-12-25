@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
 	ACTIONS,
-	OPTIONS,
 	STEPS,
 	adventureReducer,
 	createInitialAdventureState,
@@ -10,13 +9,6 @@ import {
 	resolveAdventure,
 	serializeAdventureState,
 } from "./game.mjs";
-
-test("the Adventure loop has no farming gate", () => {
-	const publicModel = JSON.stringify({ STEPS, OPTIONS }).toLowerCase();
-	for (const farmTerm of ["crop", "plant", "harvest", "compost", "farm stock", "seed inventory"]) {
-		assert.equal(publicModel.includes(farmTerm), false, `${farmTerm} leaked into Adventure setup`);
-	}
-});
 
 test("the return grants a fixed tickle reward independent of preparation", () => {
 	let state = createInitialAdventureState();

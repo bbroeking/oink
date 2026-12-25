@@ -1136,7 +1136,9 @@ export function predictFight(s: ExpeditionState): { verdict: Verdict; why: strin
 	const fight = tuckedRecipe(s) ? [...gearRecipes(s), tuckedRecipe(s)!] : gearRecipes(s);
 	const firstBurst = burstDamage(s, true, fight);
 	const laterBurst = burstDamage(s, false, fight);
-	const opening = enemy.openingHit && !blockActive(recipes) ? 1 : 0;
+	const openingPending =
+		s.wallEnemyId === obstacle.enemyId ? s.openingHitPending : enemy.openingHit;
+	const opening = openingPending && !blockActive(recipes) ? 1 : 0;
 	const bursts = Math.floor((s.mockTickles - opening) / ZOOMIES_MAX);
 	const perBurst = Math.max(firstBurst, laterBurst);
 
