@@ -142,4 +142,16 @@ describe("SpritePig — flip-book frames", () => {
 		expect(visibleSource(r)).toBe(pinned);
 		act(() => r.unmount());
 	});
+
+	test("frozen inactive pigs and reduce-motion pigs mount only a single Image node", async () => {
+		const frozen = await renderAct(<SpritePig animation="idle" frameIdx={0} active={false} />);
+		expect(distinctSources(frozen).size).toBe(1);
+		expect(visibleSource(frozen)).toBe(PIG_FRAMES.rosie.idle_1);
+		act(() => frozen.unmount());
+
+		const reduced = await renderAct(<SpritePig animation="idle" reduceMotion />);
+		expect(distinctSources(reduced).size).toBe(1);
+		expect(visibleSource(reduced)).toBe(PIG_FRAMES.rosie.idle_1);
+		act(() => reduced.unmount());
+	});
 });

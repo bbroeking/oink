@@ -18,6 +18,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   useRef,
   type ReactNode,
@@ -96,8 +97,13 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
+  const value = useMemo(
+    () => ({ flags, loaded, refresh }),
+    [flags, loaded, refresh],
+  );
+
   return (
-    <FeatureFlagsContext.Provider value={{ flags, loaded, refresh }}>
+    <FeatureFlagsContext.Provider value={value}>
       {children}
     </FeatureFlagsContext.Provider>
   );
