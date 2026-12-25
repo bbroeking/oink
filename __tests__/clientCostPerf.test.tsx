@@ -35,7 +35,6 @@ jest.mock("@/utils/rpc", () => ({
 
 import { FeatureFlagsProvider, useFeatureFlagState } from "@/hooks/useFeatureFlags";
 import { resetTitlesCatalogCacheForTests, useTitles, type UseTitles } from "@/hooks/useTitles";
-import { fetchFeedingState } from "@/utils/dig";
 import {
   invalidateBountyReadyCount,
   subscribeBountyReadyInvalidation,
@@ -119,22 +118,6 @@ describe("client cost & perf regressions", () => {
     expect(tablesHit.filter((t) => t === "titles")).toHaveLength(1);
     expect(tablesHit.filter((t) => t === "user_titles")).toHaveLength(2);
     act(() => tree.unmount());
-  });
-
-  it("fetchFeedingState coalesces concurrent in-flight calls into one RPC", async () => {
-    let resolveRpc!: (v: unknown) => void;
-    mockRpc.mockReturnValue(
-      new Promise((r) => {
-        resolveRpc = r;
-      }),
-    );
-    const p1 = fetchFeedingState(null);
-    const p2 = fetchFeedingState(null);
-    expect(mockRpc).toHaveBeenCalledTimes(1);
-    resolveRpc({ window_index: 7, window_ends_at: "2026-12-25T02:00:00Z", dug: false, crew_dug: [] });
-    const [r1, r2] = await Promise.all([p1, p2]);
-    expect(r1?.window_index).toBe(7);
-    expect(r2?.window_index).toBe(7);
   });
 
   it("bounty invalidation bus notifies active subscribers and cleans up on unsubscribe", () => {

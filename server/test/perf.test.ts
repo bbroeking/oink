@@ -103,9 +103,10 @@ describe("play server cost & perf optimizations", () => {
 		await ts.settle();
 
 		store.resetCounts();
+		const bySeat = (seat: number) => (snap.seats[seat].userId === p1 ? a : b);
 		// 4 rapid live moves inside a 2-second burst (1 every 500ms) -> 0 debounced writes yet
 		for (let i = 0; i < 4; i++) {
-			const mover = snap.activeSeats[0] === 0 ? a : b;
+			const mover = bySeat(snap.activeSeats[0]);
 			const cur = mover.latest(starting.roomId)!;
 			const ack = await mover.request({ t: "room.action", roomId: starting.roomId, rev: cur.rev, action: { type: "take", n: 1 } });
 			assert.equal(ack.ok, true);
@@ -117,7 +118,7 @@ describe("play server cost & perf optimizations", () => {
 
 		// Finish the match: phase transition playing -> ended persists immediately
 		while (snap.phase !== "ended") {
-			const mover = snap.activeSeats[0] === 0 ? a : b;
+			const mover = bySeat(snap.activeSeats[0]);
 			const cur = mover.latest(starting.roomId)!;
 			await mover.request({ t: "room.action", roomId: starting.roomId, rev: cur.rev, action: { type: "take", n: 1 } });
 			await ts.settle();
