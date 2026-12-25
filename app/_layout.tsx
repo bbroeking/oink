@@ -43,6 +43,7 @@ import * as Sentry from "@sentry/react-native";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "@/utils/supabase";
+import { setFieldGuideUser } from "@/utils/fieldGuide";
 import { fetchUsernamesById } from "@/utils/profiles";
 import { rpc } from "@/utils/rpc";
 import { seasonTheme } from "@/utils/seasonTheme";
@@ -405,15 +406,21 @@ function RootLayoutInner() {
   useEffect(() => {
     supabase.auth
       .getSession()
-      .then(({ data: { session } }) =>
-        setSessionUserId(session?.user?.id ?? null),
-      )
+      .then(({ data: { session } }) => {
+        const uid = session?.user?.id ?? null;
+        setFieldGuideUser(uid);
+        setSessionUserId(uid);
+      })
       .finally(() => setAuthChecked(true));
     // Re-run the launch-popup polls on sign-in (see sessionUserId above). On a
     // reinstall the poll deps below re-fire the moment a session identity
     // appears; on a warm launch the id resolves once, so nothing double-fires.
     const { data: authSub } = supabase.auth.onAuthStateChange(
-      (_event, session) => setSessionUserId(session?.user?.id ?? null),
+      (_event, session) => {
+        const uid = session?.user?.id ?? null;
+        setFieldGuideUser(uid);
+        setSessionUserId(uid);
+      },
     );
     return () => authSub.subscription.unsubscribe();
   }, []);
