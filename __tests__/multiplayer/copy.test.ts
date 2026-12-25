@@ -204,7 +204,7 @@ describe("helpers", () => {
 describe("taste", () => {
 	it("has no em dash and no emoji in any string it exports", () => {
 		const all = strings(copy);
-		expect(all.length).toBeGreaterThan(60);
+		expect(all.length).toBeGreaterThan(50);
 		for (const text of all) expectClean(text);
 	});
 

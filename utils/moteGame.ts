@@ -8,7 +8,6 @@ export type MoteGameOutcome =
   | "small"
   | "big"
   | "jackpot";
-export type MoteStake = 1 | 3 | 5;
 
 export interface MoteWallet { motes: number; revision: number }
 export interface MotePaytableRow {

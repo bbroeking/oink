@@ -254,6 +254,23 @@ function tallyValue(row: DigReceiptRow): ReactNode {
   );
 }
 
+function usePopIn(active: boolean) {
+  const policy = useMotionPolicy();
+  const scale = useRef(new Animated.Value(0)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!active) {
+      scale.setValue(0);
+      opacity.setValue(0);
+      return;
+    }
+    const anim = popIn(scale, opacity, policy);
+    anim.start();
+    return () => anim.stop();
+  }, [active, policy, scale, opacity]);
+  return { scale, opacity, policy };
+}
+
 /** One row of the tally, landing when its turn comes (the popIn recipe; under
  *  Reduce Motion it is simply there). Unlanded rows keep their height so the
  *  sheet never grows row by row. */
@@ -268,19 +285,7 @@ function TallyRow({
   landed: boolean;
   onJoin?: () => void;
 }) {
-  const policy = useMotionPolicy();
-  const scale = useRef(new Animated.Value(0)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!landed) {
-      scale.setValue(0);
-      opacity.setValue(0);
-      return;
-    }
-    const anim = popIn(scale, opacity, policy);
-    anim.start();
-    return () => anim.stop();
-  }, [landed, policy, scale, opacity]);
+  const { scale, opacity } = usePopIn(landed);
   const join = row.join && onJoin ? onJoin : undefined;
   return (
     <Animated.View
@@ -318,19 +323,7 @@ function SatchelDrop({
   landed: boolean;
   hurried: boolean;
 }) {
-  const policy = useMotionPolicy();
-  const scale = useRef(new Animated.Value(0)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!landed) {
-      scale.setValue(0);
-      opacity.setValue(0);
-      return;
-    }
-    const anim = popIn(scale, opacity, policy);
-    anim.start();
-    return () => anim.stop();
-  }, [landed, policy, scale, opacity]);
+  const { scale, opacity, policy } = usePopIn(landed);
 
   const tiles = [
     ...roll.found.map((id) => ({ id, ghost: false })),
@@ -386,19 +379,7 @@ function SatchelDrop({
  *  is simply there). An undropped tile keeps its square so the row never
  *  grows tile by tile. */
 function FindDrop({ id, ghost, dropped }: { id: SatchelFindId; ghost: boolean; dropped: boolean }) {
-  const policy = useMotionPolicy();
-  const scale = useRef(new Animated.Value(0)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!dropped) {
-      scale.setValue(0);
-      opacity.setValue(0);
-      return;
-    }
-    const anim = popIn(scale, opacity, policy);
-    anim.start();
-    return () => anim.stop();
-  }, [dropped, policy, scale, opacity]);
+  const { scale, opacity } = usePopIn(dropped);
   return (
     <Animated.View
       style={{ opacity, transform: [{ scale }] }}

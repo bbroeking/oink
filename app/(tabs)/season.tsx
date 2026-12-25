@@ -417,22 +417,6 @@ function StoneThumb({ reward, locked }: { reward: TierRow; locked: boolean }) {
 }
 
 // ── Vertical-list pass track ─────────────────────────────────────
-// Straight column of (node + card) rows. Replaces the snaking
-// track. Each tier has three possible visual states:
-//
-//   claimed  →  sage circle + ✓ corner badge, sage card tint,
-//               strikethrough reward text, "CLAIMED" tag
-//   ready    →  sun circle + ! rose corner badge, full sun-yellow
-//               card highlight, inline "Claim reward ✦" button,
-//               "READY" tag
-//   locked   →  paper circle + dashed outline + 🔒 corner badge,
-//               card with dashed border + muted text, "LOCKED" tag
-//
-// A dashed vertical connector runs between consecutive nodes;
-// stops above the first row and below the last so the line reads
-// as the spine of the season.
-// TierState + tierStatsFor now live in utils/seasonPass.
-
 function StatsPills({
 	stats,
 }: {

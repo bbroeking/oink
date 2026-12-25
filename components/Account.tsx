@@ -828,7 +828,6 @@ export function Account({ session }: { session: Session }) {
 		if (result.ok) {
 			const pro = await isPro();
 			if (pro) {
-				await rpc("dev_set_vip", { target: true });
 				setIsVip(true);
 				showToast({
 					tone: "success",

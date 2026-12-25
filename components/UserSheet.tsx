@@ -7,29 +7,6 @@
 //   pending_incoming → Accept friend request
 //   friends    → an Ask row — pick 1-5, then request_tickles. This
 //                is the single door for asking a friend for tickles.
-//
-// Wave-3 conformance pass (area B). This is the most-opened sheet in the app,
-// and it carried the area's worst error path plus its own sheet chrome:
-//   · **B-02** — a failed profile fetch set `stats = null` and `loading =
-//     false`, and the render branch tested `!stats`, so the player watched
-//     "peeking in" forever while the written error copy sat in an unreachable
-//     branch. The branch is now three-way: `LoadingBeat` while loading,
-//     `EmptyState kind="error"` + a retry when the fetch came back empty, and
-//     content otherwise. A null fetch is not an empty state.
-//   · **B-06 / B-25** — the hand-rolled `Modal` + scrim + slide + grabber (320ms
-//     in, no exit tween, no Reduce-Motion path) is the `Sheet` primitive. The
-//     nested Block / Report confirms and the Barn visit ride in `Sheet`'s
-//     `overlay` slot, inside this sheet's own Modal, because iOS will not
-//     reliably present a nested native one.
-//   · **B-08** — the blocked Visit control keeps its whole shape (the `DISABLED`
-//     chrome a `Sticker disabled` composes) instead of an `opacity: 0.7` crush.
-//   · **B-11** — Block and Report name their consequence in `confirmHint` and
-//     confirm on the destructive ramp.
-//   · **B-13** — the two `›` text chevrons render as art (`Glyph`/`Icon`).
-//   · **B-06 / B-12** — the eight hand-rolled shapes are `SegmentedControl`
-//     (Ask/Bless/Curse), `Chip` (the 1–5 ask amounts, selected = BORDER.heavy),
-//     `Button` (every action, 44pt floor), `Stat` + `Tag` (the season row)
-//     and `Tag` (the keepsake).
 import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import * as Haptics from "expo-haptics";

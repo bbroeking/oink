@@ -42,9 +42,3 @@ export function useMyCard(): PlayerCard | null {
 	}, []);
 	return card;
 }
-
-/** Test seam: forget the cached card. */
-export function resetMyCardForTests(): void {
-	cached = null;
-	inflight = null;
-}

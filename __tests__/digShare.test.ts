@@ -52,29 +52,31 @@ describe("buildDigShareText", () => {
 	});
 });
 
+// A hand-built 10-tile board: stone, junk, shimmer, a 2-tile truffle_l
+// cluster (3,4), a 2-tile truffle_d cluster (5,6), a relic (8), and two
+// empty-mud tiles (7,9).
+const SAMPLE_BOARD: PatchBoard = {
+	layers: [], // set per-case
+	cells: [
+		{ kind: "stone" },
+		{ kind: "junk_boot" },
+		{ kind: "shimmer" },
+		{ kind: "truffle_l" },
+		{ kind: "truffle_l" },
+		{ kind: "truffle_d" },
+		{ kind: "truffle_d" },
+		null,
+		{ kind: "unique" },
+		null,
+	],
+	finds: ["truffle_l", "truffle_d", "shimmer", "junk_boot", "unique"],
+	truffleL: [3, 4],
+	truffleD: [5, 6],
+	unique: { id: "milk_tooth", idx: 8 },
+};
+
 describe("digShareData", () => {
-	// A hand-built 10-tile board: stone, junk, shimmer, a 2-tile truffle_l
-	// cluster (3,4), a 2-tile truffle_d cluster (5,6), a relic (8), and two
-	// empty-mud tiles (7,9).
-	const board: PatchBoard = {
-		layers: [], // set per-case
-		cells: [
-			{ kind: "stone" },
-			{ kind: "junk_boot" },
-			{ kind: "shimmer" },
-			{ kind: "truffle_l" },
-			{ kind: "truffle_l" },
-			{ kind: "truffle_d" },
-			{ kind: "truffle_d" },
-			null,
-			{ kind: "unique" },
-			null,
-		],
-		finds: ["truffle_l", "truffle_d", "shimmer", "junk_boot", "unique"],
-		truffleL: [3, 4],
-		truffleD: [5, 6],
-		unique: { id: "milk_tooth", idx: 8 },
-	};
+	const board = SAMPLE_BOARD;
 
 	it("collapses clusters, folds duds to mud, and omits undug tiles", () => {
 		// Dug: 0,2,3,4,5,8,9. Undug: 1,6,7 (layers > 0). truffle_d is only
@@ -129,27 +131,7 @@ describe("digShareData", () => {
 });
 
 describe("digShareData — goldenInDigs (the spec-10 headline number)", () => {
-	// Same hand-built board as above: truffle_l cluster at (3,4), truffle_d at
-	// (5,6), a relic at 8, duds/mud elsewhere.
-	const board: PatchBoard = {
-		layers: [],
-		cells: [
-			{ kind: "stone" },
-			{ kind: "junk_boot" },
-			{ kind: "shimmer" },
-			{ kind: "truffle_l" },
-			{ kind: "truffle_l" },
-			{ kind: "truffle_d" },
-			{ kind: "truffle_d" },
-			null,
-			{ kind: "unique" },
-			null,
-		],
-		finds: ["truffle_l", "truffle_d", "shimmer", "junk_boot", "unique"],
-		truffleL: [3, 4],
-		truffleD: [5, 6],
-		unique: { id: "milk_tooth", idx: 8 },
-	};
+	const board = SAMPLE_BOARD;
 	const allDug = board.cells.map(() => 0);
 
 	it("is null when no truffle was claimed — no golden minted, no headline", () => {

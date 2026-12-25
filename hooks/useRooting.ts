@@ -713,16 +713,11 @@ export function useRooting() {
         dispatch({ type: "submission_uncertain" });
         return { ok: false, reason: "uncertain" };
       }
-      if (recovered.ok) return recovered;
-      const r = recovered;
-      if (!r.ok) {
-        if (r.reason === "already_rooted") {
-          await markDug();
-          await cancelOpenReminder();
-        }
-        return { ok: false, reason: r.reason };
+      if (!recovered.ok && recovered.reason === "already_rooted") {
+        await markDug();
+        await cancelOpenReminder();
       }
-      return r;
+      return recovered;
     },
     [session, executePending],
   );
