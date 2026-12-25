@@ -61,8 +61,8 @@ export function TruffleCatalogSheet({ open, onClose }: Props) {
 		let cancelled = false;
 		(async () => {
 			const ids: string[] = [...EXCHANGE_ITEM_IDS];
-			const { data: auth } = await supabase.auth.getUser();
-			const uid = auth.user?.id;
+			const { data: auth } = await supabase.auth.getSession();
+			const uid = auth.session?.user?.id;
 			const [catRes, ownedRes] = await Promise.all([
 				supabase.from("hats").select("id, name, rarity").in("id", ids),
 				uid ? supabase.from("user_hats").select("hat_id").eq("user_id", uid) : Promise.resolve({ data: [] as { hat_id: string }[] }),

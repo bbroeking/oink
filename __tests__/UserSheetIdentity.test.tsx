@@ -39,7 +39,7 @@ jest.mock("@/components/BarnVisitModal", () => ({
 jest.mock("@/components/RitualPicker", () => ({ RitualPicker: () => null }));
 jest.mock("@/components/TickleBreakdownSheet", () => ({ TickleBreakdownSheet: () => null }));
 jest.mock("@/components/ui/PopupQueue", () => ({ useUnmanagedModalHold: jest.fn() }));
-jest.mock("@/hooks/useCrew", () => ({ useCrew: () => ({ crew: { members: [] } }) }));
+jest.mock("@/hooks/useCrew", () => ({ useCrew: jest.fn(() => ({ crew: { members: [] } })) }));
 jest.mock("@/hooks/useFeatureFlags", () => ({ useFeatureFlag: () => true }));
 jest.mock("@/utils/pairBonds", () => ({ pairBondWith: jest.fn(async () => null), bondBreakdown: jest.fn() }));
 jest.mock("@/utils/friendships", () => ({
@@ -50,11 +50,13 @@ jest.mock("@/utils/moderation", () => ({ blockUser: jest.fn(), reportUser: jest.
 jest.mock("@/utils/rpc", () => ({ rpc: jest.fn(), rpcAction: jest.fn() }));
 jest.mock("@/utils/supabase", () => ({
   supabase: {
-    from: jest.fn(() => {
+    from: jest.fn((table: string) => {
       const query: Record<string, unknown> = {};
-      for (const method of ["select", "eq"])
+      for (const method of ["select", "eq", "in", "or"])
         query[method] = jest.fn(() => query);
       query.maybeSingle = jest.fn(async () => ({ data: { tickles_earned: 1, wallow_count: 0 }, error: null }));
+      query.then = (resolve: (value: unknown) => void) =>
+        Promise.resolve({ data: table === "tickle_trades" ? [] : null, error: null }).then(resolve);
       return query;
     }),
   },
@@ -170,6 +172,19 @@ describe("UserSheet target identity", () => {
     });
     expect(profileCalls).toBe(2);
     expect(tree.root.findByProps({ children: "Alice" })).toBeTruthy();
+    act(() => tree.unmount());
+  });
+
+  it("does not mount UserSheetSession or invoke useCrew when closed (targetUserId === null)", async () => {
+    const { useCrew } = require("@/hooks/useCrew");
+    jest.mocked(useCrew).mockClear();
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(
+        inSafeArea(<UserSheet targetUserId={null} onDismiss={jest.fn()} />),
+      );
+    });
+    expect(useCrew).not.toHaveBeenCalled();
     act(() => tree.unmount());
   });
 });

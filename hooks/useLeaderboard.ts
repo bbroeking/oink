@@ -289,8 +289,9 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 		setYou(null);
 		try {
 			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+				data: { session },
+			} = await supabase.auth.getSession();
+			const user = session?.user ?? null;
 			setMyId(user?.id ?? null);
 			// Which column the Board ranks by (fail-soft: lifetime). Read once
 			// per refresh so every query in it agrees.

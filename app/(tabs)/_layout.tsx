@@ -5,6 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Session } from "@supabase/supabase-js";
 import { supabase } from "../../utils/supabase";
 import { rpc } from "@/utils/rpc";
+import { subscribeBountyReadyInvalidation } from "@/utils/bounties";
 import SupaAuth from "@/components/SupaAuth";
 import UsernameSetup from "@/components/UsernameSetup";
 import { Onboarding } from "@/components/Onboarding";
@@ -53,16 +54,24 @@ export default function TabLayout() {
 	);
 
 	useEffect(() => {
+		let cancelled = false;
 		supabase.auth.getSession().then(({ data: { session } }) => {
+			if (cancelled) return;
 			setSession(session);
 			if (session) void initIAP(session.user.id);
 		});
 
-		supabase.auth.onAuthStateChange((_event, session) => {
+		const {
+			data: { subscription },
+		} = supabase.auth.onAuthStateChange((_event, session) => {
 			setSession(session);
 			if (!session) setUsername(undefined);
 			if (session) void initIAP(session.user.id);
 		});
+		return () => {
+			cancelled = true;
+			subscription.unsubscribe();
+		};
 	}, []);
 
 	// The "saddling up" gate spins while username === undefined. An offline
@@ -162,34 +171,59 @@ export default function TabLayout() {
 		};
 	}, [session]);
 
-	// Bounty-ready badge on the Season tab. Polled on mount + every
-	// foreground transition. Cheap RPC (counts rows from my_weekly_bounties),
-	// no realtime sub. The bounty_ready_push trigger fires immediately
-	// on the writes that move progress; this badge is the "ambient"
-	// reminder when you missed (or muted) the push.
+	// Bounty-ready badge on the Season tab. Refreshes on shell mount, foreground
+	// resume, explicit claim/reroll invalidations, and a foreground-only 5-minute
+	// fallback for remote completions (e.g. a friend fulfilling your trade).
+	// Never polls while backgrounded or while behind pre-shell onboarding gates.
+	const shellReady =
+		!!session &&
+		!!username &&
+		needsOnboarding === false &&
+		needsReferralStep === false;
 	const [bountyReady, setBountyReady] = useState(0);
 	useEffect(() => {
-		if (!session) return;
+		if (!shellReady) return;
 		let cancelled = false;
+		let timer: ReturnType<typeof setInterval> | null = null;
+		const BOUNTY_POLL_MS = 5 * 60_000;
+
 		const fetchCount = async () => {
 			const data = await rpc<number>("bounty_ready_count");
 			if (cancelled) return;
 			setBountyReady(typeof data === "number" ? data : 0);
 		};
-		fetchCount();
+		const startPolling = () => {
+			if (!timer) timer = setInterval(() => void fetchCount(), BOUNTY_POLL_MS);
+		};
+		const stopPolling = () => {
+			if (timer) {
+				clearInterval(timer);
+				timer = null;
+			}
+		};
+
+		if (AppState.currentState === "active") {
+			void fetchCount();
+			startPolling();
+		}
 		const sub = AppState.addEventListener("change", (state) => {
-			if (state === "active") fetchCount();
+			if (state === "active") {
+				void fetchCount();
+				startPolling();
+			} else {
+				stopPolling();
+			}
 		});
-		// 30s ambient poll — covers mid-session claim (badge clears
-		// when the count drops to 0 after a tap). Cheap RPC; no
-		// realtime sub needed.
-		const interval = setInterval(fetchCount, 30_000);
+		const unsubInvalidate = subscribeBountyReadyInvalidation(() => {
+			if (AppState.currentState === "active") void fetchCount();
+		});
 		return () => {
 			cancelled = true;
 			sub.remove();
-			clearInterval(interval);
+			unsubInvalidate();
+			stopPolling();
 		};
-	}, [session]);
+	}, [shellReady]);
 
 	if (!session) {
 		return (

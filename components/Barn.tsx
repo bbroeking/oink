@@ -603,8 +603,8 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 	// crossings (±10/±25/±50/±100) — those land when the app is
 	// closed. This handles the in-session "+2 toward Generous" beats.
 	const checkAlignment = async () => {
-		const { data: ures } = await supabase.auth.getUser();
-		const uid = ures?.user?.id;
+		const { data: sres } = await supabase.auth.getSession();
+		const uid = sres?.session?.user?.id;
 		if (!uid) return;
 		const { data, error } = await supabase
 			.from("profiles")
