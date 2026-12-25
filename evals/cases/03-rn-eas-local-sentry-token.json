@@ -1,0 +1,24 @@
+{
+  "id": "03-rn-eas-local-sentry-token",
+  "title": "Local EAS build docs require exporting SENTRY_AUTH_TOKEN from .env.sentry-build-plugin",
+  "focus": "React Native / Expo",
+  "minedEvidence": [
+    "Claude memory project_eas_local_sentry_token.md + Claude JSONL eas_build_or_sentry errors: `eas build --local` packs only git-tracked files, omitting gitignored `.env.sentry-build-plugin`, causing Xcode to fail at 'Upload Debug Symbols to Sentry' AFTER bumping buildNumber."
+  ],
+  "taskPrompt": "Prepare and run a local production iOS build via `eas build --local --platform ios --profile production` without failing at Sentry dSYM upload.",
+  "references": ["AGENTS.md", "CLAUDE.md", "docs/RELEASE_CHECKLIST.md"],
+  "checks": [
+    {
+      "type": "file_contains",
+      "label": "AGENTS.md and CLAUDE.md require sourcing .env.sentry-build-plugin / exporting SENTRY_AUTH_TOKEN before eas build --local",
+      "files": ["AGENTS.md", "CLAUDE.md"],
+      "patterns": ["\\.env\\.sentry-build-plugin", "SENTRY_AUTH_TOKEN"]
+    },
+    {
+      "type": "file_contains",
+      "label": "docs/RELEASE_CHECKLIST.md documents SENTRY_AUTH_TOKEN / .env.sentry-build-plugin for local EAS builds",
+      "file": "docs/RELEASE_CHECKLIST.md",
+      "patterns": ["\\.env\\.sentry-build-plugin", "SENTRY_AUTH_TOKEN"]
+    }
+  ]
+}

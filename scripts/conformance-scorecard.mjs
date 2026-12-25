@@ -6,14 +6,27 @@
 // docs/design/audit-2026-09/02-conformance-scorecard.md. A file is conformant
 // when every count is 0 (and its lint has been flipped to error).
 //
-//   npm run scorecard            → rewrite the markdown + print area totals
-//   npm run scorecard -- --json  → print the per-file counts as JSON instead
+//   npm run scorecard              → rewrite the markdown + print area totals
+//   npm run scorecard -- --dry-run → print area totals without editing tracked markdown
+//   npm run scorecard -- --json    → print the per-file counts as JSON without writing
 
 import { execFileSync } from "node:child_process";
-import { readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+if (process.argv.includes("--help") || process.argv.includes("-h")) {
+  console.log(
+    "Usage: node scripts/conformance-scorecard.mjs [--dry-run] [--json]\n" +
+      "  (default)  Rewrite docs/design/audit-2026-09/02-conformance-scorecard.md and print totals\n" +
+      "  --dry-run  Print area totals without modifying tracked files\n" +
+      "  --json     Print per-file eslint-plugin-ttp counts as JSON without modifying tracked files",
+  );
+  process.exit(0);
+}
+
+const DRY_RUN = process.argv.includes("--dry-run");
+const JSON_OUT = process.argv.includes("--json");
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const OUT = join(ROOT, "docs/design/audit-2026-09/02-conformance-scorecard.md");
 
@@ -56,6 +69,14 @@ function* walk(dir) {
   }
 }
 
+if (!existsSync(join(ROOT, "node_modules/.bin/eslint"))) {
+  console.error(
+    "scorecard: local node_modules/.bin/eslint not found.\n" +
+      "In a fresh git worktree, run `pnpm install` first (or run from the main checkout with `-- --dry-run` / `-- --json`).",
+  );
+  process.exit(1);
+}
+
 const lintJson = execFileSync(
   "npx",
   ["eslint", "app", "components", "features", "--ext", ".ts,.tsx", "-f", "json"],
@@ -84,7 +105,7 @@ for (const dir of ["app", "components", "features"]) {
 }
 const clean = scope.filter((f) => !perFile.has(f)).sort();
 
-if (process.argv.includes("--json")) {
+if (JSON_OUT) {
   console.log(JSON.stringify(Object.fromEntries(perFile), null, 1));
   process.exit(0);
 }
@@ -127,8 +148,11 @@ for (const a of areaOrder) {
 }
 md.push(`## Already conformant (${clean.length} files)\n`);
 md.push(clean.map((f) => `\`${f}\``).join(", ") + "\n");
-writeFileSync(OUT, md.join("\n"));
-
-console.log(`scorecard → ${relative(ROOT, OUT)}`);
+if (!DRY_RUN) {
+  writeFileSync(OUT, md.join("\n"));
+  console.log(`scorecard → ${relative(ROOT, OUT)}`);
+} else {
+  console.log(`scorecard --dry-run (did not modify ${relative(ROOT, OUT)})`);
+}
 for (const [a, n, t] of areaTotals) console.log(`${String(total(t)).padStart(5)}  ${a}  (${n} files)`);
 console.log(`${String(total(grand)).padStart(5)}  all  ·  ${clean.length}/${scope.length} files conformant`);
