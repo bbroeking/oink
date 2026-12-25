@@ -49,24 +49,41 @@ export interface FeedingState extends FeedingClockPayload {
   feeding_schedule?: unknown;
 }
 
+// Coalesce concurrent in-flight feeding_state() reads (e.g. timezone
+// registration + useFeedingClock firing together on boot / foreground resume).
+const inFlightFeedingState = new Map<string, Promise<FeedingState | null>>();
+
 export async function fetchFeedingState(
   userId?: string | null,
 ): Promise<FeedingState | null> {
-  const request = userId ? feedingClockRequest(userId) : null;
-  const state = await rpc<FeedingState>("feeding_state");
-  if (
-    userId && request && !isCurrentFeedingClockRequest(userId, request)
-  ) return null;
-  if (state && userId && request) {
-    const schedule = sanitizeFeedingSchedule(state.feeding_schedule);
-    if (schedule) applyFeedingSchedule(schedule);
-    // Install the effective zone before its phase snapshot, and exclude
-    // AsyncStorage latency from the round-trip estimate.
-    const persisted = applyFeedingStateTimeZone(userId, state);
-    applyFeedingClock(userId, state, request);
-    await persisted;
-  }
-  return state;
+  const key = userId ?? "__anon__";
+  const existing = inFlightFeedingState.get(key);
+  if (existing) return existing;
+
+  const task = (async () => {
+    const request = userId ? feedingClockRequest(userId) : null;
+    const state = await rpc<FeedingState>("feeding_state");
+    if (
+      userId && request && !isCurrentFeedingClockRequest(userId, request)
+    ) return null;
+    if (state && userId && request) {
+      const schedule = sanitizeFeedingSchedule(state.feeding_schedule);
+      if (schedule) applyFeedingSchedule(schedule);
+      // Install the effective zone before its phase snapshot, and exclude
+      // AsyncStorage latency from the round-trip estimate.
+      const persisted = applyFeedingStateTimeZone(userId, state);
+      applyFeedingClock(userId, state, request);
+      await persisted;
+    }
+    return state;
+  })().finally(() => {
+    if (inFlightFeedingState.get(key) === task) {
+      inFlightFeedingState.delete(key);
+    }
+  });
+
+  inFlightFeedingState.set(key, task);
+  return task;
 }
 
 // ── Herd milestones (lifetime herd finds → re-themed dig titles) ──────────────

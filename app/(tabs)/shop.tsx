@@ -394,9 +394,9 @@ export default function ShopScreen() {
     category: string | null | undefined,
   ) => {
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session?.user) return;
     // Full costumes (Halloween 2026) go on only a pig this binary draws the
     // costume's skin for (a short toast says which pigs it fits), and taking
     // one off says what comes back out from underneath.

@@ -34,6 +34,7 @@ export function HabitatGiftReveal({
   onPreview,
   onDone,
   backend,
+  journal: providedJournal,
 }: {
   accountId: string | null;
   catalog: readonly HabitatCatalogItem[];
@@ -41,8 +42,10 @@ export function HabitatGiftReveal({
   onPreview: (item: HabitatCatalogItem) => void;
   onDone?: () => void;
   backend?: HabitatJournalBackend;
+  journal?: ReturnType<typeof useHabitatJournal>;
 }) {
-  const journal = useHabitatJournal(accountId, backend);
+  const ownJournal = useHabitatJournal(providedJournal ? null : accountId, backend);
+  const journal = providedJournal ?? ownJournal;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [batch, setBatch] = useState<{

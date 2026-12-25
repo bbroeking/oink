@@ -23,10 +23,8 @@ export const FIELD_GUIDE_PAGE_IDS = [
 	"lucky_number",
 	"trough",
 	// Was "mud_wrap" (the regen-wrap page) until the weekday rituals landed
-	// and the page became the whole ritual lane. NOTE: the migration's
-	// whitelist (20260752000000_field_guide_pages.sql) still says "mud_wrap",
-	// so the server unlock RPC rejects this id until it is widened — the
-	// local mirror carries the page in the meantime (fail-soft by design).
+	// and the page became the whole ritual lane (whitelisted on the server by
+	// 20260915000000_weekday_rituals.sql).
 	"rituals",
 	"snouts",
 	"exchange",
@@ -69,9 +67,34 @@ export function deriveUnlockedPages(
 }
 
 // ── In-memory unlock mirror ───────────────────────────────────────────────────
-const STORAGE_KEY = "field_guide_unlocks_v1";
+const STORAGE_KEY_PREFIX = "field_guide_unlocks_v2";
+// Tri-state: undefined (unmanaged/test default), null (signed out), string (uid).
+let activeUserId: string | null | undefined = undefined;
+let sessionGeneration = 0;
 let unlocked = new Set<FieldGuidePageId>();
-let initialization: Promise<FieldGuidePageId[]> | null = null;
+let hydrated = false;
+let hydrationPromise: Promise<void> | null = null;
+
+function storageKey(): string | null {
+	if (activeUserId === null) return null;
+	return activeUserId
+		? `${STORAGE_KEY_PREFIX}:${activeUserId}`
+		: STORAGE_KEY_PREFIX;
+}
+
+/**
+ * Scope the local mirror and AsyncStorage key to the active auth user.
+ * Passing null (sign-out) clears memory and suppresses storage reads/writes
+ * so a new account on the same device never inherits the prior user's unlocks.
+ */
+export function setFieldGuideUser(userId: string | null): void {
+	if (activeUserId === userId) return;
+	activeUserId = userId;
+	sessionGeneration += 1;
+	unlocked = new Set();
+	hydrated = false;
+	hydrationPromise = null;
+}
 
 /** The pages met so far this process (in shelf order). */
 export function unlockedPages(): FieldGuidePageId[] {
@@ -79,10 +102,12 @@ export function unlockedPages(): FieldGuidePageId[] {
 }
 
 function persistLocal(): void {
+	const key = storageKey();
+	if (!key) return;
 	try {
 		const { default: AsyncStorage } =
 			require("@react-native-async-storage/async-storage") as typeof import("@react-native-async-storage/async-storage");
-		AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(unlockedPages())).catch(
+		AsyncStorage.setItem(key, JSON.stringify(unlockedPages())).catch(
 			() => {}
 		);
 	} catch {
@@ -91,22 +116,41 @@ function persistLocal(): void {
 }
 
 /**
- * Hydrate the mirror from AsyncStorage (the last-known local set). Fail-soft:
- * missing/corrupt cache is ignored. Call before the first render of the shelf.
+ * Hydrate the mirror from AsyncStorage (the last-known local set) once per
+ * active user session. Fail-soft: missing/corrupt cache is ignored.
  */
 export async function hydrateFieldGuideCache(): Promise<void> {
-	try {
-		const { default: AsyncStorage } =
-			require("@react-native-async-storage/async-storage") as typeof import("@react-native-async-storage/async-storage");
-		const raw = await AsyncStorage.getItem(STORAGE_KEY);
-		if (!raw) return;
-		const arr: unknown = JSON.parse(raw);
-		if (Array.isArray(arr)) {
-			for (const id of arr) if (isFieldGuidePageId(id)) unlocked.add(id);
-		}
-	} catch {
-		// no-op.
+	if (hydrated) return;
+	if (hydrationPromise) return hydrationPromise;
+	const gen = sessionGeneration;
+	const key = storageKey();
+	if (!key) {
+		hydrated = true;
+		return;
 	}
+	const run = (async () => {
+		try {
+			const { default: AsyncStorage } =
+				require("@react-native-async-storage/async-storage") as typeof import("@react-native-async-storage/async-storage");
+			const raw = await AsyncStorage.getItem(key);
+			if (sessionGeneration !== gen) return;
+			if (raw) {
+				const arr: unknown = JSON.parse(raw);
+				if (Array.isArray(arr)) {
+					for (const id of arr) if (isFieldGuidePageId(id)) unlocked.add(id);
+				}
+			}
+		} catch {
+			// no-op.
+		} finally {
+			if (sessionGeneration === gen) {
+				hydrated = true;
+				hydrationPromise = null;
+			}
+		}
+	})();
+	hydrationPromise = run;
+	return run;
 }
 
 /**
@@ -116,6 +160,9 @@ export async function hydrateFieldGuideCache(): Promise<void> {
  * mount (like fetchMyUniques).
  */
 export async function fetchFieldGuideUnlocks(): Promise<FieldGuidePageId[]> {
+	const gen = sessionGeneration;
+	await hydrateFieldGuideCache();
+	if (sessionGeneration !== gen) return unlockedPages();
 	let server: string[] | null = null;
 	try {
 		const { rpc } = require("@/utils/rpc") as typeof import("@/utils/rpc");
@@ -124,6 +171,7 @@ export async function fetchFieldGuideUnlocks(): Promise<FieldGuidePageId[]> {
 	} catch {
 		server = null;
 	}
+	if (sessionGeneration !== gen) return unlockedPages();
 	const merged = deriveUnlockedPages(unlockedPages(), server);
 	unlocked = new Set(merged);
 	persistLocal();
@@ -131,27 +179,17 @@ export async function fetchFieldGuideUnlocks(): Promise<FieldGuidePageId[]> {
 }
 
 /**
- * Load the durable local + account state once per app process. Encounter paths
- * await it so a fast first tap cannot race an empty in-memory mirror.
+ * The client-observed encounter entry point. Idempotent + fail-soft: waits for
+ * the user-scoped AsyncStorage hydration before checking membership so cold-start
+ * encounters (e.g. active rituals on Barn mount) neither fire redundant unlock
+ * RPCs nor clobber previously cached pages.
  */
-function initializeFieldGuide(): Promise<FieldGuidePageId[]> {
-	if (!initialization) {
-		initialization = (async () => {
-			await hydrateFieldGuideCache();
-			return fetchFieldGuideUnlocks();
-		})();
-	}
-	return initialization;
-}
-
-/**
- * The client-observed encounter entry point. Idempotent + fail-soft: a page
- * already met (this process) is a no-op, so hot-path callers can fire it on
- * EVERY encounter. A first encounter marks the local mirror and fires the
- * idempotent unlock RPC (swallowed on failure). Discovery stays visible in the
- * Guide itself without interrupting play with a modal.
- */
-export function observeFieldGuide(id: FieldGuidePageId): void {
+export async function observeFieldGuide(id: FieldGuidePageId): Promise<void> {
+	if (!isFieldGuidePageId(id)) return;
+	if (hydrated && unlocked.has(id)) return;
+	const gen = sessionGeneration;
+	if (!hydrated) await hydrateFieldGuideCache();
+	if (sessionGeneration !== gen || activeUserId === null) return;
 	unlockFieldGuidePage(id);
 }
 
@@ -179,12 +217,14 @@ function unlockFieldGuidePage(id: FieldGuidePageId): void {
 export async function observeSnouts(
 	_lifetimeTickles: number | null
 ): Promise<void> {
-	await initializeFieldGuide();
-	unlockFieldGuidePage("snouts");
+	await observeFieldGuide("snouts");
 }
 
 /** Test seam: reset the mirror to a clean process. */
 export function resetFieldGuideForTests(): void {
+	activeUserId = undefined;
+	sessionGeneration += 1;
 	unlocked = new Set();
-	initialization = null;
+	hydrated = false;
+	hydrationPromise = null;
 }

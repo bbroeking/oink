@@ -178,7 +178,12 @@ function formatRemaining(iso: string): string {
 }
 
 export function UserSheet(props: Props) {
-	return <UserSheetSession key={props.targetUserId ?? "closed"} {...props} />;
+	// Keep the popup-queue hold in the outer wrapper so closing (targetUserId -> null)
+	// preserves the 700ms handoff gap instead of unmounting the hold early, while
+	// avoiding mounting UserSheetSession / useCrew() / Realtime channels while closed.
+	useUnmanagedModalHold(!!props.targetUserId);
+	if (!props.targetUserId) return null;
+	return <UserSheetSession key={props.targetUserId} {...props} />;
 }
 
 function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Props) {
@@ -191,15 +196,6 @@ function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Prop
 	const isCrewmate =
 		!!targetUserId &&
 		myCrewState.members.some((m) => m.user_id === targetUserId);
-	// This sheet nests its own Block/Report ConfirmDialogs + BarnVisitModal in
-	// `Sheet`'s overlay slot (kept nested on purpose — iOS presentation
-	// ordering). Hold the queue for the whole session so a foreground poll
-	// (schism/finale/achievements on AppState "active") can't present a queued
-	// popup over it — the #50152 wedge (issue #4). The hold is reference
-	// counted, so this composes with the one `Sheet` takes for itself; closing
-	// (targetUserId → null) lifts both and a queued achievement re-admits after
-	// the handoff gap.
-	useUnmanagedModalHold(!!targetUserId);
 	// Alignment isn't a thing in Season 1 — its bar retires with S0.
 	const s1 = useSeason1Active();
 	// The rituals this pig is wearing (weekday rituals, 2026-09-14). The session
@@ -311,10 +307,27 @@ function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Prop
 			}
 			setLoading(false);
 		});
-		// Trade state with this user — drives the Ask row.
-		rpc<TradeRow[]>("my_tickle_trades").then((data) => {
-			if (isCurrent()) setAskState(deriveAskState(targetUserId, data));
-		});
+		// Trade state with this user — drives the Ask row. Query only pending or
+		// last-24h trades involving this target instead of dumping entire lifetime
+		// history via my_tickle_trades() (RLS scopes rows to caller as requester/target).
+		const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+		supabase
+			.from("tickle_trades")
+			.select("requester_id, target_id, status, created_at")
+			.in("status", ["pending", "fulfilled"])
+			.or(
+				`and(requester_id.eq.${targetUserId},status.eq.pending),` +
+				`and(target_id.eq.${targetUserId},status.eq.pending),` +
+				`and(requester_id.eq.${targetUserId},created_at.gte.${sinceIso}),` +
+				`and(target_id.eq.${targetUserId},created_at.gte.${sinceIso})`,
+			)
+			.then(({ data, error }) => {
+				if (isCurrent()) {
+					setAskState(
+						deriveAskState(targetUserId, error ? null : ((data as TradeRow[] | null) ?? [])),
+					);
+				}
+			});
 		// This-season tickle count for the TICKLES stat column (tickles_earned,
 		// the live-season tally the Board is racing on). A friend's sheet shows
 		// the current-season figure, not the all-time lifetime — that lives on

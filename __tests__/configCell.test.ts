@@ -111,6 +111,15 @@ describe("refresh — the server fetch through app_setting", () => {
 		await expect(cell.refresh()).resolves.toBe(false);
 		expect(mockRpc).not.toHaveBeenCalled();
 	});
+
+	test("a thrown transport error does not consume the minRefreshMs debounce window", async () => {
+		const cell = makeCachedCell();
+		mockRpc.mockRejectedValueOnce(new Error("offline"));
+		await expect(cell.refresh()).resolves.toBe(false);
+		mockRpc.mockResolvedValueOnce({ n: 9 });
+		await expect(cell.refresh()).resolves.toBe(true);
+		expect(cell.read()).toEqual({ n: 9 });
+	});
 });
 
 describe("hydrate — the opt-in AsyncStorage cache", () => {
