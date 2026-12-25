@@ -34,10 +34,11 @@ import {
 } from "@/hooks/useMotionPolicy";
 
 const SPARKLE_SRC = require("../../assets/images/tickle-particles/sparkle.png");
+const DEFAULT_PING_PONG_EASING = Easing.inOut(Easing.ease);
 
 // A seamless ping-pong loop 0→1→0 on a fresh Animated.Value. Returns the
 // value plus a stop fn; callers wire the value into interpolations.
-function usePingPong(period: number, easing = Easing.inOut(Easing.ease)) {
+function usePingPong(period: number, easing = DEFAULT_PING_PONG_EASING) {
 	const v = useRef(new Animated.Value(0)).current;
 	const motionPolicy = useMotionPolicy();
 	useEffect(() => {

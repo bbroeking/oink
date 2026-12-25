@@ -62,13 +62,23 @@ export function ecdsaSignatureToP1363(
 	return out;
 }
 
-function signedQuery(url: string): { content: string; params: URLSearchParams } {
+function signedQuery(url: string): {
+	content: string;
+	signedParams: URLSearchParams;
+	tailParams: URLSearchParams;
+} {
 	const queryStart = url.indexOf("?");
+	const hashStart = queryStart >= 0 ? url.indexOf("#", queryStart) : -1;
+	const queryEnd = hashStart >= 0 ? hashStart : url.length;
 	const signatureStart = url.indexOf("&signature=", queryStart);
-	if (queryStart < 0 || signatureStart < 0) throw new Error("missing_signature");
+	if (queryStart < 0 || signatureStart < 0 || signatureStart >= queryEnd) {
+		throw new Error("missing_signature");
+	}
+	const content = url.slice(queryStart + 1, signatureStart);
 	return {
-		content: url.slice(queryStart + 1, signatureStart),
-		params: new URL(url).searchParams,
+		content,
+		signedParams: new URLSearchParams(content),
+		tailParams: new URLSearchParams(url.slice(signatureStart + 1, queryEnd)),
 	};
 }
 
@@ -88,9 +98,9 @@ export async function verifyAdMobRewardCallback(
 		nowMs?: number;
 	}
 ): Promise<AdMobRewardCallback> {
-	const { content, params } = signedQuery(url);
-	const signatureText = params.get("signature");
-	const keyId = params.get("key_id");
+	const { content, signedParams, tailParams } = signedQuery(url);
+	const signatureText = tailParams.get("signature");
+	const keyId = tailParams.get("key_id");
 	if (!signatureText || !keyId) throw new Error("missing_signature");
 	const publicKey = await resolveKey(keyId);
 	if (!publicKey) throw new Error("unknown_key");
@@ -102,12 +112,12 @@ export async function verifyAdMobRewardCallback(
 	);
 	if (!verified) throw new Error("invalid_signature");
 
-	const attemptId = params.get("custom_data") ?? "";
-	const transactionId = params.get("transaction_id") ?? "";
-	const adUnit = params.get("ad_unit") ?? "";
-	const rewardAmount = Number(params.get("reward_amount"));
-	const rewardItem = params.get("reward_item") ?? "";
-	const timestampMs = Number(params.get("timestamp"));
+	const attemptId = signedParams.get("custom_data") ?? "";
+	const transactionId = signedParams.get("transaction_id") ?? "";
+	const adUnit = signedParams.get("ad_unit") ?? "";
+	const rewardAmount = Number(signedParams.get("reward_amount"));
+	const rewardItem = signedParams.get("reward_item") ?? "";
+	const timestampMs = Number(signedParams.get("timestamp"));
 	if (!UUID_RE.test(attemptId)) throw new Error("invalid_attempt");
 	if (!transactionId || transactionId.length > 200) throw new Error("invalid_transaction");
 	if (adUnit !== expectedAdUnit) throw new Error("invalid_ad_unit");

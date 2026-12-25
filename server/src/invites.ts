@@ -314,29 +314,38 @@ export class InviteManager {
 		if (!m) return fail("expired");
 		// Already at this table (the host, or a second tap): walk them back to it.
 		if (seatOf(m.state, userId) !== null) return this.deps.rooms.handleJoin(userId, m.id);
-		const status = this.statusNow(r);
-		if (status === "full" || status === "accepted") return fail("full");
-		if (status !== "open") return fail("expired");
-		if (this.blockedAtTable(entry, userId)) return fail("blocked");
-		if (r.pace === "live" && this.deps.rooms.liveTableOf(userId, m.id)) return fail("busy", "You are already at a table");
-		if (r.pace === "async" && this.deps.rooms.unfinishedAsyncCount(userId) >= MAX_ASYNC_TABLES) {
-			return fail("busy", "Ten tables by post at once is plenty");
-		}
-		const card = this.deps.players.get(userId)?.card;
-		if (!card) return fail("unauthorized");
-		this.deps.matchmaker.leave(userId);
 
-		return this.deps.rooms.run(m, async (): Promise<HandlerResult> => {
+		let alreadySeated = false;
+		const result = await this.deps.rooms.run(m, async (): Promise<HandlerResult> => {
 			const s = m.state;
+			if (seatOf(s, userId) !== null) {
+				alreadySeated = true;
+				return ok();
+			}
+			const status = this.statusNow(r);
+			if (status === "full" || status === "accepted") return fail("full");
+			if (status !== "open") return fail("expired");
+			if (this.blockedAtTable(entry, userId)) return fail("blocked");
+			if (r.pace === "live" && this.deps.rooms.liveTableOf(userId, m.id)) {
+				return fail("busy", "You are already at a table");
+			}
+			if (r.pace === "async" && this.deps.rooms.unfinishedAsyncCount(userId) >= MAX_ASYNC_TABLES) {
+				return fail("busy", "Ten tables by post at once is plenty");
+			}
 			if (s.phase !== "lobby") return fail("full");
+			const card = this.deps.players.get(userId)?.card;
+			if (!card) return fail("unauthorized");
 			const taken = takeSeat(s, m.game, card, this.deps.clock.now());
 			if (!taken.ok) return fail(taken.error);
+			this.deps.matchmaker.leave(userId);
 			if (!r.acceptedBy.includes(userId)) r.acceptedBy = [...r.acceptedBy, userId];
 			this.deps.rooms.attach(userId, m.id);
 			await this.deps.rooms.commit(m, taken.room);
 			await this.deps.rooms.maybeStartLobby(m);
 			return ok({ roomId: m.id, invite: this.summary(entry) });
 		});
+		if (alreadySeated) return this.deps.rooms.handleJoin(userId, m.id);
+		return result;
 	}
 
 	/** Direct invitees only. When every one of them has said no, the table
@@ -484,16 +493,18 @@ export class InviteManager {
 			this.rememberMissing(code, now);
 			return null;
 		}
-		const raced = this.invites.get(code);
-		if (raced) return raced;
-		const entry: InviteEntry = { record, from: await this.deps.players.card(record.fromUser), timer: null, needsFreshen: false };
-		this.remember(entry);
+		const from = await this.deps.players.card(record.fromUser);
 		const mayBeLive =
-			(record.status === "open" || record.status === "full" || record.status === "accepted") && now < record.expiresAt;
+			(record.status === "open" || record.status === "full" || record.status === "accepted") &&
+			this.deps.clock.now() < record.expiresAt;
 		if (mayBeLive && record.roomId) {
 			const m = await this.deps.rooms.load(record.roomId);
 			if (m && m.state.phase === "lobby") m.inviteCode = record.code;
 		}
+		const raced = this.invites.get(code);
+		if (raced) return raced;
+		const entry: InviteEntry = { record, from, timer: null, needsFreshen: false };
+		this.remember(entry);
 		return entry;
 	}
 

@@ -40,6 +40,8 @@ export function useMondayDraw(enabled = true): UseMondayDraw {
 	const [loading, setLoading] = useState(false);
 	const [drawing, setDrawing] = useState(false);
 	const inFlight = useRef<Promise<MondayDrawState | null> | null>(null);
+	const stateRef = useRef<MondayDrawState | null>(state);
+	stateRef.current = state;
 
 	const refresh = useCallback(async () => {
 		if (!enabled) return;
@@ -62,14 +64,11 @@ export function useMondayDraw(enabled = true): UseMondayDraw {
 		// joins it rather than asking the server twice.
 		if (inFlight.current) return inFlight.current;
 		const run = (async () => {
-			let previous: MondayDrawState | null = null;
+			const previous = stateRef.current;
 			setDrawing(true);
 			// Optimistic: the drum may begin its turn now (the balls are
 			// already known; only the winning tier waits on the server).
-			setState((s) => {
-				previous = s;
-				return s && !s.drawn ? { ...s, drawn: true } : s;
-			});
+			setState((s) => (s && !s.drawn ? { ...s, drawn: true } : s));
 			const r = await drawMondayPurse();
 			setDrawing(false);
 			if (!r.ok) {

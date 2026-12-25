@@ -166,6 +166,7 @@ export function passLadderWindow(
 	}
 	for (const t of [...claimed].reverse()) {
 		if (out.length >= rows) break;
+		if (out.includes(t)) continue;
 		out.unshift(t);
 	}
 	return out.sort((a, b) => a - b).map(entry);

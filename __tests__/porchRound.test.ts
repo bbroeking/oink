@@ -61,8 +61,8 @@ describe("Porch Round", () => {
 		expect(sql).toContain("FROM public.barn_visits bv");
 		expect(sql).toContain("UNIQUE (visitor_id, target_id, visit_started_at)");
 		expect(sql).toContain("ENABLE ROW LEVEL SECURITY");
-		expect(sql).not.toMatch(/expires_at|DELETE FROM public\\.porch_round_stops/);
-		expect(sql).not.toMatch(/UPDATE public\\.profiles|INSERT INTO public\\.user_hats/);
+		expect(sql).not.toMatch(/expires_at|DELETE FROM public\.porch_round_stops/);
+		expect(sql).not.toMatch(/UPDATE public\.profiles|INSERT INTO public\.user_hats/);
 		expect(sql).not.toMatch(
 			/GRANT\s+(?:SELECT|INSERT|UPDATE|DELETE|ALL)[^;]*porch_round_stops[^;]*authenticated/i,
 		);

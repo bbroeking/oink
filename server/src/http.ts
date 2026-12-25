@@ -44,7 +44,13 @@ export function createHttpHandler(deps: HttpDeps): (req: IncomingMessage, res: S
 	};
 
 	return (req, res) => {
-		const url = new URL(req.url ?? "/", "http://play.local");
+		let url: URL;
+		try {
+			url = new URL(req.url ?? "/", "http://play.local");
+		} catch {
+			send(res, 400, "Bad request\n");
+			return;
+		}
 		const path = url.pathname;
 		const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 
@@ -73,7 +79,13 @@ export function createHttpHandler(deps: HttpDeps): (req: IncomingMessage, res: S
 				send(res, 429, { error: "rate_limited" }, { ...cors, "Retry-After": "3" });
 				return;
 			}
-			const code = decodeURIComponent(invite[1]).toUpperCase();
+			let code: string;
+			try {
+				code = decodeURIComponent(invite[1]).toUpperCase();
+			} catch {
+				send(res, 400, { error: "bad_request" }, cors);
+				return;
+			}
 			if (!isInviteCode(code)) {
 				send(res, 404, { error: "not_found" }, cors);
 				return;

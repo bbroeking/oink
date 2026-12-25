@@ -347,20 +347,29 @@ function toStatus(v: unknown): ErrandStatus | null {
 	return typeof v === "string" && (ERRAND_STATUSES as readonly string[]).includes(v) ? (v as ErrandStatus) : null;
 }
 
+function parseNumericField(v: unknown): number | null {
+	if (typeof v === "number") return Number.isFinite(v) ? v : null;
+	if (typeof v === "string" && v.trim() !== "") {
+		const n = Number(v);
+		return Number.isFinite(n) ? n : null;
+	}
+	return null;
+}
+
 /** Narrow a raw errand row; null for a row this build cannot draw. */
 export function toErrandRow(raw: unknown): ErrandRow | null {
 	if (!raw || typeof raw !== "object") return null;
 	const o = raw as Record<string, unknown>;
-	const id = typeof o.id === "number" ? o.id : Number(o.id);
+	const id = parseNumericField(o.id);
 	const status = toStatus(o.status);
-	if (!Number.isFinite(id) || !isPigId(o.pig_id) || !status) return null;
-	const wishNo = typeof o.for_wish_no === "number" ? o.for_wish_no : Number(o.for_wish_no);
+	if (id === null || !isPigId(o.pig_id) || !status) return null;
+	const wishNo = parseNumericField(o.for_wish_no);
 	return {
 		id,
 		pig_id: o.pig_id,
 		target_find_id: isSatchelFindId(o.target_find_id) ? o.target_find_id : null,
 		for_user_id: typeof o.for_user_id === "string" ? o.for_user_id : null,
-		for_wish_no: Number.isFinite(wishNo) ? wishNo : null,
+		for_wish_no: wishNo,
 		started_at: typeof o.started_at === "string" ? o.started_at : "",
 		ends_at: typeof o.ends_at === "string" ? o.ends_at : "",
 		status,

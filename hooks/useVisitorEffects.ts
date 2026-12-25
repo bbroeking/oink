@@ -13,7 +13,7 @@
 // The return is just the kinds, which is exactly what `useRitualPresentationFor`
 // wants: `const { kinds } = useVisitorEffects(id)` → `useRitualPresentationFor(kinds)`.
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFocusEffect } from "expo-router/react-navigation";
 import { remainingMs } from "@/utils/duration";
 import { fetchActiveEffectsOf, type VisitorEffect } from "@/utils/activeEffects";
@@ -32,6 +32,7 @@ export function useVisitorEffects(
 ): UseVisitorEffects {
 	const [rows, setRows] = useState<VisitorEffect[]>(REST);
 	const [loading, setLoading] = useState(false);
+	const [expiryTick, setExpiryTick] = useState(0);
 
 	// One fetch per focus, per target. `useFocusEffect` fires on mount too, so
 	// this is the mount read, the id-change read and the re-focus read at once —
@@ -40,6 +41,7 @@ export function useVisitorEffects(
 		useCallback(() => {
 			if (!targetUserId) {
 				setRows(REST);
+				setLoading(false);
 				return;
 			}
 			let live = true;
@@ -53,15 +55,32 @@ export function useVisitorEffects(
 				// A visitor who backs out mid-flight must not repaint the next
 				// Barn with the last one's weather.
 				live = false;
+				setLoading(false);
 			};
 		}, [targetUserId]),
 	);
 
+	// Re-evaluate once when the soonest active effect actually expires while a
+	// sheet stays open (zero polling).
+	useEffect(() => {
+		let soonest = Infinity;
+		for (const r of rows) {
+			const ms = remainingMs(r.expires_at);
+			if (ms > 0 && ms < soonest) soonest = ms;
+		}
+		if (!Number.isFinite(soonest)) return;
+		const timer = setTimeout(() => setExpiryTick((n) => n + 1), soonest + 50);
+		return () => clearTimeout(timer);
+	}, [rows, expiryTick]);
+
 	// The server already excludes expired rows; this is the client's own clock
 	// having its say, so a sheet left open past an expiry stops drawing it.
 	const kinds = useMemo(
-		() => rows.filter((r) => remainingMs(r.expires_at) > 0).map((r) => r.kind),
-		[rows],
+		() => {
+			void expiryTick;
+			return rows.filter((r) => remainingMs(r.expires_at) > 0).map((r) => r.kind);
+		},
+		[rows, expiryTick],
 	);
 
 	return { kinds, loading };

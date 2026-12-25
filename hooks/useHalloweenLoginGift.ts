@@ -168,9 +168,12 @@ export function useHalloweenLoginGift({
 		if (eligible) void claim();
 	}, [eligible, identityKey, claim]);
 
-	useEffect(() => () => {
-		identityRef.current = "unmounted";
-	}, []);
+	useEffect(() => {
+		identityRef.current = identityKey;
+		return () => {
+			identityRef.current = "unmounted";
+		};
+	}, [identityKey]);
 
 	useEffect(() => {
 		if (!eligible) return;

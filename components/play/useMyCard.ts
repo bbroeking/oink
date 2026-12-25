@@ -28,7 +28,10 @@ function loadMyCard(): Promise<PlayerCard | null> {
 export function useMyCard(): PlayerCard | null {
 	const [card, setCard] = useState<PlayerCard | null>(cached);
 	useEffect(() => {
-		if (cached) return;
+		if (cached) {
+			setCard((prev) => prev ?? cached);
+			return;
+		}
 		let live = true;
 		void loadMyCard().then((next) => {
 			if (live && next) setCard(next);
