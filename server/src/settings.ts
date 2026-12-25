@@ -15,9 +15,16 @@ import type { Clock, Timer } from "./clock";
 import type { Logger } from "./log";
 import type { Store, StoredSettings } from "./store/types";
 
+const DEFAULT_POLL_MS = 60_000;
+const DEFAULT_IDLE_POLL_MS = 15 * 60_000;
+
 export class Settings {
 	private current: StoredSettings = { multiplayerEnabled: false, games: {} };
 	private timer: Timer | null = null;
+	private timerDelayMs = 0;
+	private started = false;
+	private lastFetchedAt = -Infinity;
+	private inflight: Promise<void> | null = null;
 	private readonly listeners: (() => void)[] = [];
 
 	constructor(
@@ -28,15 +35,19 @@ export class Settings {
 			log: Logger;
 			production: boolean;
 			pollMs?: number;
+			idlePollMs?: number;
+			isIdle?: () => boolean;
 		},
 	) {}
 
 	async start(): Promise<void> {
+		this.started = true;
 		await this.refresh();
 		this.schedule();
 	}
 
 	stop(): void {
+		this.started = false;
 		this.timer?.cancel();
 		this.timer = null;
 	}
@@ -46,13 +57,33 @@ export class Settings {
 	}
 
 	async refresh(): Promise<void> {
-		try {
-			const next = await this.deps.store.getSettings();
-			const changed = JSON.stringify(next) !== JSON.stringify(this.current);
-			this.current = next;
-			if (changed) for (const fn of this.listeners) fn();
-		} catch (err) {
-			this.deps.log.warn("settings poll failed; keeping the last values", { err });
+		if (this.inflight) return this.inflight;
+		const run = (async () => {
+			try {
+				const next = await this.deps.store.getSettings();
+				const changed = JSON.stringify(next) !== JSON.stringify(this.current);
+				this.current = next;
+				this.lastFetchedAt = this.deps.clock.now();
+				if (changed) for (const fn of this.listeners) fn();
+			} catch (err) {
+				this.deps.log.warn("settings poll failed; keeping the last values", { err });
+			} finally {
+				this.inflight = null;
+			}
+		})();
+		this.inflight = run;
+		return run;
+	}
+
+	/** Called when a pig authenticates: if the server was idling past `pollMs`,
+	 *  awaits one deduplicated refresh before gating access, and switches the
+	 *  poll timer back to the active cadence. */
+	async ensureFresh(): Promise<void> {
+		const pollMs = this.deps.pollMs ?? DEFAULT_POLL_MS;
+		const stale = this.deps.clock.now() - this.lastFetchedAt >= pollMs;
+		if (stale) await this.refresh();
+		if (this.started && this.timerDelayMs > pollMs) {
+			this.schedule(false);
 		}
 	}
 
@@ -85,10 +116,17 @@ export class Settings {
 		}));
 	}
 
-	private schedule(): void {
-		this.timer = this.deps.clock.after(this.deps.pollMs ?? 60_000, () => {
+	private schedule(allowIdle = true): void {
+		this.timer?.cancel();
+		const pollMs = this.deps.pollMs ?? DEFAULT_POLL_MS;
+		const idlePollMs = Math.max(pollMs, this.deps.idlePollMs ?? DEFAULT_IDLE_POLL_MS);
+		const idle = allowIdle && (this.deps.isIdle?.() ?? false);
+		const delay = idle ? idlePollMs : pollMs;
+		this.timerDelayMs = delay;
+		this.timer = this.deps.clock.after(delay, () => {
+			this.timer = null;
 			void this.refresh().finally(() => {
-				if (this.timer) this.schedule();
+				if (this.started) this.schedule();
 			});
 		});
 	}
