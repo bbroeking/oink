@@ -18,7 +18,8 @@ config.resolver.blockList = [
 
 const sourceOnlyDirectories = [
 	"artifacts", "docs", "assets/concepts", "assets/marketing",
-	"assets/rive/backups",
+	"assets/rive/backups", "assets/images/habitat/source", "assets/models",
+	"assets/images/sprites/_source", "assets/images/sprites/_neutral",
 ];
 // Runtime data that still lives with its design source. The Halloween 2026
 // content.json is the single source for the card catalog and its art script,
