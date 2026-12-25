@@ -72,7 +72,6 @@ import { MoteRewardDialog } from "@/components/season1/MoteRewardDialog";
 import { MoteMachineCard } from "../../components/season1/MoteMachineCard";
 import { HabitatGiftReveal } from "@/components/habitat/HabitatGiftReveal";
 import { HABITAT_CATALOG } from "@/constants/habitat";
-import { useHabitatJournal } from "@/hooks/useHabitatJournal";
 import { useFeedingCta } from "../../components/mudwar/useFeedingCta";
 import { seasonHeroSurface, seasonPrimaryAction } from "@/utils/seasonHero";
 import { DevSeasonStatesSheet } from "../../components/season1/DevSeasonStatesSheet";
@@ -1015,7 +1014,6 @@ export default function SeasonScreen() {
 		claimAll,
 		wallow,
 	} = useSeason();
-	const habitatJournal = useHabitatJournal(uid);
 	const isFocused = useIsFocused();
 	const insets = useSafeAreaInsets();
 	// The pinned strip owns its scroll edge: the app's one scroll-edge rule
@@ -1289,7 +1287,6 @@ export default function SeasonScreen() {
 			})
 		);
 		await load();
-		await habitatJournal.refresh();
 		if (uid) setWallowGiftAccount(uid);
 	};
 
@@ -1936,7 +1933,7 @@ export default function SeasonScreen() {
 				/>
 			)}
 
-				{isFocused && wallowGiftAccount === uid && claimAllSummary === null && habitatJournal.supported ? (
+				{isFocused && Boolean(uid) && wallowGiftAccount === uid && claimAllSummary === null ? (
 					<HabitatGiftReveal
 						key={`wallow-gift:${uid}`}
 						accountId={uid}
