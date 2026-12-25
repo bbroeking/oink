@@ -10,8 +10,13 @@
 
 /** Any value → a finite number, falling back to `dflt` (default 0). */
 export function num(v: unknown, dflt = 0): number {
-	const n = typeof v === "number" ? v : Number(v);
-	return Number.isFinite(n) ? n : dflt;
+	if (typeof v === "number") return Number.isFinite(v) ? v : dflt;
+	if (typeof v === "string") {
+		if (v.trim() === "") return dflt;
+		const n = Number(v);
+		return Number.isFinite(n) ? n : dflt;
+	}
+	return dflt;
 }
 
 /** Any value → a string (only genuine strings pass), falling back to `dflt`. */

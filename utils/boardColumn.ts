@@ -56,14 +56,14 @@ export function boardIsSeasonal(): boolean {
 	return boardColumn() === "season_tickles_earned";
 }
 
-let hydrated = false;
+let hydratePromise: Promise<unknown> | null = null;
 
 /** Hydrate from the cache once, then fetch (debounced). Resolves true when the column moved. */
 export async function refreshBoardColumn(): Promise<boolean> {
-	if (!hydrated) {
-		hydrated = true;
-		await cell.hydrate();
+	if (!hydratePromise) {
+		hydratePromise = cell.hydrate();
 	}
+	await hydratePromise;
 	return cell.refresh();
 }
 
@@ -71,6 +71,6 @@ export async function refreshBoardColumn(): Promise<boolean> {
 export const applyBoardColumnForTests = (next: BoardColumnConfig): boolean => cell.apply(next);
 /** Test seam: back to the compiled fallback. */
 export const resetBoardColumnForTests = (): void => {
-	hydrated = false;
+	hydratePromise = null;
 	cell.resetForTests();
 };

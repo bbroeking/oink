@@ -13,6 +13,19 @@
 // the initial mount an explicit act(), as React 19 requires.
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+// Shared identity cache for static asset requires inlined by jest.jsTransformer.js.
+// Mirrors @react-native/jest-preset/jest/assetFileTransformer.js (`{ testUri }`)
+// while keeping strict `===` identity for repeated requires of the same file.
+const __jestAssetCache = new Map();
+globalThis.__jestAsset = (testUri) => {
+	let entry = __jestAssetCache.get(testUri);
+	if (!entry) {
+		entry = { testUri };
+		__jestAssetCache.set(testUri, entry);
+	}
+	return entry;
+};
+
 // RN 0.86's preset gives this data property a jest.fn. Model a foreground app;
 // lifecycle tests explicitly drive background/foreground and navigation events.
 require("react-native").AppState.currentState = "active";

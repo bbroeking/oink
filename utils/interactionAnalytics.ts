@@ -124,6 +124,7 @@ function validProperties(properties: unknown): properties is AnalyticsProperties
 	const entries: [string, unknown][] = Object.entries(properties);
 	for (const [key, value] of entries) {
 		if (!PROPERTY_KEYS.has(key as keyof AnalyticsProperties)) return false;
+		if (value === undefined) continue;
 		if (key === "count") {
 			if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 10_000)
 				return false;

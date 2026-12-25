@@ -146,6 +146,59 @@ describe("SupabaseStore", () => {
 		await store.saveRatings([{ userId: USER_A, game: "fence_the_pen", rating: 1012, games: 1, updatedAt: 0 }]);
 		const ratings = pg.seen.find((s) => s.path.startsWith("/rest/v1/play_ratings"));
 		assert.match(ratings?.path ?? "", /on_conflict=user_id%2Cgame/);
+
+		const inserted = await store.insertInvite({
+			code: "ABCD2345",
+			game: "fence_the_pen",
+			pace: "live",
+			kind: "link",
+			fromUser: USER_A,
+			toUsers: [],
+			crewId: null,
+			roomId: ROOM,
+			status: "open",
+			seatsMax: 2,
+			acceptedBy: [],
+			declinedBy: [],
+			createdAt: 1,
+			updatedAt: 1,
+			expiresAt: 1000,
+		});
+		assert.equal(inserted, true);
+		const invInsert = pg.seen.find((s) => s.path.startsWith("/rest/v1/play_invites"));
+		assert.equal(invInsert?.method, "POST");
+		assert.doesNotMatch(invInsert?.prefer ?? "", /resolution=merge-duplicates/, "insertInvite uses plain INSERT, not upsert");
+
+		await store.loadPlayers([USER_A, USER_B, USER_A, "not-a-uuid"]);
+		const batch = pg.seen.find((s) => s.path.startsWith("/rest/v1/profiles") && s.path.includes("id=in."));
+		assert.ok(batch, "loadPlayers issues a single batched .in() profiles query");
+	});
+
+	it("returns false from insertInvite on Postgres 23505 unique collision", async () => {
+		const fetchImpl = (async () =>
+			new Response(JSON.stringify({ code: "23505", message: "duplicate key value violates unique constraint" }), {
+				status: 409,
+				headers: { "Content-Type": "application/json" },
+			})) as typeof fetch;
+		const store = new SupabaseStore({ url: "https://example.supabase.co", key: "k", log: createLogger({ level: "silent" }), fetch: fetchImpl });
+		const ok = await store.insertInvite({
+			code: "DUP12345",
+			game: "fence_the_pen",
+			pace: "live",
+			kind: "link",
+			fromUser: USER_A,
+			toUsers: [],
+			crewId: null,
+			roomId: ROOM,
+			status: "open",
+			seatsMax: 2,
+			acceptedBy: [],
+			declinedBy: [],
+			createdAt: 1,
+			updatedAt: 1,
+			expiresAt: 1000,
+		});
+		assert.equal(ok, false);
 	});
 
 	it("never sends a non-uuid into a PostgREST filter", async () => {

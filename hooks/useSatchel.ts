@@ -62,13 +62,7 @@ export function useSatchel(enabled = true): UseSatchel {
 
 	useFocusEffect(
 		useCallback(() => {
-			let live = true;
-			void refresh().then(() => {
-				if (!live) return;
-			});
-			return () => {
-				live = false;
-			};
+			void refresh();
 		}, [refresh]),
 	);
 

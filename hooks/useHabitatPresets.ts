@@ -70,10 +70,11 @@ const isPending = (value: unknown, accountId: string): value is Pending => {
 export function useHabitatPresets(
   accountId: string | null,
   backend: HabitatPresetBackend = productionBackend,
+  enabled = true,
 ) {
   const [data, setData] = useState<HabitatPresetsData | null>(null);
   const [dataAccountId, setDataAccountId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [supported, setSupported] = useState(true);
@@ -83,10 +84,13 @@ export function useHabitatPresets(
   const [recoveredActivation, setRecoveredActivation] =
     useState<HabitatSnapshot | null>(null);
   const account = useRef(accountId);
+  const enabledRef = useRef(enabled);
+  const prevEnabledRef = useRef(enabled);
   const generation = useRef(0);
   const busyRef = useRef(false);
   const startingRef = useRef(false);
   account.current = accountId;
+  enabledRef.current = enabled;
 
   const runPending = useCallback(async (pending: Pending, recovering = false) => {
     if (account.current !== pending.accountId || busyRef.current) return null;
@@ -174,15 +178,24 @@ export function useHabitatPresets(
     } catch {
       // Invalid receipts are discarded below.
     }
-    if (pending) await runPending(pending, true);
-    else if (raw) await AsyncStorage.removeItem(key(id));
+    let pendingFailed = false;
+    if (pending) {
+      const pendingResult = await runPending(pending, true);
+      pendingFailed = !pendingResult || !pendingResult.ok;
+    } else if (raw) await AsyncStorage.removeItem(key(id));
+    if (!enabledRef.current) {
+      if (run === generation.current && account.current === id) {
+        setLoading(false);
+      }
+      return;
+    }
     const result = await backend.fetch();
     if (run !== generation.current || account.current !== id) return;
     if (result.ok) {
       setData(result);
       setDataAccountId(id);
       setSupported(true);
-      setError(null);
+      if (!pendingFailed) setError(null);
     } else if (
       ["not_found", "unknown_function", "invalid_response"].includes(
         result.reason,
@@ -208,6 +221,13 @@ export function useHabitatPresets(
       generation.current++;
     };
   }, [refresh]);
+  useEffect(() => {
+    const wasEnabled = prevEnabledRef.current;
+    prevEnabledRef.current = enabled;
+    if (!wasEnabled && enabled && accountId) {
+      void refresh();
+    }
+  }, [accountId, enabled, refresh]);
 
   const persistAndRun = useCallback(async (pending: Pending) => {
     if (busyRef.current || startingRef.current) return null;

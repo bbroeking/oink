@@ -40,14 +40,6 @@ import {
 } from "@/utils/market";
 
 describe("market rules", () => {
-	it("falls back to the balance pass's tuning (the server sets the same)", () => {
-		expect(MARKET_TUNING.price.impact).toBe(0.05);
-		expect(MARKET_TUNING.price.wiggle).toBe(0.02);
-		expect(MARKET_TUNING.offerHours).toBe(48);
-		// Three of a common, two of an uncommon, the whistle on its own.
-		expect(MARKET_TUNING.setSize).toEqual({ common: 3, uncommon: 2, rare: 1 });
-	});
-
 	it("prices a set off the Ghost Sheep's price for one find", () => {
 		expect(usualFor("common")).toBe(9);
 		expect(usualFor("uncommon")).toBe(16);

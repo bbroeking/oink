@@ -660,6 +660,9 @@ export function PigStage({
 	const auraSlot = resolveSlot(worn.aura, pigAnimation, displayedPigFrame, rel, pigId);
 	const heldSlot = resolveSlot(worn.held, pigAnimation, displayedPigFrame, rel, pigId);
 	const riveOwnsEquipment = riveActive && riveReady;
+	React.useEffect(() => {
+		if (!riveActive) setRiveReady(false);
+	}, [riveActive]);
 	const rendererCallback = React.useRef(onRendererChange);
 	rendererCallback.current = onRendererChange;
 	React.useEffect(() => {

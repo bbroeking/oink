@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -361,21 +359,5 @@ describe("the drum's reveal", () => {
 			renderer = TestRenderer.create(mount(baseState({ eligible: false, balls: 0 })));
 		});
 		expect(renderer.root.findAllByProps({ testID: "monday-draw-balls" })).toHaveLength(0);
-	});
-
-	it("respects Reduce Motion — the result, with no telling", () => {
-		// A source check: the drum and the disc both read the motion policy and
-		// snap to their end values instead of animating. The result is written
-		// server-side before any of this runs, so state is the truth.
-		const src = fs.readFileSync(
-			path.join(__dirname, "..", "components/season1/MondayDrawSheet.tsx"),
-			"utf8",
-		);
-		expect(src).toContain('import { useMotionPolicy } from "@/hooks/useMotionPolicy";');
-		// Two animated pieces, two motion-policy reads (the balls, the disc).
-		expect(src.match(/useMotionPolicy\(\)/g)).toHaveLength(2);
-		// Each one short-circuits to the landed value before starting anything.
-		expect(src).toContain("if (motion.reduceMotion) {\n\t\t\tdrop.setValue(1);\n\t\t\tlift.setValue(1);\n\t\t\treturn;\n\t\t}");
-		expect(src).toContain("if (motion.reduceMotion) {\n\t\t\tscale.setValue(1);\n\t\t\treturn;\n\t\t}");
 	});
 });

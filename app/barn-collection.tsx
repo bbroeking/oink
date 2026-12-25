@@ -344,27 +344,31 @@ export function BarnCollection({
             reward.prestigeRank > wallowRank && !ownedIds.has(reward.id),
         )
       : prestigeRewards.find((reward) => !ownedIds.has(reward.id));
+  const wishlistIds = useMemo(
+    () => new Set(journal.wishlist),
+    [journal.wishlist],
+  );
+  const normalizedQuery = query.trim().toLocaleLowerCase();
   const items = useMemo(
     () =>
       h.data?.catalog
         .filter(
           (i) =>
-            (i.active || h.data?.owned.some((owned) => owned.id === i.id)) &&
+            (i.active || ownedIds.has(i.id)) &&
             (!position ||
               i.category === HABITAT_POSITION_META[position].category) &&
             (ownershipFilter === "all" ||
               (ownershipFilter === "owned" && ownedIds.has(i.id)) ||
               (ownershipFilter === "new" && journal.newItemIds.has(i.id)) ||
-              (ownershipFilter === "wishlist" &&
-                journal.wishlist.includes(i.id))) &&
+              (ownershipFilter === "wishlist" && wishlistIds.has(i.id))) &&
             (!collectionFilter ||
               (collectionFilter === "prestige"
                 ? i.prestigeRank !== undefined
                 : i.collectionId === collectionFilter)) &&
-            (!query.trim() ||
+            (!normalizedQuery ||
               `${i.name} ${i.description}`
                 .toLocaleLowerCase()
-                .includes(query.trim().toLocaleLowerCase())),
+                .includes(normalizedQuery)),
         )
         .sort((a, b) =>
           collectionFilter === "prestige"
@@ -378,15 +382,17 @@ export function BarnCollection({
       ownershipFilter,
       ownedIds,
       journal.newItemIds,
-      journal.wishlist,
-      query,
+      wishlistIds,
+      normalizedQuery,
     ],
   );
   const groupedItems = useMemo(() => {
     const groups = new Map<string, HabitatCatalogItem[]>();
     for (const item of items) {
       const key = item.collectionId ?? "classic";
-      groups.set(key, [...(groups.get(key) ?? []), item]);
+      const bucket = groups.get(key);
+      if (bucket) bucket.push(item);
+      else groups.set(key, [item]);
     }
     return groups;
   }, [items]);

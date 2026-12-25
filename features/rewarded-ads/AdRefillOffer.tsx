@@ -47,7 +47,12 @@ export function AdRefillOffer({
 
 	useEffect(() => {
 		let active = true;
-		if (homeBalance !== 0 && !sheetOpen) {
+		if (sheetOpen) {
+			return () => {
+				active = false;
+			};
+		}
+		if (homeBalance !== 0) {
 			setOffer({ kind: "hidden" });
 			return () => {
 				active = false;

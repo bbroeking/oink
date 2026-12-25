@@ -150,8 +150,26 @@ export function render(complete) {
 		"// swapped in for its frames by PigStage. Only complete pairs (idle, happy,",
 		"// surprise, face, face_sit, walk; four frames each) are listed; a pair",
 		"// missing here is not wearable on that pig in this binary.",
-		"export const COSTUME_FRAMES: Readonly<",
-		"\tRecord<string, Readonly<Record<string, Readonly<Record<string, number>>>>>",
+		"//",
+		"// Each (costume, pig) skin is loaded lazily via a memoized getter so cold",
+		"// boot does not synchronously register all 1,500+ costume PNGs when a player",
+		"// is not wearing them. COSTUME_IDLE_1 exposes just the single idle_1 frame",
+		"// per pair so catalog tiles never pull in the other 23 animation frames.",
+		"const _skinCache = new Map<string, Readonly<Record<string, number>>>();",
+		"function _lazySkin(",
+		"\tkey: string,",
+		"\tload: () => Readonly<Record<string, number>>,",
+		"): Readonly<Record<string, number>> {",
+		"\tlet skin = _skinCache.get(key);",
+		"\tif (!skin) {",
+		"\t\tskin = load();",
+		"\t\t_skinCache.set(key, skin);",
+		"\t}",
+		"\treturn skin;",
+		"}",
+		"",
+		"export const COSTUME_IDLE_1: Readonly<",
+		"\tRecord<string, Readonly<Record<string, () => number>>>",
 		"> = {",
 	];
 	for (const id of Object.keys(complete).sort()) {
@@ -160,10 +178,33 @@ export function render(complete) {
 		for (const pig of COSTUME_PIGS) {
 			const frames = pigs[pig];
 			if (!frames) continue;
-			lines.push(`\t\t${pig}: {`);
+			const idle1 = frames.find((f) => f.name === "idle_1");
+			if (!idle1) continue;
+			lines.push(
+				`\t\t${pig}: () => require("../assets/images/sprites/costumes/${pairDir(slug, pig)}/${idle1.file}"),`,
+			);
+		}
+		lines.push("\t},");
+	}
+	lines.push(
+		"};",
+		"",
+		"export const COSTUME_FRAMES: Readonly<",
+		"\tRecord<string, Readonly<Record<string, Readonly<Record<string, number>>>>>",
+		"> = {",
+	);
+	for (const id of Object.keys(complete).sort()) {
+		const { slug, pigs } = complete[id];
+		lines.push(`\t${id}: {`);
+		for (const pig of COSTUME_PIGS) {
+			const frames = pigs[pig];
+			if (!frames) continue;
+			lines.push(`\t\tget ${pig}() {`);
+			lines.push(`\t\t\treturn _lazySkin("${id}:${pig}", () => ({`);
 			for (const { name, file } of frames) {
-				lines.push(`\t\t\t${name}: require("../assets/images/sprites/costumes/${pairDir(slug, pig)}/${file}"),`);
+				lines.push(`\t\t\t\t${name}: require("../assets/images/sprites/costumes/${pairDir(slug, pig)}/${file}"),`);
 			}
+			lines.push("\t\t\t}));");
 			lines.push("\t\t},");
 		}
 		lines.push("\t},");

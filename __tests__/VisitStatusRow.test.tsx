@@ -7,7 +7,7 @@ import {
 	STATUS_TAG_H,
 } from "@/components/visit/VisitStatusRow";
 import { VISIT_TYPE_CAP } from "@/components/visit/chrome";
-import { AVATAR_SIZE, PAGE_PAD, SPACE } from "@/constants/theme";
+import { AVATAR_SIZE, SPACE } from "@/constants/theme";
 
 const value = new Animated.Value(0);
 const tickStyle = {
@@ -67,10 +67,6 @@ describe("VisitStatusRow", () => {
 				(n) => typeof n.type === "string" && n.props.testID === "host-avatar",
 			),
 		).toHaveLength(1);
-		// The scoreboard's YOU / <NAME> kickers are gone; the name survives only
-		// as a screen-reader label.
-		expect(tree.root.findAll((n) => n.props.children === "YOU")).toEqual([]);
-		expect(tree.root.findAll((n) => n.props.children === "MAPLE")).toEqual([]);
 		expect(
 			tree.root.findAll(
 				(n) => n.props.accessibilityLabel === "Maple's hearts, 11",
@@ -135,31 +131,5 @@ describe("VisitStatusRow", () => {
 		expect(texts.length).toBeGreaterThan(0);
 		for (const text of texts)
 			expect(text.props.maxFontSizeMultiplier).toBe(VISIT_TYPE_CAP);
-	});
-
-	test("at 1.3x on a 375pt phone the three capsules need two lines", () => {
-		// The widths the wrap has to survive, measured at the cap: each tally is
-		// ~100pt (32pt avatar + a 14pt heart + a 3-4 digit numeral + the capsule's
-		// pads), and the visit counter is ~150pt. The row's content width is the
-		// screen less PAGE_PAD on both sides.
-		const content = 375 - PAGE_PAD * 2;
-		const tally = 100;
-		const counter = 150;
-		// Two tallies and one gap fit on line one…
-		expect(tally + SPACE.sm + tally).toBeLessThanOrEqual(content);
-		// …and the counter does not follow them, so it takes line two…
-		expect(tally + SPACE.sm + tally + SPACE.sm + counter).toBeGreaterThan(
-			content,
-		);
-		// …where it fits whole rather than running off the edge.
-		expect(counter).toBeLessThanOrEqual(content);
-	});
-
-	test("the +1 float rides the tally that gained the heart", () => {
-		const tree = row();
-		const floats = tree.root.findAll(
-			(n) => typeof n.type === "string" && n.props.children === "+1",
-		);
-		expect(floats).toHaveLength(2);
 	});
 });

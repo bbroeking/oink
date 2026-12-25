@@ -979,25 +979,6 @@ def write_manifest(files: list[Path]) -> None:
     (ROOT / "constants" / "pigFrames.generated.ts").write_text("\n".join(lines))
 
 
-def make_contact_sheet() -> None:
-    pigs = list(COATS)
-    frames = ["idle_1.png", "happy_2.png", "walk_3.png", "surprise_2.png"]
-    cell = 220
-    sheet = Image.new("RGB", (cell * len(pigs), cell * len(frames) + 46), "#F6EFE4")
-    draw = ImageDraw.Draw(sheet)
-    font = ImageFont.load_default(size=18)
-    for col, pig in enumerate(pigs):
-        draw.text((col * cell + 12, 12), pig.title(), fill="#33231F", font=font)
-        for row, frame in enumerate(frames):
-            image = Image.open(SPRITES / pig / frame).convert("RGBA")
-            image.thumbnail((cell - 24, cell - 24), Image.Resampling.LANCZOS)
-            x = col * cell + (cell - image.width) // 2
-            y = 46 + row * cell + (cell - image.height) // 2
-            sheet.paste(image, (x, y), image)
-    CONTACT_SHEET.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(CONTACT_SHEET, optimize=True)
-
-
 def main() -> None:
     rosie_root = SPRITES / "rosie"
     files = sorted(rosie_root.rglob("*.png"))

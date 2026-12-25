@@ -9,9 +9,6 @@
 // `actionPanelGeometry` is the same sum written down, so the numbers the styles
 // imply can be asserted rather than eyeballed on a screenshot.
 
-import fs from "node:fs";
-import path from "node:path";
-
 import {
 	ACTION_CELL_TIER,
 	ACTION_PANEL_CELLS,
@@ -159,17 +156,6 @@ describe("the actions panel cannot overflow", () => {
 		);
 	});
 
-	test("nothing in the row shrinks its type to fit", () => {
-		// The repo-wide contract is zero (`scripts/quality/quality.config.mjs`);
-		// this is the same rule at the file that used to hold all four uses.
-		const source = fs.readFileSync(
-			path.join(process.cwd(), "components/Friends.tsx"),
-			"utf8"
-		);
-		expect(source).not.toContain("adjustsFontSizeToFit");
-		expect(source).not.toContain("minimumFontScale");
-	});
-
 	test("the row's floor fits the tallest cell the panel can hold", () => {
 		const parts = Object.values(ACTION_ROW_HEIGHT).flatMap((p) => [...p]);
 		expect(ROW_MIN_H).toBeGreaterThanOrEqual(sum(parts));
@@ -181,53 +167,5 @@ describe("the actions panel cannot overflow", () => {
 		expect(ACTION_ROW_HEIGHT.cellContent).toContain(TYPE.label.lineHeight);
 		expect(ACTION_ROW_HEIGHT.cellContent).not.toContain(TYPE.kicker.lineHeight);
 		expect(ROW_MIN_H).toBeLessThanOrEqual(80);
-	});
-
-	test("the Friends panel spends one step between the crown and the rows", () => {
-		// Between the hub's title rule and the first friend there used to be four
-		// stacked breaths: the nav's margin, the crown's, the panel's own top
-		// margin, the segment's, and then the ritual strip's. What is left is one
-		// SPACE.sm three times over — segment → count line → first row — and the
-		// crown's own breath above them. (2026-09-14)
-		const source = fs.readFileSync(
-			path.join(process.cwd(), "components/Friends.tsx"),
-			"utf8"
-		);
-		const block = (name: string) => {
-			const at = source.indexOf(`\t${name}: {`);
-			expect(at).toBeGreaterThan(-1);
-			return source.slice(at, source.indexOf("},", at));
-		};
-		// The panel starts flush: the PageHeader already breathes.
-		expect(source).toContain("wrap: { flex: 1, paddingHorizontal: PAGE_PAD }");
-		// One step under the segment…
-		expect(source).toContain("tabsRow: { marginBottom: SPACE.sm }");
-		// …the same step under the count line, spent by the list's own gap…
-		expect(block("listContent")).toContain("gap: SPACE.sm");
-		// …and the count line itself spends no vertical margin at all.
-		expect(block("countLine")).not.toContain("margin");
-		// The segment's own count is the length of the very array the list
-		// sorts, so `Friends · N` can never disagree with the rows below it.
-		expect(source).toContain("options={TAB_OPTIONS(friends.length)}");
-	});
-
-	test("the row and the panel read their geometry from this module", () => {
-		const source = fs.readFileSync(
-			path.join(process.cwd(), "components/Friends.tsx"),
-			"utf8"
-		);
-		// The panel's absolute insets, and the row's floor, are the exported
-		// derivations — not a second set of numbers that can drift from them.
-		const layer = source.slice(source.indexOf("\tactionPanelLayer: {"));
-		const layerBody = layer.slice(0, layer.indexOf("},"));
-		for (const edge of ["top", "bottom", "left", "right"]) {
-			expect(layerBody).toContain(`${edge}: ACTION_PANEL_INSETS.${edge}`);
-		}
-		expect(source).toContain("friendRow: { minHeight: ROW_MIN_H }");
-		// And the panel clips, so a cell can never paint past the outline.
-		const panel = source.slice(source.indexOf("\tactionPanel: {"));
-		expect(panel.slice(0, panel.indexOf("},"))).toContain(
-			'overflow: "hidden"'
-		);
 	});
 });

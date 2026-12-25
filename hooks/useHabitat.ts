@@ -604,12 +604,16 @@ export function useHabitat(
     },
     [accountId, data, acceptData, backend],
   );
+  const catalogById = useMemo(
+    () => new Map((data?.catalog ?? []).map((item) => [item.id, item])),
+    [data?.catalog],
+  );
   const preview = useMemo(
     () =>
       data && draft
-        ? draftSnapshot(draft, data.snapshot, data.catalog)
+        ? draftSnapshot(draft, data.snapshot, data.catalog, catalogById)
         : (data?.snapshot ?? null),
-    [data, draft],
+    [data, draft, catalogById],
   );
   return {
     data,

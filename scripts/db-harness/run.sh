@@ -200,12 +200,46 @@ CHAIN=(
 	scripts/db-harness/00h_tickle_breakdown_prep.sql
 )
 
+if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+	echo "ERROR: Docker daemon is not reachable. Start Colima first:" >&2
+	echo "  colima start" >&2
+	exit 1
+fi
+
 NAME="pgharness_$$"
 docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD=postgres postgres:15-alpine >/dev/null
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
-# The alpine image restarts once during init — wait for the FINAL server.
-until docker logs "$NAME" 2>&1 | grep -q "init process complete"; do :; done
-until docker exec "$NAME" pg_isready -U postgres >/dev/null 2>&1; do :; done
+# The alpine image restarts once during init — wait (bounded) for the FINAL server.
+ready=0
+for _ in $(seq 1 120); do
+	if docker logs "$NAME" 2>&1 | grep -q "init process complete"; then
+		ready=1
+		break
+	fi
+	if ! docker ps -q --filter "name=^/${NAME}$" | grep -q .; then
+		echo "ERROR: postgres container exited during init:" >&2
+		docker logs "$NAME" 2>&1 | tail -25 >&2 || true
+		exit 1
+	fi
+	sleep 0.25
+done
+if [ "$ready" -ne 1 ]; then
+	echo "ERROR: timed out waiting for postgres init inside container $NAME" >&2
+	docker logs "$NAME" 2>&1 | tail -25 >&2 || true
+	exit 1
+fi
+pg_ready=0
+for _ in $(seq 1 60); do
+	if docker exec "$NAME" pg_isready -U postgres >/dev/null 2>&1; then
+		pg_ready=1
+		break
+	fi
+	sleep 0.25
+done
+if [ "$pg_ready" -ne 1 ]; then
+	echo "ERROR: timed out waiting for pg_isready inside container $NAME" >&2
+	exit 1
+fi
 
 # The commuter schedule intentionally replaces the legacy uniform clock. Apply
 # it only after historical clock smokes pin their own migrations, then exercise

@@ -66,12 +66,17 @@ function applyPending(
   journal: HabitatJournal,
   pending: Pending,
 ): HabitatJournal {
+  if (pending.presented.length === 0 && pending.seen.length === 0) {
+    return journal;
+  }
+  const presentedSet = new Set(pending.presented);
+  const seenSet = new Set(pending.seen);
   return {
     ...journal,
     acquisitions: journal.acquisitions.map((entry) => ({
       ...entry,
-      presented: entry.presented || pending.presented.includes(entry.id),
-      seen: entry.seen || pending.seen.includes(entry.id),
+      presented: entry.presented || presentedSet.has(entry.id),
+      seen: entry.seen || seenSet.has(entry.id),
     })),
   };
 }

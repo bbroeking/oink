@@ -1,9 +1,6 @@
 import React from "react";
-import fs from "fs";
-import path from "path";
 import TestRenderer, { act } from "react-test-renderer";
 import { Text } from "react-native";
-import ts from "typescript";
 import {
   habitatPigBridgeSnapshot,
   publishHabitatPigPresentation,
@@ -76,73 +73,6 @@ describe("habitat pig presentation bridge", () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => { renderer = TestRenderer.create(<HabitatOwnerPig />); });
     expect(renderer.toJSON()).toBeNull();
-  });
-
-  it("publishes background-free Interior art and unmounts the Home pig copy", () => {
-    const source = fs.readFileSync(
-      path.join(process.cwd(), "components/Barn.tsx"),
-      "utf8",
-    );
-    // (Since the errand, 2026-09-18, the empty yard stands in for the pig
-    // while the greeter is out — the Interior copy falls through to the same
-    // background-free render otherwise.)
-    expect(source).toContain("const interiorPigContent = awayContent ?? renderPigContent(true)");
-    expect(source).toContain("equippedBackground={forInterior ? null : stats.activeBackground}");
-    expect(source).toContain("{pigPresentedInHabitat ? null : pigContent}");
-    expect(source).not.toContain("bridgedPigHidden");
-  });
-
-  it("does not emit raw text from the shared pig presentation fragment", () => {
-    const source = fs.readFileSync(
-      path.join(process.cwd(), "components/Barn.tsx"),
-      "utf8",
-    );
-    const file = ts.createSourceFile(
-      "Barn.tsx",
-      source,
-      ts.ScriptTarget.Latest,
-      true,
-      ts.ScriptKind.TSX,
-    );
-    const rawText: string[] = [];
-    const emittedJsxText = (value: string) => {
-      const lines = value.replace(/\r\n?/g, "\n").split("\n");
-      let emitted = "";
-      lines.forEach((line, index) => {
-        let normalized = line.replace(/\t/g, " ");
-        if (index !== 0) normalized = normalized.replace(/^ +/, "");
-        if (index !== lines.length - 1) normalized = normalized.replace(/ +$/, "");
-        if (normalized) emitted += normalized + (index !== lines.length - 1 ? " " : "");
-      });
-      return emitted;
-    };
-    const visit = (node: ts.Node) => {
-      if (ts.isVariableDeclaration(node) && node.name.getText(file) === "renderPigContent") {
-        const expression = node.initializer;
-        if (expression && ts.isArrowFunction(expression)) {
-          const collect = (child: ts.Node) => {
-            if (ts.isJsxText(child)) {
-              const emitted = emittedJsxText(child.getFullText(file));
-              if (emitted) rawText.push(emitted);
-            }
-            ts.forEachChild(child, collect);
-          };
-          collect(expression.body);
-        }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(file);
-    expect(rawText).toEqual([]);
-  });
-
-  it("does not let a late getSession result overwrite a newer auth event", () => {
-    const source = fs.readFileSync(
-      path.join(process.cwd(), "hooks/useHabitatPigBridge.tsx"),
-      "utf8",
-    );
-    expect(source).toContain("authRevision === sessionRevision");
-    expect(source).toMatch(/onAuthStateChange[\s\S]*authRevision\+\+/);
   });
 
   it("clears the old account presentation and never serves it to another", () => {

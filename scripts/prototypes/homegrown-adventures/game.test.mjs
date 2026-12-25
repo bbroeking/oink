@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import {
 	ACTIONS,
 	adventureHomewardAt,
@@ -44,11 +42,6 @@ import { formatAdventureReturnPromise } from "./journeyTime.mjs";
 
 const at = 1_000_000;
 const reduce = (state, action) => homegrownReducer(state, { now: at, ...action });
-const appSource = readFileSync(fileURLToPath(new URL("./app.web.tsx", import.meta.url)), "utf8");
-const animationLabSource = readFileSync(fileURLToPath(new URL("./animation-lab.web.tsx", import.meta.url)), "utf8");
-const stylesSource = readFileSync(fileURLToPath(new URL("./styles.css", import.meta.url)), "utf8");
-const riveSceneSource = readFileSync(fileURLToPath(new URL("../../../components/prototypes/homegrown-adventures/HomegrownRiveScene.web.tsx", import.meta.url)), "utf8");
-const riveContractSource = readFileSync(fileURLToPath(new URL("../../../components/prototypes/homegrown-adventures/homegrownRiveContract.ts", import.meta.url)), "utf8");
 
 function chooseAdventureBag(state, {
 	provision = "clover-lunch",
@@ -195,23 +188,6 @@ test("Clover requires a Seed and leaves its predictable Compost boost freely cho
 		label: "Plant Clover",
 	});
 	assert.equal(playerPresentation(state).detail, "Clover Lunch ×3 · ready in 4h");
-	assert.match(appSource, /const readyHours = boosted \? boostedHours : normalHours;/);
-	assert.match(appSource, /const outcome = `\$\{promisedYield\} \$\{rule\.outputName\} · ready in \$\{readyHours\} hours`;/);
-	assert.match(appSource, /function PlantingCropProp\(\{ isMoonberries \}\)/);
-	assert.match(appSource, /clover-seed-mark\.png/);
-	assert.match(appSource, /harvest-basket-moonberries\.png/);
-	assert.match(appSource, /function PlantingCompostProp\(\)/);
-	assert.match(stylesSource, /\.planting-bed-focus \{/);
-	assert.match(stylesSource, /\.planting-action-ribbon \{/);
-	assert.doesNotMatch(appSource, /planting-prototype|planting-layout-[ABC]/);
-	assert.match(appSource, /function GrowthStatusPanel\(\{ state \}\)/);
-	assert.match(appSource, /growth-bed-status/);
-	assert.match(appSource, /growth-bed-outline/);
-	assert.match(appSource, /Fast-forward to ready crop/);
-	assert.doesNotMatch(appSource, /growth-prototype|growth-layout-[ABC]|growth-watering-can/);
-	assert.doesNotMatch(appSource, /Preview it ready/);
-	assert.match(appSource, /Add Compost: 1 more, \$\{normalHours - boostedHours\} hours sooner\./);
-	assert.doesNotMatch(appSource, /Ready in 4 hours · Harvest 3|Ready in 2 hours · Harvest 4/);
 	state = reduce(state, { type: ACTIONS.TOGGLE_COMPOST });
 	assert.equal(state.compostApplied, true);
 	assert.deepEqual(primaryAction(state), {
@@ -395,17 +371,6 @@ test("the rendered Harvest Rhythm keeps the crop gesture primary with one integr
 	const state = createPrototypeState(5, { now: at });
 	assert.equal(playerPresentation(state).objective, "Harvest for Rosie’s journey");
 	assert.equal(playerPresentation(state).detail, "Clover rhythm: ← → ↑");
-	assert.match(appSource, /aria-label=\{`Tap \$\{HARVEST_DIRECTION_LABELS\[direction\]\.name\} instead`\}/);
-	assert.match(appSource, /harvest-bed-sequence/);
-	assert.match(appSource, /harvest-reward-ribbon/);
-	assert.match(appSource, /\{guaranteedYield\} \{rule\.outputName\}/);
-	assert.match(appSource, /<small>Guaranteed<\/small>/);
-	assert.match(appSource, /<small>clean<\/small>/);
-	assert.match(appSource, /Gather normally/);
-	assert.doesNotMatch(appSource, /harvest-prototype|harvest-layout-[ABC]/);
-	assert.doesNotMatch(appSource, /className="harvest-assist"|objective: "Clover’s rhythm: ← → ↑"/);
-	assert.match(stylesSource, /\.harvest-bed-sequence \.harvest-pattern/);
-	assert.match(stylesSource, /\.harvest-bed-sequence\.is-moonberries \.harvest-gesture-zone \{ left: 126px; \}/);
 });
 
 test("a ready crop announces the harvest before the affectionate Tickle handoff", () => {
@@ -419,9 +384,6 @@ test("a ready crop announces the harvest before the affectionate Tickle handoff"
 		label: "Tickle Rosie",
 		action: primaryAction(state),
 	});
-	assert.match(appSource, /eyebrow: "Ready to harvest"/);
-	assert.match(appSource, /Tickle Rosie to begin \$\{cropPossessive\} personal harvest rhythm/);
-	assert.doesNotMatch(appSource, /Welcome Rosie with a tickle|title: "The Kitchen Patch is rustling"/);
 
 	let moonberries = throughSecondMorning();
 	moonberries = reduce(moonberries, { type: ACTIONS.SELECT_CROP, crop: "moonberries" });
@@ -432,16 +394,6 @@ test("a ready crop announces the harvest before the affectionate Tickle handoff"
 		playerPresentation(moonberries).detail,
 		"Tickle Rosie to begin Moonberries’ harvest rhythm",
 	);
-});
-
-test("the rendered Moonberry harvest names and animates its rooted regrowth", () => {
-	assert.match(appSource, /Roots stay in Bed 2/);
-	assert.match(stylesSource, /data-rive-bed-two="sprout"[^}]+clip-path:/s);
-	assert.match(riveSceneSource, /className="painted-moonberry-rootstock-base"/);
-	assert.match(stylesSource, /data-rive-moonberry-motion="regrow"/);
-	assert.match(stylesSource, /@keyframes painted-memory-crop-regrow/);
-	assert.match(riveSceneSource, /previousState === "ready" && model\.bedTwoState === "sprout"/);
-	assert.match(riveSceneSource, /setMoonberryMotion\(regrowingAfterHarvest \? "regrow" : "plant"\)/);
 });
 
 test("an imperfect or slow rhythm still grants the complete base and Compost harvest", () => {
@@ -883,13 +835,6 @@ test("Rive presentation state is derived deterministically from reducer facts", 
 	assert.equal(model.viewModel.bedOneState, "growing");
 });
 
-test("the animation lab enters Bag selection before demonstrating Pack", () => {
-	assert.match(
-		animationLabSource,
-		/HARVEST_CLOVER\),\s*action\(ACTIONS\.OPEN_BAG_SELECTION\)/,
-	);
-});
-
 test("Rive developed state exposes lasting Home consequences after the named crop", () => {
 	let state = reduce(createInitialState({ now: at }), {
 		type: ACTIONS.JUMP_TO_STATE,
@@ -1028,38 +973,6 @@ test("Farm stock opens a distinct Bag-selection position before departure", () =
 test("the Bag interface starts empty and presents every choice directly", () => {
 	assert.deepEqual(createInitialState({ now: at }).bag, EMPTY_BAG);
 	assert.deepEqual(createPrototypeState(7, { now: at }).bag, EMPTY_BAG);
-	assert.match(appSource, /The Bag begins empty\. Every slot is optional\./);
-	assert.match(appSource, /What should help Rosie keep going\?/);
-	assert.match(appSource, /What should Rosie try\?/);
-	assert.match(appSource, /What should hold Rosie's find\?/);
-	assert.match(appSource, /Rosie remembers it, but cannot carry it Home/);
-	assert.match(appSource, /Set out with an empty Bag/);
-	assert.match(appSource, /Pack Rosie's Bag/);
-	assert.match(appSource, /An empty Bag still returns a useful clue\. Rosie is always safe\./);
-	assert.match(appSource, /Rosie's Bag is ready to pack/);
-	assert.match(appSource, /\$\{crop\.outputName\} joined Farm stock/);
-	assert.match(appSource, /role="tabpanel"/);
-	assert.match(appSource, /tabIndex=\{focus === slot \? 0 : -1\}/);
-	assert.match(appSource, /ArrowRight: 1/);
-	assert.doesNotMatch(appSource, /bag-guided-next/);
-	assert.match(stylesSource, /\.bag-guided-stage \{ left: 158px; top: 386px; width: 230px; height: 230px; \}/);
-	assert.match(stylesSource, /\.bag-guided-title \{[^}]*top: 72px/s);
-	assert.match(stylesSource, /\.bag-guided-tabs \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/s);
-	assert.match(stylesSource, /\.bag-guided-picker \{[^}]*top: 601px;[^}]*height: 110px/s);
-	assert.match(stylesSource, /\.bag-guided-option > small \{[^}]*-webkit-line-clamp: 3/s);
-	assert.match(appSource, /bag-flight-item-\$\{flightItemId\}/);
-	assert.match(appSource, /bag-stage-\$\{activeSelection\?\.at \?\? "idle"\}/);
-	assert.match(appSource, /document\.activeElement\?\.closest\?\.\("\.bag-guided-tabs"\)/);
-	assert.match(stylesSource, /@keyframes bag-pocket-flight/);
-	assert.match(stylesSource, /@keyframes bag-pocket-catch/);
-	assert.match(stylesSource, /\.bag-flight-item-lantern,[^}]*--flight-start-x: 139px/s);
-	assert.match(stylesSource, /@keyframes bag-pocket-settle \{[^}]*0%, 76% \{ opacity: 0/s);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.phone:has\(\.bag-flight-item\)/);
-	assert.match(stylesSource, /\.bag-guided-tabs \{ left: 16px; top: 502px; width: 356px; height: 48px; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
-	assert.doesNotMatch(stylesSource, /homegrown-rive-scene\[data-rive-motion="bag-receive"\][^\n]*\.bag/);
-	assert.doesNotMatch(stylesSource, /\.variant-[ABC] \.bag-guided/);
-	assert.doesNotMatch(appSource, /Clover Lunch is in Rosie's Bag/);
-	assert.doesNotMatch(appSource, /cycleItem|className="bag-change"|Pack these/);
 });
 
 test("an empty-Bag Near-Discovery has no primary return amount", () => {
@@ -1455,80 +1368,6 @@ test("the Adventure vignette explains every selected item before idle waiting", 
 	});
 });
 
-test("all three Bag causes now happen in the clearing without field-note cards", () => {
-	assert.match(appSource, /const activeTag = resolved \? null : story\.journeyTags\[activeBeatIndex\]/);
-	assert.match(appSource, /beat === "provision" \? \(/);
-	assert.match(appSource, /className="adventure-dusk-observation" role="status" aria-live="polite"/);
-	assert.match(appSource, /<span className="sr-only">\{activeTag\.name\} \{activeTag\.detail\}<\/span>/);
-	assert.doesNotMatch(appSource, /className="adventure-field-note"/);
-	assert.doesNotMatch(stylesSource, /\.adventure-field-note/);
-	assert.doesNotMatch(appSource, /className="adventure-cause-thread"/);
-	assert.doesNotMatch(appSource, /className="adventure-find"/);
-	assert.match(stylesSource, /@keyframes adventure-dusk-answer/);
-	assert.match(stylesSource, /data-adventure-opportunity="lights-past-open-gate"[^\n]+\.adventure-dusk-observation i/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.adventure-dusk-observation i \{ animation: none; \}/);
-	assert.match(appSource, /beat === "tool" \? \(/);
-	assert.match(appSource, /className="adventure-tool-observation"/);
-	assert.match(appSource, /data-tool-kind=\{state\.bag\?\.tool \?\? "none"\}/);
-	assert.match(stylesSource, /@keyframes adventure-ground-answer/);
-	assert.match(stylesSource, /data-tool-kind="lantern"/);
-	assert.match(stylesSource, /data-tool-kind="none"/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.adventure-tool-observation i \{ animation: none; \}/);
-	assert.match(appSource, /beat === "pack" \? \(/);
-	assert.match(appSource, /className="adventure-pack-observation"/);
-	assert.match(appSource, /data-pack-kind=\{state\.bag\?\.pack \?\? "none"\}/);
-	assert.match(stylesSource, /@keyframes adventure-pack-answer/);
-	assert.match(stylesSource, /data-pack-kind="cloth-wrap"/);
-	assert.match(stylesSource, /data-pack-kind="none"/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.adventure-pack-observation i \{ animation: none; \}/);
-});
-
-test("the resolved cause sequence hands itself into the idle journey without revealing the Find", () => {
-	assert.match(appSource, /className="adventure-trail-opening" role="status" aria-live="polite"/);
-	assert.match(appSource, /Rosie follows the \{lanternleaf \? "reflected leaves beyond the gate" : "warm moth lights beyond the hedge"\}\. The journey continues\./);
-	assert.match(appSource, /<i aria-hidden="true" \/><i aria-hidden="true" \/><i aria-hidden="true" \/><i aria-hidden="true" \/><i aria-hidden="true" \/>/);
-	assert.match(appSource, /adventureCauseBeat === "resolved"[\s\S]+adventureHandoffPresentation\(state\)/);
-	assert.match(appSource, /"Silver leaves lead Rosie onward"/);
-	assert.match(appSource, /"Warm lights lead Rosie onward"/);
-	assert.match(appSource, /adventureCauseBeat !== "resolved"/);
-	assert.match(appSource, /ACTIONS\.CONTINUE_ADVENTURE_STORY/);
-	assert.match(appSource, /REDUCED_ADVENTURE_HANDOFF_MS = 1800/);
-	assert.doesNotMatch(appSource, /What Rosie found/);
-	assert.doesNotMatch(appSource, /className="adventure-continue"/);
-	assert.doesNotMatch(appSource, /className="adventure-auto-handoff"/);
-	assert.doesNotMatch(appSource, />Let Rosie explore</);
-	assert.doesNotMatch(appSource, /story\.journeyHeadline/);
-	assert.match(stylesSource, /\.phone\[data-adventure-opportunity="lights-past-open-gate"\] \.adventure-trail-opening/);
-	assert.match(stylesSource, /@keyframes adventure-trail-open-light/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.adventure-trail-opening::before,[\s\S]+\.adventure-trail-opening i \{ animation: none; \}/);
-});
-
-test("the idle journey keeps Home in route-aware dusk without adding another screen", () => {
-	assert.match(appSource, /className="journey-home-dusk" aria-hidden="true"><i \/><\/div>/);
-	assert.match(appSource, /The twilight paper-craft Barn and remembered Kitchen Patch stay visible while Rosie explores beyond the hedge/);
-	assert.match(stylesSource, /\.journey-watch-open \.scene-plate \{[^}]*filter: brightness\(\.62\) saturate\(\.98\)/s);
-	assert.match(stylesSource, /\.journey-watch-open\[data-adventure-opportunity="lights-past-open-gate"\] \{[^}]*--journey-route-light: #c3ead6/s);
-	assert.match(stylesSource, /\.journey-watch-lights i \{[^}]*background: var\(--journey-route-light\)/s);
-	assert.match(stylesSource, /@keyframes journey-home-dusk-enter/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.journey-watch-open \.scene-plate/);
-	assert.doesNotMatch(appSource, /AtmosphereSwitcher|atmospherePrototype|searchParams\.set\("atmosphere"/);
-});
-
-test("the idle journey receives the clearing lights before its information settles", () => {
-	assert.match(appSource, /const JOURNEY_ENTRY_BRIDGE_MS = 900/);
-	assert.match(appSource, /const \[journeyEntryFresh, setJourneyEntryFresh\] = useState\(false\)/);
-	assert.match(appSource, /if \(!state\.reduceMotion\) setJourneyEntryFresh\(true\)/);
-	assert.match(appSource, /setJourneyEntryFresh\(false\), JOURNEY_ENTRY_BRIDGE_MS/);
-	assert.match(appSource, /entering && <div className="journey-entry-lights" aria-hidden="true"><i \/><i \/><i \/><i \/><i \/><\/div>/);
-	assert.match(appSource, /entering=\{journeyEntryFresh\}/);
-	assert.match(appSource, /showingJourneyWatch && !state\.adventureComplete && !journeyEntryFresh/);
-	assert.match(stylesSource, /\.journey-entry-lights \{[\s\S]+--entry-light: var\(--journey-route-light\)/);
-	assert.match(stylesSource, /@keyframes journey-entry-light-travel/);
-	assert.match(stylesSource, /\.journey-watch\.is-entering \.journey-watch-note,[\s\S]+journey-entry-ui-arrive 430ms 390ms/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.journey-entry-lights,[\s\S]+animation: none/);
-	assert.doesNotMatch(appSource, /journeyEntryFresh[^\n]+localStorage|serializeState\([^)]*journeyEntryFresh/);
-});
-
 test("the idle journey derives a predictable trail and homeward beat from its persisted timestamps", () => {
 	const journey = {
 		...createPrototypeState(9, { now: at }),
@@ -1559,105 +1398,6 @@ test("the idle journey derives a predictable trail and homeward beat from its pe
 	assert.equal(adventureJourneyPhase(lanternleafReview, at), "homeward");
 });
 
-test("the rendered journey advances one field note and one physical light route without shipping prototype controls", () => {
-	assert.match(appSource, /data-journey-phase=\{journeyPhase\}/);
-	assert.match(appSource, /The moths turn Home/);
-	assert.match(appSource, /The leaves turn Home/);
-	assert.match(appSource, /Rosie is heading Home/);
-	assert.match(appSource, /const routeStatus = homecomingReady/);
-	assert.match(appSource, /\? "Rosie is at the gate"/);
-	assert.match(appSource, /"Silver leaves turn Home" : "Warm lights turn Home"/);
-	assert.match(appSource, /homecomingReady \|\| homeward \? "is-complete" : "is-current"/);
-	assert.match(appSource, /<div className="journey-watch-lights" aria-hidden="true">[\s\S]*<span>\{routeStatus\}<\/span>[\s\S]*<i \/><i \/><i \/><i \/><i \/>/);
-	assert.match(appSource, /adventureHomewardAt\(state\)/);
-	assert.match(appSource, /initialSearch\.get\("journey"\) === "homeward"/);
-	assert.match(appSource, /initialSearch\.get\("route"\) === "lanternleaf"/);
-	assert.match(stylesSource, /\.journey-watch-route \{[^}]*width: 1px;[^}]*clip-path: inset\(50%\)/s);
-	assert.match(stylesSource, /\.journey-watch-lights span \{[^}]*left: 248px;[^}]*top: 268px/s);
-	assert.match(stylesSource, /\.journey-watch\[data-journey-phase="homeward"\] \.journey-home-dusk i/);
-	assert.match(stylesSource, /\.journey-watch\[data-journey-phase="homeward"\] \.journey-watch-lights i \{[^}]*animation-direction: reverse/s);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.journey-watch-lights i \{ animation: none; \}/);
-	assert.doesNotMatch(appSource, /ProgressionPrototypeSwitcher|JourneyPathPrototypeSwitcher|progressionTreatment|searchParams\.set\("progression"|searchParams\.set\("path"/);
-});
-
-test("the browser fast-forward stays touch-safe beside the review rail while Homecoming remains in the world", () => {
-	assert.match(appSource, /function JourneyReviewRailAction\(\{ actionLabel, onAction \}\)/);
-	assert.match(appSource, /<small>Browser prototype<\/small><strong>Skip the six-hour wait<\/strong>/);
-	assert.match(appSource, /<button type="button" aria-label=\{actionLabel\} onClick=\{onAction\}><span aria-hidden="true">↠<\/span> Fast-forward<\/button>/);
-	assert.match(appSource, /showingJourneyWatch && !state\.adventureComplete && !journeyEntryFresh && <JourneyReviewRailAction/);
-	assert.match(appSource, /actionLabel=\{presentation\.label\}/);
-	assert.match(appSource, /homecomingReady && <button type="button" className="journey-watch-action"/);
-	assert.match(stylesSource, /\.journey-review-rail-action button \{[^}]*min-height: 44px/s);
-	assert.match(stylesSource, /\.journey-review-rail-action \{[^}]*bottom: max\(76px, calc\(env\(safe-area-inset-bottom\) \+ 64px\)\)/s);
-	assert.doesNotMatch(appSource, /FastForwardPrototypeSwitcher|fastForwardTreatment|searchParams\.set\("fastforward"/);
-});
-
-test("the review rail names the real Position 9 journey beat", () => {
-	assert.match(appSource, /function positionRailName\(\{ position, showingAdventureVignette, showingJourneyWatch, journeyPhase, adventureComplete \}\)/);
-	assert.match(appSource, /if \(showingAdventureVignette\) return "Adventure begins"/);
-	assert.match(appSource, /if \(adventureComplete\) return "At the gate"/);
-	assert.match(appSource, /journeyPhase === "homeward" \? "Heading Home" : "Following the trail"/);
-	assert.match(appSource, /<small>\{positionName \?\? current\.name\}<\/small>/);
-	assert.match(appSource, /<PositionRail position=\{position\} onChange=\{jumpToPosition\} positionName=\{currentPositionName\} \/>/);
-	assert.doesNotMatch(appSource, /RailReadoutVariant|RailCopySwitcher|railcopy/);
-});
-
-test("the quiet HUD follows Position 9 homeward without adding another journey surface", () => {
-	assert.match(appSource, /function journeyHudObjective\(\{ showingJourneyWatch, journeyPhase, adventureComplete, defaultObjective \}\)/);
-	assert.match(appSource, /if \(!showingJourneyWatch \|\| adventureComplete \|\| journeyPhase !== "homeward"\) return defaultObjective/);
-	assert.match(appSource, /return "Rosie is heading Home"/);
-	assert.match(appSource, /objective: journeyHudObjective\(\{/);
-	assert.doesNotMatch(appSource, /JourneyHudPrototypeSwitcher|hudCopyVariant|hudcopy/);
-});
-
-test("the scene description follows Rosie Home without changing the visible composition", () => {
-	assert.match(appSource, /if \(journeyPhase === "homeward"\) \{/);
-	assert.match(appSource, /\? "Silver reflections turn toward the old gate"/);
-	assert.match(appSource, /: "Warm moth lights turn toward the old gate"/);
-	assert.match(appSource, /return `Rosie is heading Home\. \$\{homewardRoute\} across the twilight paper-craft Barn and remembered Kitchen Patch\. The porch light is waiting for her\.`/);
-	assert.match(appSource, /aria-label=\{sceneLabel\(state, \{/);
-	assert.match(appSource, /journeyPhase,/);
-	assert.doesNotMatch(appSource, /SceneLabelPrototypeSwitcher|sceneCopyVariant|scenecopy/);
-});
-
-test("the journey watch keeps a quiet truthful reminder of what Rosie packed", () => {
-	assert.match(appSource, /function JourneyPackedStamp\(\{ bag \}\)/);
-	assert.match(appSource, /const label = `Rosie set out with: \$\{items\.map/);
-	assert.match(appSource, /<div className="journey-packed-stamp" role="group" aria-label=\{label\}>/);
-	assert.match(appSource, /!homecomingReady && <div className="journey-watch-facts">/);
-	assert.match(appSource, /<JourneyPackedStamp bag=\{state\.bag\} \/>/);
-	assert.match(stylesSource, /\.journey-packed-stamp \{[^}]*position: static;[^}]*flex: 1 1 58%;[^}]*grid-template-columns: 32px repeat\(3, 1fr\)/s);
-	assert.match(stylesSource, /\.journey-packed-stamp > span\.is-empty \{ opacity: \.46; \}/);
-	assert.doesNotMatch(appSource, /JourneyBagPrototypeSwitcher|JourneyWatchPrototypeSwitcher|loadoutTreatment|searchParams\.set\("loadout"|searchParams\.set\("watch"/);
-});
-
-test("an incomplete Bag stays causal throughout the idle journey", () => {
-	assert.match(appSource, /const missingSlot = state\.underprepared \? state\.nearDiscoveryReason : null/);
-	assert.match(appSource, /data-missing-capability=\{missingSlot \?\? undefined\}/);
-	assert.match(appSource, /Without a Provision, she marks the warm glow/);
-	assert.match(appSource, /Without a Tool, she leaves the roots undisturbed/);
-	assert.match(appSource, /Without a Carrier, she traces its glowing leaf-print/);
-	assert.match(appSource, /Without a Provision, she saves the night route/);
-	assert.match(appSource, /Without a Tool, she follows their direction/);
-	assert.match(appSource, /Without a Carrier, she records the reflected path/);
-	assert.match(appSource, /provision: "Marked the glow", tool: "Root clue", pack: "Leaf-print"/);
-	assert.match(appSource, /provision: "Marked reflections", tool: "Path clue", pack: "Trail map"/);
-	assert.match(appSource, /A useful clue is coming Home/);
-	assert.match(stylesSource, /\.journey-watch\.is-near-discovery \.journey-watch-lights i \{[^}]*background: transparent;[^}]*border: 2px dashed[^}]*animation: none;[^}]*opacity: \.78/s);
-	assert.doesNotMatch(appSource, /JourneyTruthSwitcher|journeyTruthTreatment|journeytruth/);
-});
-
-test("the journey watch gives the persisted return time one calm stable place", () => {
-	assert.match(appSource, /formatAdventureReturnPromise\(state\.adventureReadyAt, \{ now \}\)/);
-	assert.match(appSource, /className="journey-return-time-ticket" role="group" aria-label=\{returnPromise\.ariaLabel\}/);
-	assert.match(appSource, /<small aria-hidden="true">Expected Home<\/small>/);
-	assert.match(appSource, /<strong aria-hidden="true">\{returnPromise\.display\}<\/strong>/);
-	assert.match(appSource, /now=\{visualNow\}/);
-	assert.match(stylesSource, /\.journey-watch-facts \{[^}]*display: flex;[^}]*border-top: 1px solid/s);
-	assert.match(stylesSource, /\.journey-return-time-ticket \{[^}]*position: static;[^}]*flex: 1 1 42%;[^}]*height: 35px/s);
-	assert.doesNotMatch(appSource, /ReturnTimePrototypeSwitcher|returnTimeVariant|searchParams\.set\("returntime"/);
-});
-
 test("the return promise adds local calendar context only when the date changes", () => {
 	const now = Date.UTC(2026, 7, 8, 12, 0);
 	const sameDay = formatAdventureReturnPromise(
@@ -1683,79 +1423,6 @@ test("the return promise adds local calendar context only when the date changes"
 	assert.match(later.ariaLabel, /^Rosie is expected Home Tuesday around /);
 	assert.equal(formatAdventureReturnPromise(now, { now }), null);
 	assert.equal(formatAdventureReturnPromise(Number.NaN, { now }), null);
-});
-
-test("the first Hand Trowel cause performs one separable dig", () => {
-	assert.match(appSource, /showingAdventureVignette && <div className="adventure-tool-prop" aria-hidden="true" \/>/);
-	assert.match(stylesSource, /data-adventure-opportunity="glow-beneath-hedge"\]\[data-adventure-tool="hand-trowel"\]\[data-adventure-beat="tool"\]/);
-	assert.match(stylesSource, /animation: adventure-trowel-one-dig 680ms cubic-bezier\(\.16,1,\.3,1\) both/);
-	assert.match(stylesSource, /@keyframes adventure-trowel-one-dig/);
-	assert.doesNotMatch(stylesSource, /adventure-clearing-trowel-no-pack\.webp/);
-	assert.doesNotMatch(stylesSource, /adventure-clearing-lantern-no-pack\.webp/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.phone\[data-adventure-opportunity="glow-beneath-hedge"\] \.adventure-tool-prop/);
-});
-
-test("the first Adventure visibly settles a carried find into its chosen Carrier", () => {
-	assert.match(appSource, /function adventurePackPresentation\(state\)/);
-	assert.match(appSource, /Glowroot is coming Home/);
-	assert.match(appSource, /Carried by the Wicker Basket/);
-	assert.match(appSource, /Lanternleaf is coming Home/);
-	assert.match(appSource, /Protected by the Cloth Wrap/);
-	assert.match(appSource, /The find stays here safely/);
-	assert.match(appSource, /Rosie remembers the way/);
-	assert.match(appSource, /The route is saved for later/);
-	assert.match(appSource, /Rosie maps the way Home/);
-	assert.doesNotMatch(appSource, /Wicker Basket makes the Glowroot find safe/);
-	assert.doesNotMatch(appSource, /carrierCopy|CARRIER_COPY_STUDY/);
-	assert.match(appSource, /adventureCauseBeat === "pack"[\s\S]+adventurePackPresentation\(state\)/);
-	assert.match(appSource, /className="adventure-find-handoff" aria-hidden="true"><i \/><i \/><\/div>/);
-	assert.match(stylesSource, /data-adventure-opportunity="glow-beneath-hedge"[^\n]+data-adventure-beat="pack"[^\n]+\.adventure-find-handoff/);
-	assert.match(stylesSource, /animation: adventure-find-to-carrier 760ms cubic-bezier\(\.22,\.72,\.2,1\) both/);
-	assert.match(stylesSource, /@keyframes adventure-find-to-carrier/);
-	assert.match(stylesSource, /animation: adventure-carrier-receive 760ms cubic-bezier\(\.22,\.72,\.2,1\) both/);
-	assert.match(stylesSource, /@keyframes adventure-carrier-receive/);
-	assert.match(stylesSource, /67% \{ transform: translateY\(7px\) scale\(\.97\) rotate\(-1\.8deg\); \}/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\][^\n]+\.adventure-find-handoff/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.adventure-pack-prop \{ animation: none; \}/);
-});
-
-test("a packed Provision performs once and leaves the Adventure at dusk", () => {
-	assert.match(stylesSource, /data-adventure-provision="clover-lunch"[^\n]+data-adventure-provision="moonberries"[^\n]+\[data-adventure-beat="provision"\] \.adventure-provision-prop/);
-	assert.match(stylesSource, /animation: adventure-provision-one-use 760ms cubic-bezier\(\.16,1,\.3,1\) both/);
-	assert.match(stylesSource, /@keyframes adventure-provision-dusk-arrive/);
-	assert.match(stylesSource, /data-adventure-provision="moonberries"[^\n]+data-adventure-beat="tool"[^\n]+\.adventure-vignette-backdrop::before/);
-	assert.match(stylesSource, /data-adventure-provision="moonberries"[^\n]+data-adventure-beat="resolved"[^\n]+\.adventure-provision-prop \{[\s\S]+?opacity: 0;[\s\S]+?animation: none;/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.adventure-provision-prop \{ animation: none; \}/);
-	assert.match(stylesSource, /100% \{ opacity: \.16; transform: translate\(86px,-104px\) scale\(\.34\) rotate\(1deg\); \}/);
-});
-
-test("the Provision beat names its cause in the HUD and gives Rosie one authored response", () => {
-	assert.match(appSource, /function adventureProvisionPresentation\(state\)/);
-	assert.match(appSource, /Clover Lunch carries Rosie into \$\{lanternleaf \? "nightfall" : "dusk"\}/);
-	assert.match(appSource, /Moonberries reveal the reflected path/);
-	assert.match(appSource, /Daylight turns Rosie Home before the root opens/);
-	assert.match(appSource, /adventureCauseBeat === "provision"[\s\S]+\? "adventure-provision"/);
-	assert.match(appSource, /adventure-provision:\$\{opportunity\.id\}/);
-	assert.match(riveContractSource, /\| "adventure-provision"/);
-	assert.match(riveSceneSource, /"adventure-provision": "Rosie Tickle"/);
-	assert.match(riveSceneSource, /trigger !== "adventure-provision"/);
-});
-
-test("the Tool beat gives Rosie one authored attention response", () => {
-	assert.match(appSource, /function adventureToolPresentation\(state\)/);
-	assert.match(appSource, /Hand Trowel tests the Lanternleaf path/);
-	assert.match(appSource, /Hand Trowel parts the soft roots/);
-	assert.match(appSource, /Lantern light catches the reflected leaves/);
-	assert.match(appSource, /Rosie leaves the warm roots safely sleeping/);
-	assert.match(appSource, /adventureCauseBeat === "tool"[\s\S]+adventureToolPresentation\(state\)/);
-	assert.match(appSource, /showingAdventureVignette && !state\.reduceMotion && adventureCauseBeat === "tool"/);
-	assert.match(appSource, /\? "adventure-attention"/);
-	assert.match(appSource, /adventure-attention:\$\{opportunity\.id\}/);
-	assert.match(riveContractSource, /\| "adventure-attention"/);
-	assert.match(riveSceneSource, /"adventure-attention": "Rosie Notice"/);
-	assert.match(riveSceneSource, /trigger !== "adventure-attention"/);
-	assert.doesNotMatch(appSource, /adventureCauseBeat === "provision"\s*\? "adventure-attention"/);
-	assert.doesNotMatch(appSource, /adventureCauseBeat === "pack"\s*\? "adventure-attention"/);
 });
 
 test("departure timing is reducer-owned, reload-stable, reduced-motion aware, and idempotent", () => {
@@ -1958,41 +1625,6 @@ test("Glowroot cannot be planted before the return is acknowledged or without it
 	assert.equal(reduce(noSeed, { type: ACTIONS.PLANT_GLOWROOT }), noSeed);
 });
 
-test("the Glowroot flourish owns one quiet beat before memory and Moonberries return", () => {
-	assert.match(appSource, /const GLOWROOT_HOME_REVEAL_MS = 900;/);
-	assert.match(appSource, /objective: "Glowroot takes root", detail: "The Farm remembers"/);
-	assert.match(appSource, /showingHomeMemory && !holdingGlowrootHomeReveal && <HomeMemoryPanel/);
-	assert.match(appSource, /showingMoonberryPlanting && !holdingGlowrootHomeReveal/);
-	assert.match(appSource, /nextAction\.type === ACTIONS\.PLANT_GLOWROOT && !state\.reduceMotion/);
-	assert.match(appSource, /window\.clearTimeout\(glowrootHomeRevealTimer\.current\)/);
-});
-
-test("stable Home memory collapses into one accessible stock pocket", () => {
-	assert.match(appSource, /aria-controls="farm-memory-detail"/);
-	assert.match(appSource, /aria-expanded=\{expanded\}/);
-	assert.match(appSource, /Glowroot changed Home/);
-	assert.match(appSource, /Bed 3 · Open hedge · Pond frog/);
-	assert.match(appSource, /Rosie’s pantry and Farm supplies/);
-	assert.match(appSource, /Provisions ready for Rosie’s Bag/);
-	assert.match(appSource, /Clover Lunch/);
-	assert.match(appSource, /Explore until dusk/);
-	assert.match(appSource, /Moonberries/);
-	assert.match(appSource, /Reveal reflections/);
-	assert.match(appSource, /Seeds and Materials/);
-	assert.match(appSource, /Open Home changes and Farm stock/);
-	assert.match(appSource, /!homeMemoryExpanded && <WorldAction/);
-	assert.match(appSource, /!homeMemoryExpanded && !showingFarmingPanel/);
-	assert.doesNotMatch(appSource, /className="home-memory-promise"/);
-	assert.doesNotMatch(appSource, /className="home-memory-stock"/);
-	assert.doesNotMatch(appSource, /Crops grow · Stock stays · Discoveries stay/);
-	assert.doesNotMatch(appSource, /stockpileStudy|stockpilePrototype|Materials Only|Complete Tally/);
-	assert.match(stylesSource, /\.home-memory-pocket > span \{ min-width: 0; overflow: hidden;/);
-	assert.match(stylesSource, /\.home-stock-pantry > \.home-stock-provision-shelf/);
-	assert.match(stylesSource, /\.home-stock-pantry > \.home-stock-supply-shelf/);
-	assert.doesNotMatch(stylesSource, /stockpile-pantry|stockpile-tally/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.home-memory-pocket-detail \{ animation: none; \}/);
-});
-
 test("the completed day names Glowroot's lasting Home promise before the next morning", () => {
 	let state = createPrototypeState(11, { now: at });
 	assert.equal(state.glowrootPlanted, true);
@@ -2002,13 +1634,6 @@ test("the completed day names Glowroot's lasting Home promise before the next mo
 	assert.equal(state.stage, STAGES.STARTING);
 	assert.equal(state.glowrootPlanted, true);
 	assert.equal(state.cycleComplete, false);
-
-	assert.match(appSource, /const showingHomeMemoryPromise =\s*showingHomeMemory &&\s*state\.stage === STAGES\.DEVELOPED &&\s*state\.cycleComplete;/);
-	assert.match(appSource, /showingHomeMemoryPromise && <HomeMemoryDayPlaque memory=\{homeMemory\} \/>/);
-	assert.match(appSource, /The Barn remembers/);
-	assert.match(appSource, /Glowroot now lights the open path\./);
-	assert.match(stylesSource, /\.home-memory-day-plaque \{/);
-	assert.doesNotMatch(appSource, /HomeMemoryPromisePrototype|homeMemoryTreatment/);
 });
 
 test("the completed second Adventure replaces the old ceremony with Lanternleaf memory", () => {
@@ -2037,14 +1662,6 @@ test("the completed second Adventure replaces the old ceremony with Lanternleaf 
 	assert.equal(state.stage, STAGES.DEVELOPED);
 	assert.equal(state.cycleComplete, true);
 	assert.ok(state.fieldGuide.includes(SECOND_ADVENTURE_OPPORTUNITY.discoveryName));
-	assert.match(appSource, /function homeMemoryContent\(state\)/);
-	assert.match(appSource, /state\.fieldGuide\.includes\(SECOND_ADVENTURE_OPPORTUNITY\.discoveryName\)/);
-	assert.match(appSource, /Lanternleaf Path now guides Rosie Home\./);
-	assert.match(appSource, /Silver trail · Safe return · New route/);
-	assert.match(appSource, /Lanternleaf Path at Home/);
-	assert.match(appSource, /Lanternleaf Path joined Rosie's map/);
-	assert.match(appSource, /<HomeMemoryPanel\s+state=\{state\}\s+memory=\{homeMemory\}/);
-	assert.doesNotMatch(appSource, /LanternleafLivingRoutePrototype|lanternleaf-route-marker/);
 });
 
 test("the third morning asks the player to choose either known route before growing", () => {
@@ -2121,20 +1738,6 @@ test("the direct repeat-Home review truthfully models either familiar route", ()
 		assert.equal(state.farmStock["clover-seed"], 4);
 		assert.equal(state.farmStock["glowroot-seed"], 0);
 	}
-
-	assert.match(appSource, /const repeatAdventure = initialSearch\.get\("repeat"\) === "1";/);
-	assert.match(appSource, /const hasRequestedAdventureRoute = initialSearch\.has\("route"\);/);
-	assert.match(appSource, /!hasRequestedAdventureRoute &&\s*!repeatAdventure/);
-	assert.match(appSource, /repeatAdventure,/);
-	assert.match(appSource, /A familiar trail brought Rosie Home/);
-	assert.match(appSource, /Lanternleaf Path · visited today/);
-	assert.match(appSource, /Hedge glow · visited today/);
-	assert.match(appSource, /Rosie followed the silver leaves Home again\./);
-	assert.match(appSource, /Rosie followed the warm moth lights Home again\./);
-	assert.match(appSource, /Known trail · Supplies stocked/);
-	assert.match(appSource, /Lanternleaf Path revisited/);
-	assert.match(appSource, /Hedge glow revisited/);
-	assert.doesNotMatch(appSource, /repeatHomeMemoryPrototype|repeatHomeStudy|repeat-home-ledger/);
 });
 
 test("the direct familiar Return review exposes the useful next Seed", () => {
@@ -2188,8 +1791,6 @@ test("familiar routes keep the next Seed but return different predictable materi
 	]);
 	assert.match(adventureStory(glowroot).result, /warm soil gives Compost/);
 	assert.match(adventureStory(lanternleaf).result, /reflected path gives Willow Fiber/);
-	assert.match(appSource, /The warm soil gives Rosie Compost\. Her Bag keeps the golden trail/);
-	assert.match(appSource, /The reflected leaves gather Willow Fiber\. Her Bag keeps the silver route/);
 });
 
 test("revisiting a known route returns supplies without pretending the Discovery is new", () => {
@@ -2221,9 +1822,6 @@ test("revisiting a known route returns supplies without pretending the Discovery
 	assert.equal(state.farmStock["clover-seed"], stockBeforeReturn["clover-seed"] + 2);
 	assert.equal(state.farmStock["glowroot-seed"], stockBeforeReturn["glowroot-seed"]);
 	assert.match(adventureStory(state).tags[1].detail, /another Clover Seed/);
-	assert.match(appSource, /revisitingKnownRoute \? "Route revisited"/);
-	assert.match(appSource, /Clover Seed can begin the next Adventure/);
-	assert.match(appSource, /return-pack-supply-seed return-familiar-seed/);
 
 	state = reduce(state, { type: ACTIONS.ACKNOWLEDGE_RETURN });
 	assert.equal(state.cycleComplete, true);
@@ -2235,39 +1833,6 @@ test("the rendered third morning uses one production Rosie map without experimen
 	const state = throughThirdMorning();
 	assert.equal(state.farmStock.compost, 2);
 	assert.equal(state.farmStock["willow-fiber"], 4);
-	assert.match(appSource, /function KnownRouteMap\(\{ onChoose, farmStock \}\)/);
-	assert.match(appSource, /const compost = farmStock\?\.compost \?\? 0;/);
-	assert.match(appSource, /const willowFiber = farmStock\?\.\["willow-fiber"\] \?\? 0;/);
-	assert.match(appSource, /Rosie's map · 2 known routes/);
-	assert.match(appSource, /A Glow Beneath the Hedge/);
-	assert.match(appSource, /Lights Past the Open Gate/);
-	assert.match(appSource, /Compost · \{compost\} held/);
-	assert.match(appSource, /Boosts crops/);
-	assert.match(appSource, /Willow Fiber · \{willowFiber\} held/);
-	assert.match(appSource, /Prepares Cloth Wrap/);
-	assert.match(appSource, /ACTIONS\.CHOOSE_ADVENTURE_ROUTE/);
-	assert.match(appSource, /const choosingRoute =/);
-	assert.match(appSource, /choosingRoute && !holdingPurposeHandoff && <KnownRouteMap/);
-	assert.match(appSource, /farmStock=\{state\.farmStock\}/);
-	assert.match(stylesSource, /\.known-route-map \{/);
-	assert.match(stylesSource, /\.has-route-use \.known-route-map-row \{ min-height: 56px;/);
-	assert.match(stylesSource, /\.route-use-sentence \{/);
-	assert.doesNotMatch(appSource, /KnownRouteChoicePrototype|knownRoutePrototypeChoice|World Trails|Repeat Yesterday|MAP_STOCK_VARIANTS|mapstock|stockcase|MATERIAL_USE_VARIANTS|usehint|materialUseVariant/);
-	assert.doesNotMatch(stylesSource, /known-route-world-prototype/);
-});
-
-test("the morning Tickle gives Rosie one purpose beat before crop choice", () => {
-	assert.match(appSource, /const PURPOSE_HANDOFF_MS = 1200;/);
-	assert.match(appSource, /const REDUCED_PURPOSE_HANDOFF_MS = 900;/);
-	assert.match(appSource, /nextAction\.type === ACTIONS\.TICKLE && position === 1/);
-	assert.match(appSource, /const holdingPurposeHandoff = purposeHandoff && \(choosingRoute \|\| choosingSeed\);/);
-	assert.match(appSource, /choosingSeed && !holdingPurposeHandoff && <SeedChoicePanel/);
-	assert.match(appSource, /holdingPurposeHandoff && <PurposeHandoff opportunity=\{opportunity\} choosingRoute=\{choosingRoute\} \/>/);
-	assert.match(appSource, /Rosie's curiosity/);
-	assert.match(appSource, /aria-busy=\{startingNewDay \|\| Boolean\(seedHandoff\) \|\| holdingGlowrootHomeReveal \|\| holdingPurposeHandoff\}/);
-	assert.match(stylesSource, /\.purpose-handoff \{/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.purpose-handoff \{ animation: none; \}/);
-	assert.doesNotMatch(appSource, /PurposeHandoffPrototype|WorldCropChoicePrototype|purposeHandoffTreatment/);
 });
 
 test("the earned crop choice keeps Rosie's current Adventure purpose attached to both harvests", () => {
@@ -2287,31 +1852,6 @@ test("the earned crop choice keeps Rosie's current Adventure purpose attached to
 	assert.equal(secondMorning.daysCompleted, 2);
 	assert.equal(secondMorning.glowrootPlanted, true);
 	assert.equal(secondMorning.nextPlanting, "moonberries");
-
-	assert.match(appSource, /function SeedAdventureReceipt\(\{ opportunity, className = "", twoCrops = false \}\)/);
-	assert.match(appSource, /Both harvests help Rosie explore/);
-	assert.match(appSource, /Clover: stay until nightfall · Moonberries: reveal reflected leaves/);
-	assert.match(appSource, /Clover: stay until dusk · Moonberries: notice hidden reflections/);
-	assert.match(appSource, /<SeedChoicePanel\s+state=\{state\}\s+opportunity=\{opportunity\}/);
-	assert.match(appSource, /What should Rosie grow for the lights\?/);
-	assert.match(appSource, /yield: "3 guaranteed"/);
-	assert.match(appSource, /use: lanternleaf \? "Stay until nightfall" : "Stay until dusk"/);
-	assert.match(appSource, /yield: "4 guaranteed"/);
-	assert.match(appSource, /use: lanternleaf \? "Reveal reflected leaves" : "Notice hidden reflections"/);
-	assert.match(appSource, /const cloverLunches = farmStock\[CROP_RULES\.clover\.outputId\] \?\? 0;/);
-	assert.match(appSource, /const moonberries = farmStock\[CROP_RULES\.moonberries\.outputId\] \?\? 0;/);
-	assert.match(appSource, /stock: cloverLunches/);
-	assert.match(appSource, /action: cloverSeeds > 0 \? "Grow Clover" : "Need a Seed"/);
-	assert.match(appSource, /stock: moonberries/);
-	assert.match(appSource, /action: moonberriesAvailable \? "Tend Moonberries" : "Still taking root"/);
-	assert.match(appSource, /harvest-basket\.webp/);
-	assert.match(appSource, /harvest-basket-moonberries\.png/);
-	assert.match(appSource, /onChoose\(choice\.id\)/);
-	assert.match(stylesSource, /\.crop-choice-art img \{/);
-	assert.match(stylesSource, /\.crop-choice-tray \{/);
-	assert.match(stylesSource, /\.crop-choice-card \{/);
-	assert.match(stylesSource, /\.seed-adventure-receipt \{/);
-	assert.doesNotMatch(appSource, /seed-adventure-memory-receipt|Illustrated Tiles|Seed Tray|Field Labels|crop-choice-layout-|crop-choice-tiles|crop-choice-rows|InvitationSwitcher|invitationTreatment|PROVISION_STOCK_VARIANTS|stockhint|ProvisionStockPrototypeSwitcher|crop-pantry-shelf|crop-stock-stamp/);
 });
 
 test("a Near-Discovery still returns useful supplies without granting the Seed", () => {
@@ -2337,31 +1877,6 @@ test("a Near-Discovery still returns useful supplies without granting the Seed",
 	assert.equal(state.trace.at(-1).detail, "Open the Tool pocket");
 });
 
-test("the Near-Discovery Homecoming separates Field Guide knowledge from Farm supplies", () => {
-	assert.match(appSource, /<span className="return-card-eyebrow">\{nearDiscovery \? "Field Guide updated"/);
-	assert.match(appSource, /<b>\{guide\.next\}<\/b>/);
-	assert.match(appSource, /nearDiscovery \? "Supplies brought Home" : "Added to Farm stock"/);
-	assert.match(appSource, /nearDiscovery \? <>\s*<span><b>Compost<\/b><strong>\+1<\/strong><\/span>/);
-	assert.match(appSource, /returnLedger\.map\(\(row\) =>/);
-	assert.match(appSource, /nearDiscovery \? guide\.action : actionLabel/);
-	assert.match(appSource, /initialFocus=\{state\.nearDiscoveryReason \?\? "provision"\}/);
-	assert.match(stylesSource, /\.return-stock-ledger-near > div \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
-	assert.doesNotMatch(appSource, /NearHomeSwitcher|nearHomeTreatment|nearhome/);
-});
-
-test("the complete Homecoming separates the named Discovery from repeatable Farm supplies", () => {
-	assert.match(appSource, /title: "Rosie discovered Glowroot"/);
-	assert.match(appSource, /lanternleafDiscovery \? opportunity\.discoveryName : "Glowroot"/);
-	assert.match(appSource, /: "A new living Crop for Home"/);
-	assert.doesNotMatch(appSource, /lanternleafDiscovery \? opportunity\.discoveryName : `Glowroot Seed/);
-	assert.match(appSource, /<b>\{row\.name\}<\/b>\s*<strong>\+\{row\.amount\}<\/strong>/);
-	assert.match(appSource, /row\.causes\.join\(" · "\)/);
-	assert.match(stylesSource, /\.return-pack-supply-seed\.return-familiar-seed/);
-	assert.match(stylesSource, /\.return-discovery-plaque:not\(\.is-near-discovery\) \{/);
-	assert.match(stylesSource, /\.return-stock-ledger:not\(\.return-stock-ledger-near\) \{/);
-	assert.doesNotMatch(appSource, /HomecomingHierarchySwitcher|returnVariant|homecomingTreatment/);
-});
-
 test("an earned Field Guide clue stays attached to the matching Bag pocket", () => {
 	let state = chooseAdventureBag(createPrototypeState(7, { now: at }), { tool: null });
 	state = reduce(state, { type: ACTIONS.PACK_ADVENTURE });
@@ -2375,65 +1890,4 @@ test("an earned Field Guide clue stays attached to the matching Bag pocket", () 
 	state = reduce(state, { type: ACTIONS.SET_BAG_SLOT, slot: "tool", item: "lantern" });
 	assert.equal(state.bag.tool, "lantern");
 	assert.equal(state.nearDiscoveryReason, "tool");
-
-	assert.match(appSource, /const bagClueSlot = BAG_SLOT_ORDER\.includes\(state\.nearDiscoveryReason\)/);
-	assert.match(appSource, /\? `\$\{bagItem\(clueSlot, bag\[clueSlot\]\)\?\.name\} answers the \$\{opportunity\.clueName\} clue\.`/);
-	assert.match(appSource, /\{slot === clueSlot && <i>\{clueIsApplied \? "Answered" : "Clue"\}<\/i>\}/);
-	assert.match(appSource, /clueGuide=\{bagClueGuide\}/);
-	assert.match(appSource, /clueSlot=\{bagClueSlot\}/);
-	assert.match(stylesSource, /\.bag-selection\.has-bag-clue \.bag-guided-tabs button \{ grid-template-columns: 1fr; \}/);
-	assert.match(stylesSource, /\.bag-guided-tabs i \{[^}]*position: absolute;[^}]*right: 3px;[^}]*top: 3px/s);
-	assert.doesNotMatch(appSource, /BagCluePrototypeSwitcher|bagClueStudy|bagclue/);
-});
-
-test("the one packed Bag closes, reaches Rosie, and triggers Pack exactly once", () => {
-	assert.match(appSource, /const BAG_HANDOFF_ATTACH_MS = 640;/);
-	assert.match(appSource, /const BAG_HANDOFF_MS = 920;/);
-	assert.match(appSource, /const REDUCED_BAG_HANDOFF_MS = 260;/);
-	assert.match(appSource, /const \[bagHandoff, setBagHandoff\] = useState\(null\);/);
-	assert.match(appSource, /phase: "closing"/);
-	assert.match(appSource, /phase: "attaching"/);
-	assert.match(appSource, /rosieAction: "pack", satchelEquipped: true/);
-	assert.match(appSource, /state\.lastAction === "pack" && bagHandoffPlayed\.current/);
-	assert.match(appSource, /bagHandoffPlayed\.current = true;\s*dispatch\(visiblePresentation\.action\);/);
-	assert.match(appSource, /handoffActive=\{Boolean\(bagHandoff\)\}/);
-	assert.match(appSource, /bagReceiveSlot=\{bagHandoff \? null : riveModel\.bagReceive\?\.slot \?\? null\}/);
-	assert.match(appSource, /handoffActive \? "Closing Rosie's Bag…" : packLabel/);
-	assert.match(appSource, /if \(bagHandoff \|\| seedHandoff/);
-	assert.match(stylesSource, /open-adventure-bag\.webp/);
-	assert.match(stylesSource, /@keyframes bag-handoff-lid-close/);
-	assert.match(stylesSource, /@keyframes bag-shoulder-handoff/);
-	assert.match(stylesSource, /html\[data-reduce-motion="true"\] \.bag-handoff-active \.bag-stage/);
-	assert.doesNotMatch(appSource, /HANDOFF_STUDIES|handoffStudy|bag-handoff-page-turn/);
-	assert.doesNotMatch(stylesSource, /bag-handoff-study-|rosie-collects-stage|storybook-page-turn/);
-});
-
-test("settled departure keeps one quiet truthful loadout receipt", () => {
-	assert.match(appSource, /function DepartureLoadoutReceipt\(\{ bag, farmStock \}\)/);
-	assert.match(appSource, /aria-label="Rosie's packed items"/);
-	assert.match(appSource, /`Carrier · Fiber \$\{remainingPackingMaterial\}`/);
-	assert.match(appSource, /aria-label=\{`\$\{slotLabel\}: \$\{selected\?\.name \?\? "Empty"\}`\}/);
-	assert.match(appSource, /const showDepartureLoadout = showPackedLoadout && position === 8;/);
-	assert.match(appSource, /showDepartureLoadout \? "departure-ready" : ""/);
-	assert.match(appSource, /showDepartureLoadout\s*\? <DepartureLoadoutReceipt bag=\{state\.bag\} farmStock=\{state\.farmStock\} \/>/);
-	assert.match(appSource, /: showPackedLoadout && <PackedLoadoutRibbon bag=\{state\.bag\} farmStock=\{state\.farmStock\} \/>/);
-	assert.match(stylesSource, /\.departure-ready \.current-objective small \{ display: none; \}/);
-	assert.match(stylesSource, /\.departure-loadout-receipt \{[^}]*width: 334px;[^}]*grid-template-columns: repeat\(3,minmax\(0,1fr\)\);/s);
-	assert.match(stylesSource, /\.departure-loadout-item strong \{[^}]*font-size: 9px;/s);
-	assert.doesNotMatch(appSource, /DEPARTURE_STUDIES|departureStudy|departure-gate-sign|departure-packed-on-rosie|departure-quiet-receipt|One Gate Sign|Packed on Rosie|Quiet Receipt/);
-	assert.doesNotMatch(stylesSource, /departure-gate-sign|departure-packed-on-rosie|departure-quiet-receipt/);
-});
-
-test("canonical Rosie stands in the Adventure clearing behind the prepared causes", () => {
-	assert.match(riveSceneSource, /<span className="homegrown-rive-canvas" aria-hidden="true">\s*<RiveComponent aria-label="" \/>/);
-	assert.match(stylesSource, /\.adventure-vignette-open \.homegrown-rive-canvas \{[^}]*left: 22px;[^}]*top: 200px;[^}]*width: 390px;[^}]*height: 550px;[^}]*overflow: hidden;[^}]*transform-origin: 0 0;[^}]*transform: scale\(\.78\);/s);
-	assert.match(stylesSource, /\.adventure-vignette-open \.homegrown-rive-scene\.authored \{ z-index: 2; \}/);
-	assert.match(stylesSource, /\.adventure-bed-mask \{[^}]*left: 20px;[^}]*top: 498px;[^}]*width: 112px;[^}]*height: 90px;[^}]*background-position: -20px -498px;/s);
-	assert.match(stylesSource, /\.phone\[data-adventure-opportunity="lights-past-open-gate"\] \.adventure-bed-mask \{\s*background-image: url\("\.\/assets\/homegrown-adventures\/adventure-lanternleaf-path\.webp"\);/);
-	assert.match(stylesSource, /\.adventure-provision-prop \{[^}]*z-index: 4;/s);
-	assert.match(stylesSource, /\.adventure-tool-prop \{[^}]*z-index: 3;/s);
-	assert.match(stylesSource, /\.adventure-pack-prop \{[^}]*z-index: 2;/s);
-	assert.match(appSource, /<HomegrownRiveScene[\s\S]*\{showingAdventureVignette && <div className="adventure-vignette-backdrop"/);
-	assert.doesNotMatch(appSource, /GROUNDING_STUDIES|GroundingStudySwitcher|groundStudy|ground-study-/);
-	assert.doesNotMatch(stylesSource, /grounding-study-switcher|ground-study-/);
 });

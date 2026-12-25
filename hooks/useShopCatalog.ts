@@ -30,6 +30,7 @@ import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router/react-navigation";
 import { supabase } from "@/utils/supabase";
 import { fetchWornCostume } from "@/utils/wornCostumes";
+import { isPigId, type PigId } from "@/utils/pigs";
 import { rpc } from "@/utils/rpc";
 import {
   HAT_IMAGES,
@@ -68,6 +69,7 @@ export interface UseShopCatalog {
   activeIds: Record<string, string | null>;
   counter: number;
   isVip: boolean;
+  activePigId: PigId;
   userId: string | null;
   activeTitleId: string | null;
   // Countdown seed (seconds) — ticks down every second and refetches on the
@@ -103,6 +105,13 @@ export interface UseShopCatalog {
   patchActiveIds: (update: Record<string, string | null>) => void;
 }
 
+const HATS_CATALOG_TTL_MS = 15 * 60_000;
+let hatsCatalogCache: { rows: HatRow[]; expiresAt: number } | null = null;
+
+export function resetHatsCatalogCacheForTests(): void {
+  hatsCatalogCache = null;
+}
+
 export function useShopCatalog(): UseShopCatalog {
   const [daily, setDaily] = useState<HatRow[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -121,6 +130,7 @@ export function useShopCatalog(): UseShopCatalog {
   // Slop Club membership — drives the lock badge + members section CTA in the
   // Collectibles catalog (the buy itself is server-gated by buy_hat).
   const [isVip, setIsVip] = useState<boolean>(false);
+  const [activePigId, setActivePigId] = useState<PigId>("rosie");
   const [userId, setUserId] = useState<string | null>(null);
   const [activeTitleId, setActiveTitleId] = useState<string | null>(null);
   const [counterBuys, setCounterBuys] = useState<CounterBuy[]>([]);
@@ -134,7 +144,7 @@ export function useShopCatalog(): UseShopCatalog {
   );
   const inFlight = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceCatalog = false) => {
     if (inFlight.current) return;
     inFlight.current = true;
     try {
@@ -155,20 +165,28 @@ export function useShopCatalog(): UseShopCatalog {
         return;
       }
 
+      const now = Date.now();
+      const cachedHats =
+        !forceCatalog && hatsCatalogCache && hatsCatalogCache.expiresAt > now
+          ? hatsCatalogCache.rows
+          : null;
+
       const [dailyRes, allRes, ownedRes, profRes, resetsRes, counterRes, wornCostumeId] =
         await Promise.all([
           supabase.rpc("daily_shop"),
-          supabase
-            .from("hats")
-            .select(
-              "id, name, cost, display_order, emoji, image_path, category, rarity, description, pass_exclusive, members_only, prestige_exclusive, shelf_lane",
-            )
-            .order("display_order"),
+          cachedHats
+            ? Promise.resolve({ data: cachedHats, error: null })
+            : supabase
+                .from("hats")
+                .select(
+                  "id, name, cost, display_order, emoji, image_path, category, rarity, description, pass_exclusive, members_only, prestige_exclusive, shelf_lane",
+                )
+                .order("display_order"),
           supabase.from("user_hats").select("hat_id").eq("user_id", user.id),
           supabase
             .from("profiles")
             .select(
-              "counter, is_vip, active_hat_id, active_bow_id, active_glasses_id, active_mask_id, active_neck_id, active_aura_id, active_background_id, active_held_id, active_tickle_particle_id, active_title_id",
+              "counter, is_vip, active_pig_id, active_hat_id, active_bow_id, active_glasses_id, active_mask_id, active_neck_id, active_aura_id, active_background_id, active_held_id, active_tickle_particle_id, active_title_id",
             )
             .eq("id", user.id)
             .single(),
@@ -190,6 +208,12 @@ export function useShopCatalog(): UseShopCatalog {
         );
         setLoading(false);
         return;
+      }
+      if (!cachedHats && allRes.data) {
+        hatsCatalogCache = {
+          rows: allRes.data as HatRow[],
+          expiresAt: Date.now() + HATS_CATALOG_TTL_MS,
+        };
       }
       // The two casts below are the ONE narrowing this module can't get from the
       // generated types: `hats.rarity` is plain `text` in Postgres, while HatRow
@@ -228,6 +252,11 @@ export function useShopCatalog(): UseShopCatalog {
       const prof = profRes.data;
       setCounter(prof?.counter ?? 0);
       setIsVip(!!prof?.is_vip);
+      setActivePigId(
+        prof?.is_vip && isPigId(prof.active_pig_id)
+          ? prof.active_pig_id
+          : "rosie",
+      );
       setActiveIds({
         active_hat_id: prof?.active_hat_id ?? null,
         active_bow_id: prof?.active_bow_id ?? null,
@@ -270,10 +299,11 @@ export function useShopCatalog(): UseShopCatalog {
     return () => subscription.remove();
   }, [focused, load]);
 
+  const countingDown = resetsIn > 0;
   useEffect(() => {
     // Errors retry on explicit action or focus, never on a 2-second loop.
     if (!focused || !appActive || loading || error) return;
-    if (resetsIn <= 0) {
+    if (!countingDown) {
       // Countdown parked at 0 — the shop rolled over UTC midnight while
       // this screen stayed open. Refetch today's shop + reseed the timer
       // instead of freezing on yesterday's items. The 2s delay guards
@@ -282,13 +312,13 @@ export function useShopCatalog(): UseShopCatalog {
       // every 2s until it ticks past midnight, then resetsIn goes
       // positive and this settles back into the 1s countdown.
       const t = setTimeout(() => {
-        void load();
+        void load(true);
       }, 2000);
       return () => clearTimeout(t);
     }
     const t = setInterval(() => setResetsIn((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
-  }, [appActive, focused, loading, error, resetsIn, load]);
+  }, [appActive, focused, loading, error, countingDown, load]);
 
   const patchActiveIds = useCallback(
     (update: Record<string, string | null>) => {
@@ -347,6 +377,7 @@ export function useShopCatalog(): UseShopCatalog {
     activeIds,
     counter,
     isVip,
+    activePigId,
     userId,
     activeTitleId,
     resetsIn,
@@ -356,7 +387,7 @@ export function useShopCatalog(): UseShopCatalog {
     ownedItems,
     dailyIds,
     buyableIds,
-    refresh: load,
+    refresh: useCallback(() => load(false), [load]),
     setCounter,
     setOwned,
     setActiveTitleId,

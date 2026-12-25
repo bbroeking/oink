@@ -7,29 +7,6 @@
 //   pending_incoming → Accept friend request
 //   friends    → an Ask row — pick 1-5, then request_tickles. This
 //                is the single door for asking a friend for tickles.
-//
-// Wave-3 conformance pass (area B). This is the most-opened sheet in the app,
-// and it carried the area's worst error path plus its own sheet chrome:
-//   · **B-02** — a failed profile fetch set `stats = null` and `loading =
-//     false`, and the render branch tested `!stats`, so the player watched
-//     "peeking in" forever while the written error copy sat in an unreachable
-//     branch. The branch is now three-way: `LoadingBeat` while loading,
-//     `EmptyState kind="error"` + a retry when the fetch came back empty, and
-//     content otherwise. A null fetch is not an empty state.
-//   · **B-06 / B-25** — the hand-rolled `Modal` + scrim + slide + grabber (320ms
-//     in, no exit tween, no Reduce-Motion path) is the `Sheet` primitive. The
-//     nested Block / Report confirms and the Barn visit ride in `Sheet`'s
-//     `overlay` slot, inside this sheet's own Modal, because iOS will not
-//     reliably present a nested native one.
-//   · **B-08** — the blocked Visit control keeps its whole shape (the `DISABLED`
-//     chrome a `Sticker disabled` composes) instead of an `opacity: 0.7` crush.
-//   · **B-11** — Block and Report name their consequence in `confirmHint` and
-//     confirm on the destructive ramp.
-//   · **B-13** — the two `›` text chevrons render as art (`Glyph`/`Icon`).
-//   · **B-06 / B-12** — the eight hand-rolled shapes are `SegmentedControl`
-//     (Ask/Bless/Curse), `Chip` (the 1–5 ask amounts, selected = BORDER.heavy),
-//     `Button` (every action, 44pt floor), `Stat` + `Tag` (the season row)
-//     and `Tag` (the keepsake).
 import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import * as Haptics from "expo-haptics";
@@ -178,7 +155,12 @@ function formatRemaining(iso: string): string {
 }
 
 export function UserSheet(props: Props) {
-	return <UserSheetSession key={props.targetUserId ?? "closed"} {...props} />;
+	// Keep the popup-queue hold in the outer wrapper so closing (targetUserId -> null)
+	// preserves the 700ms handoff gap instead of unmounting the hold early, while
+	// avoiding mounting UserSheetSession / useCrew() / Realtime channels while closed.
+	useUnmanagedModalHold(!!props.targetUserId);
+	if (!props.targetUserId) return null;
+	return <UserSheetSession key={props.targetUserId} {...props} />;
 }
 
 function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Props) {
@@ -191,15 +173,6 @@ function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Prop
 	const isCrewmate =
 		!!targetUserId &&
 		myCrewState.members.some((m) => m.user_id === targetUserId);
-	// This sheet nests its own Block/Report ConfirmDialogs + BarnVisitModal in
-	// `Sheet`'s overlay slot (kept nested on purpose — iOS presentation
-	// ordering). Hold the queue for the whole session so a foreground poll
-	// (schism/finale/achievements on AppState "active") can't present a queued
-	// popup over it — the #50152 wedge (issue #4). The hold is reference
-	// counted, so this composes with the one `Sheet` takes for itself; closing
-	// (targetUserId → null) lifts both and a queued achievement re-admits after
-	// the handoff gap.
-	useUnmanagedModalHold(!!targetUserId);
 	// Alignment isn't a thing in Season 1 — its bar retires with S0.
 	const s1 = useSeason1Active();
 	// The rituals this pig is wearing (weekday rituals, 2026-09-14). The session
@@ -311,10 +284,27 @@ function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Prop
 			}
 			setLoading(false);
 		});
-		// Trade state with this user — drives the Ask row.
-		rpc<TradeRow[]>("my_tickle_trades").then((data) => {
-			if (isCurrent()) setAskState(deriveAskState(targetUserId, data));
-		});
+		// Trade state with this user — drives the Ask row. Query only pending or
+		// last-24h trades involving this target instead of dumping entire lifetime
+		// history via my_tickle_trades() (RLS scopes rows to caller as requester/target).
+		const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+		supabase
+			.from("tickle_trades")
+			.select("requester_id, target_id, status, created_at")
+			.in("status", ["pending", "fulfilled"])
+			.or(
+				`and(requester_id.eq.${targetUserId},status.eq.pending),` +
+				`and(target_id.eq.${targetUserId},status.eq.pending),` +
+				`and(requester_id.eq.${targetUserId},created_at.gte.${sinceIso}),` +
+				`and(target_id.eq.${targetUserId},created_at.gte.${sinceIso})`,
+			)
+			.then(({ data, error }) => {
+				if (isCurrent()) {
+					setAskState(
+						deriveAskState(targetUserId, error ? null : ((data as TradeRow[] | null) ?? [])),
+					);
+				}
+			});
 		// This-season tickle count for the TICKLES stat column (tickles_earned,
 		// the live-season tally the Board is racing on). A friend's sheet shows
 		// the current-season figure, not the all-time lifetime — that lives on
@@ -433,6 +423,16 @@ function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Prop
 		}
 	};
 
+	const blockDismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	useEffect(() => {
+		return () => {
+			if (blockDismissTimer.current) {
+				clearTimeout(blockDismissTimer.current);
+				blockDismissTimer.current = null;
+			}
+		};
+	}, [targetUserId]);
+
 	const doBlock = async () => {
 		if (!stats || blockBusy) return;
 		setBlockBusy(true);
@@ -447,7 +447,11 @@ function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Prop
 		setFeedback(`${stats.username ?? "User"} blocked. They can no longer interact with you.`);
 		onFriendshipChanged?.();
 		// Close the sheet after a brief beat so the toast reads.
-		setTimeout(onDismiss, MOTION.beat);
+		if (blockDismissTimer.current) clearTimeout(blockDismissTimer.current);
+		blockDismissTimer.current = setTimeout(() => {
+			blockDismissTimer.current = null;
+			onDismiss();
+		}, MOTION.beat);
 	};
 
 	const doReport = async () => {
@@ -733,29 +737,31 @@ function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Prop
 			    Apple Guideline 1.2 for any app with user-to-user
 			    social features. Low-prominence by design so the
 			    sheet doesn't feel hostile. `·` stays typography. */}
-			<View style={styles.moderationRow}>
-				<Button
-					variant="link"
-					size="xs"
-					onPress={() => setReportOpen(true)}
-					accessibilityLabel={`Report ${stats.username ?? "this user"}`}
-					accessibilityHint="Asks to confirm, then sends a report to our review team"
-				>
-					Report
-				</Button>
-				<T role="hand" tone="secondary">
-					·
-				</T>
-				<Button
-					variant="link"
-					size="xs"
-					onPress={() => setBlockOpen(true)}
-					accessibilityLabel={`Block ${stats.username ?? "this user"}`}
-					accessibilityHint="Asks to confirm, then stops all interaction either way"
-				>
-					Block
-				</Button>
-			</View>
+			{stats.friendship_status !== "self" && (
+				<View style={styles.moderationRow}>
+					<Button
+						variant="link"
+						size="xs"
+						onPress={() => setReportOpen(true)}
+						accessibilityLabel={`Report ${stats.username ?? "this user"}`}
+						accessibilityHint="Asks to confirm, then sends a report to our review team"
+					>
+						Report
+					</Button>
+					<T role="hand" tone="secondary">
+						·
+					</T>
+					<Button
+						variant="link"
+						size="xs"
+						onPress={() => setBlockOpen(true)}
+						accessibilityLabel={`Block ${stats.username ?? "this user"}`}
+						accessibilityHint="Asks to confirm, then stops all interaction either way"
+					>
+						Block
+					</Button>
+				</View>
+			)}
 		</>
 	);
 

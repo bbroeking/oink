@@ -43,10 +43,11 @@ export function formatCountdownHM(seconds: number): string {
 // are ROUNDED (not floored) so a 90s rate reads "2m", not "1m". Distinct from
 // formatHM's floor-and-always-show-minutes behavior.
 export function formatDurationCompact(seconds: number): string {
-	const safe = Math.max(60, Math.round(seconds));
-	if (safe % 3600 === 0) return `${safe / 3600}h`;
-	if (safe >= 3600) return `${Math.floor(safe / 3600)}h ${Math.round((safe % 3600) / 60)}m`;
-	return `${Math.round(safe / 60)}m`;
+	const mins = Math.max(1, Math.round(seconds / 60));
+	if (mins < 60) return `${mins}m`;
+	const h = Math.floor(mins / 60);
+	const m = mins % 60;
+	return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
 // Short mm:ss clock for sub-hour regen countdowns: "30s" under a minute,

@@ -78,6 +78,7 @@ export function useSwap({
 }): UseSwap {
 	const [offerFor, setOfferFor] = useState<SatchelItem | null>(null);
 	const [busy, setBusy] = useState(false);
+	const inFlight = useRef(false);
 	const nonce = useRef<string | null>(null);
 	// One swap per visit: once the server says yes, the strip is quiet and a
 	// second call would be a second wish in the same sitting.
@@ -97,12 +98,18 @@ export function useSwap({
 	const swap = useCallback(
 		async (take: SatchelFindId | null) => {
 			const item = offerFor;
-			if (!item || !wish || busy || done.current) return;
+			if (!item || !wish || busy || inFlight.current || done.current) return;
 			if (!nonce.current) nonce.current = newSwapNonce();
 			const sent = nonce.current;
+			inFlight.current = true;
 			setBusy(true);
-			const r = await swapWithHost(hostId, item.id, take, wish.wish_no, sent);
-			setBusy(false);
+			let r: Awaited<ReturnType<typeof swapWithHost>>;
+			try {
+				r = await swapWithHost(hostId, item.id, take, wish.wish_no, sent);
+			} finally {
+				inFlight.current = false;
+				setBusy(false);
+			}
 
 			if (r.ok) {
 				done.current = true;

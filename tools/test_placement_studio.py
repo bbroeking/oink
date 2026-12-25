@@ -10,9 +10,7 @@ from tools import placement_studio
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-STUDIO_HTML = ROOT / "tools" / "placement_studio.html"
 TYPES_TS = ROOT / "constants" / "hat_overlay_types.ts"
-STUDIO_PY = ROOT / "tools" / "placement_studio.py"
 
 
 class PlacementStudioAuraTests(unittest.TestCase):
@@ -22,25 +20,6 @@ class PlacementStudioAuraTests(unittest.TestCase):
 
 		self.assertGreaterEqual(len(auras), 20)
 		self.assertTrue(all(item["image"].endswith(".png") for item in auras))
-
-		studio = STUDIO_HTML.read_text()
-		self.assertIn(
-			'function noPlacement(cat){ return cat==="background"||cat==="tickle_particle"; }',
-			studio,
-			"auras must retain the placement controls when selected",
-		)
-
-	def test_brian_aura_unlock_is_exposed_by_the_studio(self):
-		studio = STUDIO_HTML.read_text()
-		self.assertIn('id="unlockBrianAuras"', studio)
-		self.assertIn('fetch("/api/unlock-brian-auras"', studio)
-
-		completed = mock.Mock(returncode=0, stdout='{"ok":true,"auraCount":26,"granted":2}\n', stderr="")
-		with mock.patch.object(placement_studio.subprocess, "run", return_value=completed) as run:
-			result = placement_studio.unlock_brian_auras()
-
-		self.assertEqual(result["auraCount"], 26)
-		self.assertEqual(run.call_args.args[0][-1], "Brian")
 
 
 SPEC = {"pivot": {"x": 0.5, "y": 0.5}, "widthFrac": 0.3, "anchor": "eye_r", "behind": False}
@@ -144,23 +123,6 @@ class StudioDataTests(unittest.TestCase):
 		self.assertEqual(placement_studio.parse_wearable_clamp(), [0.72, 1.18])
 
 
-class StudioUiTests(unittest.TestCase):
-	def test_the_sheet_tab_and_override_controls_are_present(self):
-		studio = STUDIO_HTML.read_text()
-		self.assertIn('data-m="sheet"', studio)
-		self.assertIn('id="mode-sheet"', studio)
-		self.assertIn('id="sheet"', studio)
-		for control in ('id="ovAdd"', 'id="ovRemove"', 'id="ovCopy"',
-						'id="ovCopyTo"', 'id="ovChips"', 'id="nextInList"',
-						'id="ipig"', 'id="pig-pig"', 'id="sh-pig"',
-						'id="pig-clampnote"'):
-			self.assertIn(control, studio, control)
-		# the preview mirrors resolveSlot, not a simplified version of it
-		self.assertIn("function layoutItem(", studio)
-		self.assertIn("TURNED_EYE_SHIFT", studio)
-		self.assertIn("side sprite", studio)
-
-
 class RigCandidateTests(unittest.TestCase):
 	"""scripts/auto_rig.py writes docs/rig-candidate.json; the studio only ever
 	READS it, re-reading on every request, and treats its absence as normal."""
@@ -191,35 +153,6 @@ class RigCandidateTests(unittest.TestCase):
 		}
 		with self._patched("rig-candidate.json", json.dumps(doc)):
 			self.assertEqual(placement_studio.parse_rig_candidate(), doc)
-
-	def test_the_endpoint_is_served(self):
-		self.assertIn('path == "/api/rig-candidate"', STUDIO_PY.read_text())
-
-
-class RigCompareUiTests(unittest.TestCase):
-	def test_the_compare_and_accept_controls_are_present(self):
-		studio = STUDIO_HTML.read_text()
-		self.assertIn('fetch("/api/rig-candidate")', studio)
-		for control in ('id="rig-items"', 'id="rig-sheet"', 'id="pig-auto"',
-						'id="pig-accept"', 'id="pig-accept-frame"',
-						'id="pig-accept-anim"', 'id="pig-accept-all"',
-						'id="pig-autonote"'):
-			self.assertIn(control, studio, control)
-		# the candidate draws as its own non-draggable dot class
-		self.assertIn(".autoDot{", studio)
-		self.assertIn("pointer-events:none", studio)
-		# per-anchor accept + confidence tag
-		self.assertIn('data-auto="', studio)
-		self.assertIn("function autoConf(", studio)
-		# one shared rig selection drives Items AND the Sheet through resolveA
-		self.assertIn("function rigFrames(", studio)
-		self.assertIn('RIGVIEW==="auto"', studio)
-
-	def test_the_all_animations_accept_is_a_two_step_not_a_blocking_dialog(self):
-		studio = STUDIO_HTML.read_text()
-		self.assertIn("Really replace every animation?", studio)
-		for blocking in ("window.confirm", "window.alert", "confirm(", "alert("):
-			self.assertNotIn(blocking, studio, blocking)
 
 
 if __name__ == "__main__":

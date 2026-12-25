@@ -41,15 +41,6 @@ def runs(mask):
     return out
 
 
-def subdivide(rns, n):
-    total = sum(b - a + 1 for a, b in rns); unit = total / n; cells = []
-    for a, b in rns:
-        w = b - a + 1; k = max(1, round(w / unit)); step = w / k
-        for i in range(k):
-            cells.append((int(a + i * step), int(a + (i + 1) * step) - 1))
-    return cells
-
-
 def slice_batch(path, ids):
     im = key_magenta(Image.open(path)); W, H = im.size
     prof = list(im.getchannel("A").resize((W, 1)).getdata())

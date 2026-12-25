@@ -8,7 +8,7 @@
 // the painted farm scene lands), south-facing strip for every direction until
 // the N/E/W strips are sliced. Realtime presence (P2) and emotes (P3) layer
 // onto the same shared-value state.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
 	Pressable,
 	StyleSheet,
@@ -513,23 +513,27 @@ export function LoungePrototype() {
 			: null;
 	const practiceImage =
 		practiceSlot === null ? null : practiceSlot === 0 ? sitE : sitW;
-	// Mirror seesaw occupancy into UI-thread values for the plank worklet.
-	useEffect(() => {
+	const visibleSitters: SeesawStation[] = useMemo(() => {
 		// A peer's station arrives over presence with `id: string` (it's another
 		// client's payload), so build the narrowed station rather than assert it.
-		const sitters: SeesawStation[] = peers.flatMap((pr) =>
-			pr.station?.id === "seesaw"
-				? [{ id: "seesaw", slot: pr.station.slot, since: pr.station.since }]
+		const list: SeesawStation[] = peers.flatMap((peer) =>
+			peer.station?.id === "seesaw"
+				? [{ id: "seesaw", slot: peer.station.slot, since: peer.station.since }]
 				: []
 		);
-		if (myStation) sitters.push({ id: "seesaw", ...myStation });
+		if (myStation) list.push({ id: "seesaw", ...myStation });
 		if (practiceSlot !== null) {
-			sitters.push({
+			list.push({
 				id: "seesaw",
 				slot: practiceSlot,
 				since: practiceSince.current,
 			});
 		}
+		return list;
+	}, [peers, myStation, practiceSlot]);
+
+	// Mirror seesaw occupancy into UI-thread values for the plank worklet.
+	useEffect(() => {
 		// Conflict rule (spec): earliest `since` keeps a double-claimed seat;
 		// the loser quietly stands up and the seat shows one pig everywhere.
 		if (myStation) {
@@ -546,26 +550,12 @@ export function LoungePrototype() {
 				seatProgress.value = 0;
 			}
 		}
-		const left = sitters.some((st) => st.slot === 0);
-		const right = sitters.some((st) => st.slot === 1);
+		const left = visibleSitters.some((st) => st.slot === 0);
+		const right = visibleSitters.some((st) => st.slot === 1);
 		seatMode.value = left && right ? 3 : left ? 1 : right ? 2 : 0;
-		rideSince.value = sitters.length ? Math.max(...sitters.map((st) => st.since)) : 0;
+		rideSince.value = visibleSitters.length ? Math.max(...visibleSitters.map((st) => st.since)) : 0;
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [peers, myStation, practiceSlot]);
-
-	const visibleSitters: SeesawStation[] = peers.flatMap((peer) =>
-		peer.station?.id === "seesaw"
-			? [{ id: "seesaw", slot: peer.station.slot, since: peer.station.since }]
-			: []
-	);
-	if (myStation) visibleSitters.push({ id: "seesaw", ...myStation });
-	if (practiceSlot !== null) {
-		visibleSitters.push({
-			id: "seesaw",
-			slot: practiceSlot,
-			since: practiceSince.current,
-		});
-	}
+	}, [peers, myStation, visibleSitters]);
 	const visibleSeesawRotation = seesawRotation(
 		visibleSitters,
 		now,

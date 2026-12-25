@@ -54,7 +54,6 @@ export type IconName =
 	| "speakerOff"
 	| "signOut"
 	| "hat"
-	| "trending"
 	| "clock"
 	| "edit"
 	| "copy"

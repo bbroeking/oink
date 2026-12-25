@@ -1,8 +1,25 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { QUALITY_CONFIG } from "./quality.config.mjs";
+
+const require = createRequire(import.meta.url);
+let cachedTs = null;
+
+function loadTypeScript() {
+	if (cachedTs) return cachedTs;
+	try {
+		cachedTs = require("typescript");
+		return cachedTs;
+	} catch (error) {
+		throw new Error(
+			"Layout contract inspection requires 'typescript' in node_modules. " +
+				"In a fresh git worktree, run `pnpm install` first (or use `--scope security` for dependency-free SQL checks). " +
+				`Original error: ${error.message}`,
+		);
+	}
+}
 
 const EXCLUDED_DIRS = new Set(["dev", "prototypes", "tools"]);
 
@@ -41,6 +58,7 @@ function productionTsxFiles(root) {
 }
 
 export function inspectLayout(root) {
+	const ts = loadTypeScript();
 	const files = productionTsxFiles(root);
 	const totals = {
 		shrinkToFit: 0,
