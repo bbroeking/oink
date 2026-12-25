@@ -378,6 +378,7 @@ interface DigClock {
   bucket: number;
   minute: number;
   baseLocalMinute: number;
+  closesAtMs: number;
   open: boolean;
 }
 
@@ -413,6 +414,7 @@ function localCommuterClock(
     bucket,
     minute,
     baseLocalMinute,
+    closesAtMs,
     open: nowMs < closesAtMs,
   };
 }
@@ -565,19 +567,13 @@ export function phaseClosesAtMs(
   const active = sched ?? feedingSchedule();
   const commuter = commuterSchedule(active);
   if (commuter) {
-    const c = localCommuterClock(
+    return localCommuterClock(
       nowMs,
       commuter.timeZone,
       commuter.dayAnchorMinute,
       commuter.bucketStarts,
       commuter.bucketOpenMins,
-    );
-    return localEpochMinuteToUtcMs(
-      c.baseLocalMinute +
-        commuter.bucketStarts[c.bucket] +
-        commuter.bucketOpenMins[c.bucket],
-      commuter.timeZone,
-    );
+    ).closesAtMs;
   }
   return (
     (windowIndex(nowMs, active) * active.windowSecs +
@@ -626,7 +622,45 @@ export function feedingPhaseView(nowMs: number = feedingNowMs()): FeedingPhaseVi
   if (forced) {
     return { open: forced === "open", countdown: "dev · forced" };
   }
-  const open = patchPhaseOpen(nowMs);
+  const authoritative = feedingClockSnapshot(nowMs);
+  if (authoritative) {
+    const open = authoritative.phaseOpen && nowMs < authoritative.phaseEndsAtMs;
+    const boundaryMs = open ? authoritative.phaseEndsAtMs : authoritative.opensAtMs;
+    return {
+      open,
+      countdown: formatLeft(Math.max(0, boundaryMs - nowMs)),
+    };
+  }
+  const active = feedingSchedule();
+  const commuter = commuterSchedule(active);
+  if (commuter) {
+    const c = localCommuterClock(
+      nowMs,
+      commuter.timeZone,
+      commuter.dayAnchorMinute,
+      commuter.bucketStarts,
+      commuter.bucketOpenMins,
+    );
+    if (c.open) {
+      return {
+        open: true,
+        countdown: formatLeft(Math.max(0, c.closesAtMs - nowMs)),
+      };
+    }
+    const endMinute =
+      c.bucket < commuter.windowsPerDay - 1
+        ? commuter.bucketStarts[c.bucket + 1]
+        : DIG_DAY_MIN;
+    const nextOpenMs = localEpochMinuteToUtcMs(
+      c.baseLocalMinute + endMinute,
+      commuter.timeZone,
+    );
+    return {
+      open: false,
+      countdown: formatLeft(Math.max(0, nextOpenMs - nowMs)),
+    };
+  }
+  const open = patchPhaseOpen(nowMs, active);
   return {
     open,
     countdown: open ? phaseClosesCountdown(nowMs) : nextOpenCountdown(nowMs),

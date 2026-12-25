@@ -170,6 +170,8 @@ function familySize(skin: CostumeSkin, family: string): number {
 	return n;
 }
 
+const skinFrameCache = new WeakMap<CostumeSkin, Map<string, string>>();
+
 /**
  * The skin frame drawn for one of Rosie's frame names. Its own frame when the
  * skin has it; otherwise the same family cycled over the skin's frames (Rosie's
@@ -179,16 +181,33 @@ function familySize(skin: CostumeSkin, family: string): number {
  */
 export function costumeSkinFrameName(skin: CostumeSkin, frameName: string): string {
 	if (skin[frameName] !== undefined) return frameName;
-	if (LOUNGE_FRAME.test(frameName)) return skin.face_sit_1 !== undefined ? "face_sit_1" : "idle_1";
-	const parts = splitFrame(frameName);
-	if (parts) {
-		for (const family of [parts.family, FAMILY_FALLBACK[parts.family], "idle"]) {
-			if (!family) continue;
-			const size = familySize(skin, family);
-			if (size > 0) return `${family}_${((parts.n - 1) % size) + 1}`;
+	let byFrame = skinFrameCache.get(skin);
+	const cached = byFrame?.get(frameName);
+	if (cached !== undefined) return cached;
+
+	let resolved = "idle_1";
+	if (LOUNGE_FRAME.test(frameName)) {
+		resolved = skin.face_sit_1 !== undefined ? "face_sit_1" : "idle_1";
+	} else {
+		const parts = splitFrame(frameName);
+		if (parts) {
+			for (const family of [parts.family, FAMILY_FALLBACK[parts.family], "idle"]) {
+				if (!family) continue;
+				const size = familySize(skin, family);
+				if (size > 0) {
+					resolved = `${family}_${((parts.n - 1) % size) + 1}`;
+					break;
+				}
+			}
 		}
 	}
-	return "idle_1";
+
+	if (!byFrame) {
+		byFrame = new Map();
+		skinFrameCache.set(skin, byFrame);
+	}
+	byFrame.set(frameName, resolved);
+	return resolved;
 }
 
 export function costumeSkinSource(skin: CostumeSkin, frameName: string): number {

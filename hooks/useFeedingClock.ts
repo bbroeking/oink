@@ -31,7 +31,7 @@ export function useFeedingClock({
   const [appState, setAppState] = useState<AppStateStatus>(
     AppState.currentState ?? "active",
   );
-  const phaseRef = useRef(patchPhaseOpen(feedingNowMs()));
+  const phaseRef = useRef<boolean | null>(null);
   // Server time can jump in either direction when the first authoritative
   // anchor arrives. Measure polling cadence on the runtime's monotonic clock.
   const lastResyncRef = useRef<number | null>(null);

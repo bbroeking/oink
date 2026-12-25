@@ -49,6 +49,8 @@ export interface UseTitles {
 	refresh: () => Promise<void>;
 }
 
+const TITLE_COLLATOR = new Intl.Collator();
+
 /** Worn first, then A–Z. The one you are wearing is the one you look for. */
 export function sortTitles<T extends TitleRow>(
 	rows: readonly T[],
@@ -57,7 +59,7 @@ export function sortTitles<T extends TitleRow>(
 	return [...rows].sort((a, b) => {
 		if (a.id === activeId) return -1;
 		if (b.id === activeId) return 1;
-		return a.name.localeCompare(b.name);
+		return TITLE_COLLATOR.compare(a.name, b.name);
 	});
 }
 
