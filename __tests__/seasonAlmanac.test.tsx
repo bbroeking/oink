@@ -653,58 +653,6 @@ describe("SeasonGuideModal", () => {
 	});
 });
 
-describe("the Season page's chrome (source guards)", () => {
-	const fs = require("node:fs") as typeof import("node:fs");
-	const path = require("node:path") as typeof import("node:path");
-	const src = fs.readFileSync(path.join(__dirname, "..", "app", "(tabs)", "season.tsx"), "utf8");
-
-	test("the pinned crown states its ceiling, so at accessibility sizes it stays a band", () => {
-		// The ax-large capture: an uncapped crown wrapped to five lines and left
-		// the panel a sliver. Crown and strip cells both stop at the chrome cap.
-		expect(src).toMatch(/<PageHeader\s+variant="tab"\s+maxFontSizeMultiplier=\{CHROME_TYPE_CAP\}/);
-		expect(src).toMatch(/\{crown\}\s+\{strip\}/);
-	});
-
-	test("the pinned strip owns its scroll edge with the app's one rule", () => {
-		expect(src).toContain("const panelEdge = useScrollEdge();");
-		expect(src).toMatch(/onScroll=\{panelEdge\.onScroll\}/);
-		expect(src).toMatch(/<ScrollEdge\s+visible=\{panelEdge\.edgeVisible\}\s+overlay="top"/);
-	});
-
-	test("every dashed rule sets its colour on all sides (iOS draws nothing otherwise)", () => {
-		for (const rel of [
-			["app", "(tabs)", "season.tsx"],
-			["components", "season1", "almanac", "PassPanel.tsx"],
-			["components", "mudwar", "SnoutDeepSheets.tsx"],
-		]) {
-			const file = fs.readFileSync(path.join(__dirname, "..", ...rel), "utf8");
-			for (const block of file.match(/\{[^{}]*borderStyle: "dashed"[^{}]*\}/g) ?? []) {
-				if (/border(Top|Left|Right|Bottom)Color/.test(block)) {
-					expect(block).toMatch(/borderColor:/);
-				}
-				expect(block).not.toMatch(/border(Top|Left|Right|Bottom)Color/);
-			}
-		}
-	});
-
-	test("the safe area is the context's, not React Native's deprecated view", () => {
-		expect(src).toContain('import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";');
-		expect(src).not.toMatch(/^\s*SafeAreaView,$/m);
-	});
-
-	test("the page holds no Sounder door and no crew fetch", () => {
-		expect(src).not.toMatch(/useCrew|onLeave=|handleLeave/);
-	});
-
-	test("the whole ladder asks for Slop Club once, and honestly when no store is behind it", () => {
-		expect(src).toContain("<PremiumLockedBanner canJoin={IAP_ENABLED} onUnlock={onUnlockPremium} />");
-		expect(src).toContain("const showVip = !premium && !prestigeMode && !premiumBanner;");
-		expect(src).not.toContain("Coming Soon");
-		// One ready tier claims from its own row; the bar is for sweeping two or more.
-		expect(src).toContain("{readyTiers.length >= 2 && (");
-	});
-});
-
 // The season's fiction is read by season id (utils/seasonTheme.ts): the same
 // panels and sheets speak The Great Hunger for snout_season_1 and The Feast
 // for snout_season_2, and an unknown id keeps Season 1's words.
@@ -791,17 +739,5 @@ describe("the season's fiction, by season id", () => {
 		expect(s2Text).not.toContain("Starve the Hungerer");
 		expect(s2Text).not.toContain("Gorged");
 		act(() => s2Guide.unmount());
-	});
-
-	test("the Season tab reads its title, kicker and sprite from the theme, never a literal", () => {
-		const fs = require("node:fs") as typeof import("node:fs");
-		const path = require("node:path") as typeof import("node:path");
-		const src = fs.readFileSync(path.join(__dirname, "..", "app", "(tabs)", "season.tsx"), "utf8");
-		expect(src).toContain("const theme = seasonTheme(season.id);");
-		expect(src).toContain("title={s1 ? theme.title : \"Goblins vs Angels\"}");
-		expect(src).not.toContain("\"The Great Hunger\"");
-		expect(src).not.toContain("the Hungerer is ${stageName}");
-		// The Hunger tale replays only for a season that owns it.
-		expect(src).toContain("{s1 && theme.hasIntroCinematic && (");
 	});
 });

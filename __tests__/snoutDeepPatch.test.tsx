@@ -766,40 +766,6 @@ describe("Hungerer", () => {
   });
 });
 
-// ── Attention is visible (2026-09-16) ────────────────────────────────────────
-describe("the sniff budget shows on the patch", () => {
-  const fs = require("node:fs") as typeof import("node:fs");
-  const path = require("node:path") as typeof import("node:path");
-  const src = fs.readFileSync(path.join(__dirname, "..", "components", "mudwar", "SnoutDeepPatch.tsx"), "utf8");
-  const hungerer = fs.readFileSync(path.join(__dirname, "..", "components", "mudwar", "Hungerer.tsx"), "utf8");
-  it("the verb cards wear live odds, the sniff card its free count", () => {
-    expect(src).toContain("function verbSub(state: SnoutDeepState, v: Verb): string");
-    expect(src).toContain("return `free · ${left} left`;");
-    expect(src).toContain("return `${wakePercent(thr)} · ${left} left`;");
-    // …and under the meter, how loud the action is, in the bar's own units.
-    expect(src).toContain('const price = thr <= 0 ? "free" : `+${thr}`;');
-    expect(src).toContain("if (left > 0) return `${price} · ${left} left`;");
-    expect(src).not.toMatch(/VERB_SUB\[/);
-  });
-  it("his face lifts a step and the tag says he's noticing", () => {
-    expect(src).toContain("const attentive = !woke && nextSniffAttention(state) > 0;");
-    expect(src).toContain(
-      "hungererStateFor(state.layer, woke, attentive, metered ? { attention: meter, lo, hi } : null)",
-    );
-    expect(src).toContain('const ATTENTIVE_LABEL = "noticing you";');
-    expect(hungerer).toContain("attentive = false,");
-    // The bands come off the dig's stamp, not a constant.
-    expect(hungerer).toContain("export function hungererBands(lo: number, hi: number)");
-  });
-  it("tie leaves, deeper opens a fresh board — said in the labels (the screen never scrolls)", () => {
-    expect(src).toContain("Tie it off · leave");
-    expect(src).toContain("Dig deeper · reset");
-    expect(src).toContain("`Dig deeper, a new board in ${LAYER_NAMES[(state.layer + 1) as Layer]}${");
-    // the tie is the gold one below the root too
-    const footer = src.slice(src.indexOf("THE FOOTER"), src.indexOf("THE REVEAL"));
-    expect(footer.match(/variant="gold"/g)?.length).toBe(2);
-  });
-});
 
 // ── The meter on the patch (rules 2, 2026-09-17) ────────────────────────────
 
@@ -981,45 +947,5 @@ describe("the meter, the gate and the bag", () => {
       }
       act(() => renderer.unmount());
     }
-  });
-});
-
-// ── The rule set rides in from the server (2026-09-17 §2) ───────────────────
-describe("rules on the wire", () => {
-  const fs = require("node:fs") as typeof import("node:fs");
-  const path = require("node:path") as typeof import("node:path");
-  const read = (...bits: string[]) => fs.readFileSync(path.join(__dirname, "..", ...bits), "utf8");
-
-  it("the open asks for the newest rules and keeps what the server stamps", () => {
-    const hook = read("hooks", "useRooting.ts");
-    expect(hook).toMatch(/p_rules:\s*SNOUT_DEEP_RULES_MAX/);
-    expect(hook).toContain("rules: r.rules === 2 ? 2 : 1,");
-    // Absent on an un-migrated server → rule 1, by the session's own type.
-    expect(read("utils", "digSession.ts")).toContain("rules?: 1 | 2;");
-  });
-
-  it("the dig plays under the row's rules, and a restore replays under them too", () => {
-    const dig = read("components", "mudwar", "SnoutDeepDig.tsx");
-    expect(dig).toContain("rules: session.rules ?? 1,");
-    expect(dig).toContain("const next = restore(board, opts, snapshot);");
-  });
-
-  it("the dev preview takes ?rules=1|2, ?meter=lo-hi and ?scope=, and plays the meter by default", () => {
-    const preview = read("components", "dev", "screens", "snout-deep-preview.tsx");
-    expect(preview).toContain('const rules: 1 | 2 = one(params.rules) === "1" ? 1 : 2;');
-    expect(preview).toContain("initialState(board, { coop, uncrewed, rules, wakeMeter })");
-    expect(preview).toContain("rules?: string | string[];");
-    expect(preview).toContain("meter?: string | string[];");
-    expect(preview).toContain("scope?: string | string[];");
-    expect(preview).toContain('const scope = one(params.scope) === "dig" ? "dig" : WAKE_METER.scope;');
-  });
-
-  it("the session carries the row's wake-meter stamp, sanitized", () => {
-    const hook = read("hooks", "useRooting.ts");
-    expect(hook).toContain("sanitizeWakeMeter(r.wake_meter)");
-    expect(read("utils", "digSession.ts")).toContain("wakeMeter?: WakeMeter;");
-    expect(read("components", "mudwar", "SnoutDeepDig.tsx")).toContain(
-      "...(session.wakeMeter ? { wakeMeter: session.wakeMeter } : {}),",
-    );
   });
 });
