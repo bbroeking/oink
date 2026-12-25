@@ -827,8 +827,20 @@ export function useRooting() {
     setRecoveredUserId(null);
   }, []);
 
+  const lastAuthUserIdRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    const listener = supabase.auth.onAuthStateChange?.(() => {
+    const listener = supabase.auth.onAuthStateChange?.((event, session) => {
+      const nextUserId = session?.user?.id ?? null;
+      const prevUserId = lastAuthUserIdRef.current;
+      lastAuthUserIdRef.current = nextUserId;
+      // Only clear on sign-out or actual account switch; ignore TOKEN_REFRESHED
+      // and INITIAL_SESSION for the same user so active digs aren't wiped.
+      if (
+        event !== "SIGNED_OUT" &&
+        (prevUserId === undefined || prevUserId === nextUserId)
+      ) {
+        return;
+      }
       dispatch({ type: "cleared" });
       dispatch({ type: "submission_settled" });
       setPendingSubmission(null);

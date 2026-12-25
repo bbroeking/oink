@@ -112,6 +112,7 @@ export function useLoungePeers(
 				seen.add(key);
 				const existing = peersRef.current.get(key);
 				if (existing) {
+					if (state[key][0]?.username) existing.username = state[key][0].username;
 					existing.station = state[key][0]?.station ?? null;
 					existing.pigId = isPigId(state[key][0]?.pigId) ? state[key][0].pigId : "rosie";
 				}

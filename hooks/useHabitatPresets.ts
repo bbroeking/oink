@@ -178,8 +178,11 @@ export function useHabitatPresets(
     } catch {
       // Invalid receipts are discarded below.
     }
-    if (pending) await runPending(pending, true);
-    else if (raw) await AsyncStorage.removeItem(key(id));
+    let pendingFailed = false;
+    if (pending) {
+      const pendingResult = await runPending(pending, true);
+      pendingFailed = !pendingResult || !pendingResult.ok;
+    } else if (raw) await AsyncStorage.removeItem(key(id));
     if (!enabledRef.current) {
       if (run === generation.current && account.current === id) {
         setLoading(false);
@@ -192,7 +195,7 @@ export function useHabitatPresets(
       setData(result);
       setDataAccountId(id);
       setSupported(true);
-      setError(null);
+      if (!pendingFailed) setError(null);
     } else if (
       ["not_found", "unknown_function", "invalid_response"].includes(
         result.reason,

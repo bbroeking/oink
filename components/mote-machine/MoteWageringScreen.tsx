@@ -58,6 +58,7 @@ export function MoteWageringScreen() {
   const [phase, setPhase] = useState<Phase>(0); const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false); const [error, setError] = useState<string | null>(null);
   const [runtimeVersion, setRuntimeVersion] = useState<string | null>(null);
+  const [runtimeKey, setRuntimeKey] = useState(0);
   const [spinToken, setSpinToken] = useState(0); const [resetToken, setResetToken] = useState(0);
   const [sheet, setSheet] = useState<"paytable" | "history" | "settings" | null>(null);
   const [history, setHistory] = useState<MoteHistoryEnvelope>({ plays: [], next_cursor: null, wallet: { motes: 0, revision: 0 } });
@@ -94,9 +95,12 @@ export function MoteWageringScreen() {
     }
   }, [acceptance, applyWallet, client]);
   useEffect(() => {
-    const auth = acceptance ? null : supabase.auth.onAuthStateChange((_event, session) => {
-      activeAccount.current = session?.user.id ?? null; generation.current += 1;
-      pending.current = null; inFlight.current = false; setAccountId(session?.user.id ?? null);
+    const auth = acceptance ? null : supabase.auth.onAuthStateChange((event, session) => {
+      const nextId = session?.user.id ?? null;
+      if (event !== "SIGNED_OUT" && nextId === activeAccount.current) return;
+      if (settleTimer.current) { clearTimeout(settleTimer.current); settleTimer.current = null; }
+      activeAccount.current = nextId; generation.current += 1;
+      pending.current = null; inFlight.current = false; setBusy(false); setAccountId(nextId);
       setState(undefined); setWallet(null); setReceipt(null); setUncertain(false);
       setHistory({ plays: [], next_cursor: null, wallet: { motes: 0, revision: 0 } }); void hydrate();
     });
@@ -127,8 +131,10 @@ export function MoteWageringScreen() {
     sensory.playPresentation(sensoryPlay);
     if (!(quiet && presentationVersion === "mote-animation-v3")) setSpinToken((value) => value + 1);
     if (settleTimer.current) clearTimeout(settleTimer.current);
+    const ownerAccount = command.accountId;
     settleTimer.current = setTimeout(() => {
-      if (!mounted.current) return; setPhase(4); setBusy(false); inFlight.current = false;
+      settleTimer.current = null;
+      if (!mounted.current || activeAccount.current !== ownerAccount) return; setPhase(4); setBusy(false); inFlight.current = false;
       if (!announced.current.has(result.spin_id)) {
         announced.current.add(result.spin_id); AccessibilityInfo.announceForAccessibility(outcomeSpoken(result, currentWallet));
         // The unlock is the one outcome that lands somewhere other than the
@@ -230,7 +236,7 @@ export function MoteWageringScreen() {
     <Stack.Screen options={{ headerShown: false, gestureEnabled: !busy }} />
     <View style={styles.page}>
       <View style={styles.machine}>
-        <MoteMachineRive spinToken={spinToken} resetToken={resetToken} resultValue={presentation?.resultValue ?? 3}
+        <MoteMachineRive key={runtimeKey} spinToken={spinToken} resetToken={resetToken} resultValue={presentation?.resultValue ?? 3}
           mode={presentation?.mode ?? (mode === "wager" ? 1 : 0)} stakeMotes={presentation?.stakeMotes ?? actualStake}
           outcomeCode={presentation?.outcomeCode ?? 0} leftStop={presentation?.leftStop ?? 0} centerStop={presentation?.centerStop ?? 0}
           rightStop={presentation?.rightStop ?? 0} newlyUnlocked={presentation?.newlyUnlocked ?? false}
@@ -241,7 +247,8 @@ export function MoteWageringScreen() {
           confirmedRewardLabel={receipt ? confirmedReward(receipt) : undefined}
           forceFailure={params.forceRiveFailure === "1"} onRequestPlay={uncertain ? recover : play}
           onRuntimeReady={(version) => setRuntimeVersion(version ?? "mote-animation-v3")}
-          onRuntimeError={() => { setRuntimeVersion(null); sensory.stop(); setBusy(false); inFlight.current = false; }} onRetryRuntime={() => setRuntimeVersion(null)} />
+          onRuntimeError={() => { if (settleTimer.current) { clearTimeout(settleTimer.current); settleTimer.current = null; } setRuntimeVersion(null); sensory.stop(); setBusy(false); inFlight.current = false; }}
+          onRetryRuntime={() => { setRuntimeVersion(null); setRuntimeKey((value) => value + 1); }} />
         <MoteRosieStage phase={phase} outcome={receipt ? (receipt.outcome === "legacy_resource" ? legacyOutcomeForAmount(receipt.resource_amount) : receipt.outcome) : null}
           receiptId={receipt?.spin_id ?? null} newlyUnlocked={receipt?.newly_unlocked ?? false} replayed={replayed}
           reduceMotion={motion.reduceMotion} presentationVersion={runtimeVersion === "mote-animation-v4" ? "mote-animation-v4" : "mote-animation-v3"}

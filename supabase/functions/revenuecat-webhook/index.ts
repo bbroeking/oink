@@ -38,6 +38,7 @@ interface RcEvent {
 		entitlement_ids?: string[];
 		product_id?: string;
 		expiration_at_ms?: number;
+		cancel_reason?: string;
 		environment?: "SANDBOX" | "PRODUCTION";
 	};
 }
@@ -56,12 +57,26 @@ const ACTIVATING_EVENTS = new Set([
 ]);
 
 const DEACTIVATING_EVENTS = new Set([
-	"CANCELLATION",
 	"EXPIRATION",
 	"BILLING_ISSUE",
 	"REFUND",
 	"SUBSCRIPTION_PAUSED",
 ]);
+
+function shouldDeactivatePro(event: RcEvent["event"]): boolean {
+	if (DEACTIVATING_EVENTS.has(event.type)) return true;
+	// RevenueCat emits CANCELLATION when auto-renew is turned off while the
+	// paid period is still active; only revoke immediately on refund/support
+	// revocation or if the entitlement is already expired.
+	if (event.type === "CANCELLATION") {
+		if (event.cancel_reason === "CUSTOMER_SUPPORT") return true;
+		return (
+			typeof event.expiration_at_ms === "number" &&
+			event.expiration_at_ms <= Date.now()
+		);
+	}
+	return false;
+}
 
 Deno.serve(async (req) => {
 	// Fail closed if the shared webhook secret or Supabase service client is
@@ -166,7 +181,7 @@ Deno.serve(async (req) => {
 		return new Response("ok activated", { status: 200 });
 	}
 
-	if (DEACTIVATING_EVENTS.has(event.type) && isPro) {
+	if (shouldDeactivatePro(event) && isPro) {
 		// Don't stomp an active referral-granted free month of Slop Club.
 		// Prefer the single atomic SQL RPC (no TOCTOU race and 1 round-trip
 		// instead of 2), falling back cleanly to the 2-step read+update if the

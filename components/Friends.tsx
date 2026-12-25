@@ -1837,6 +1837,7 @@ function AddFriend({ userId, onSent }: { userId: string; onSent: () => void }) {
 	// Debounced search-as-you-type. MOTION.debounce is short enough to feel
 	// live but long enough to avoid hammering the RPC on every keystroke.
 	useEffect(() => {
+		let cancelled = false;
 		if (debounceRef.current) clearTimeout(debounceRef.current);
 		const q = query.trim();
 		if (q.length < 1) {
@@ -1847,10 +1848,12 @@ function AddFriend({ userId, onSent }: { userId: string; onSent: () => void }) {
 		setSearching(true);
 		debounceRef.current = setTimeout(async () => {
 			const data = await searchUsers(q, 10);
+			if (cancelled) return;
 			setResults(data);
 			setSearching(false);
 		}, MOTION.debounce);
 		return () => {
+			cancelled = true;
 			if (debounceRef.current) clearTimeout(debounceRef.current);
 		};
 	}, [query, searchNonce]);

@@ -194,6 +194,7 @@ describe("http", () => {
 
 		assert.equal((await fetch(`${base}/v1/invites/ABCD2345`)).status, 404);
 		assert.equal((await fetch(`${base}/v1/invites/nope`)).status, 404);
+		assert.equal((await fetch(`${base}/v1/invites/%E0%A4%A`)).status, 400);
 		let limited = 0;
 		for (let i = 0; i < 25; i++) {
 			const res = await fetch(`${base}/v1/invites/ABCD2345`, { headers: { "CF-Connecting-IP": "203.0.113.9" } });

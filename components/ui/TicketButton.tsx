@@ -62,6 +62,7 @@ function TicketChrome({
   stub: string;
   pressed: boolean;
 }) {
+  const clipId = `ticket-face-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const mainOffset = pressed ? 3 : 0;
   const shadowOffset = pressed ? 3 : 5;
   return (
@@ -74,7 +75,7 @@ function TicketChrome({
       style={StyleSheet.absoluteFill}
     >
       <Defs>
-        <ClipPath id="ticket-face">
+        <ClipPath id={clipId}>
           <Path
             d={TICKET_PATH}
             transform={`translate(${mainOffset} ${mainOffset})`}
@@ -97,7 +98,7 @@ function TicketChrome({
         width={112}
         height={68}
         fill={stub}
-        clipPath="url(#ticket-face)"
+        clipPath={`url(#${clipId})`}
       />
       <Path
         d={TICKET_PATH}

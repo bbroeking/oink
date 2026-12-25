@@ -14,18 +14,24 @@ export default function Login() {
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
-    const res = await fetch("/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: pw }),
-    });
-    setBusy(false);
-    if (res.ok) {
-      router.push("/");
-      router.refresh();
-    } else {
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: pw }),
+      });
+      if (res.ok) {
+        router.push("/");
+        router.refresh();
+      } else {
+        setShowErr(true);
+        setShakeKey((k) => k + 1); // restart the shake animation
+      }
+    } catch {
       setShowErr(true);
-      setShakeKey((k) => k + 1); // restart the shake animation
+      setShakeKey((k) => k + 1);
+    } finally {
+      setBusy(false);
     }
   }
 

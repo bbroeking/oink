@@ -322,6 +322,13 @@ export class Hub implements Presence {
 		this.deps.log.info("pig signed in", { userId, session: session.id, client: msg.client });
 
 		const rooms = await this.deps.rooms.summariesFor(userId);
+		if (
+			session.superseded ||
+			session.ws.readyState !== WebSocket.OPEN ||
+			this.sessions.get(userId) !== session
+		) {
+			return;
+		}
 		this.write(session, {
 			t: "welcome",
 			userId,

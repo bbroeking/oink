@@ -299,10 +299,11 @@ export function useShopCatalog(): UseShopCatalog {
     return () => subscription.remove();
   }, [focused, load]);
 
+  const countingDown = resetsIn > 0;
   useEffect(() => {
     // Errors retry on explicit action or focus, never on a 2-second loop.
     if (!focused || !appActive || loading || error) return;
-    if (resetsIn <= 0) {
+    if (!countingDown) {
       // Countdown parked at 0 — the shop rolled over UTC midnight while
       // this screen stayed open. Refetch today's shop + reseed the timer
       // instead of freezing on yesterday's items. The 2s delay guards
@@ -317,7 +318,7 @@ export function useShopCatalog(): UseShopCatalog {
     }
     const t = setInterval(() => setResetsIn((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
-  }, [appActive, focused, loading, error, resetsIn, load]);
+  }, [appActive, focused, loading, error, countingDown, load]);
 
   const patchActiveIds = useCallback(
     (update: Record<string, string | null>) => {

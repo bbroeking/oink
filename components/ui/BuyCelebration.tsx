@@ -94,8 +94,8 @@ export const BuyCelebration = forwardRef<BuyCelebrationHandle>(
 							useNativeDriver: true,
 						})
 					)
-				).start(() => {
-					setParticles([]);
+				).start(({ finished }) => {
+					if (finished) setParticles([]);
 				});
 			},
 			[player]

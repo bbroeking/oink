@@ -49,6 +49,7 @@ interface QueueEntry {
 	userId: string;
 	games: GameId[];
 	since: number;
+	cancelled?: boolean;
 }
 
 export interface MatchmakerDeps {
@@ -70,6 +71,8 @@ export interface MatchmakerDeps {
 
 export class Matchmaker {
 	private readonly waiting = new Map<string, QueueEntry>();
+	/** Entries temporarily reserved while seating into a gathering party lobby. */
+	private readonly reserving = new Map<string, QueueEntry>();
 	/** Party tables pulling in queued pigs, with the entries that formed
 	 *  them (so a table that never fills can send its pigs back to wait). */
 	private readonly gathering = new Map<string, QueueEntry[]>();
@@ -112,7 +115,15 @@ export class Matchmaker {
 
 	/** Leaves the live queue. True if the pig was waiting. */
 	leave(userId: string, notify = true): boolean {
-		const had = this.waiting.delete(userId);
+		const waitingEntry = this.waiting.get(userId);
+		if (waitingEntry) waitingEntry.cancelled = true;
+		const hadWaiting = this.waiting.delete(userId);
+		const reserved = this.reserving.get(userId);
+		if (reserved) {
+			reserved.cancelled = true;
+			this.reserving.delete(userId);
+		}
+		const had = hadWaiting || !!reserved;
 		if (had && notify) this.sendState(userId);
 		return had;
 	}
@@ -122,7 +133,7 @@ export class Matchmaker {
 		this.stopped = true;
 		this.sweepTimer?.cancel();
 		this.sweepTimer = null;
-		for (const userId of [...this.waiting.keys()]) this.leave(userId);
+		for (const userId of new Set([...this.waiting.keys(), ...this.reserving.keys()])) this.leave(userId);
 	}
 
 	/** Boot: play-by-push tables read back with a chair still open rejoin the
@@ -286,9 +297,26 @@ export class Matchmaker {
 		for (const e of [...this.waiting.values()].sort((x, y) => x.since - y.since)) {
 			if (m.state.phase !== "lobby" || !m.state.seats.includes(null)) break;
 			if (!e.games.includes(gameId)) continue;
-			if (await this.seatAtGathering(m, e)) {
-				this.waiting.delete(e.userId);
+			if (this.waiting.get(e.userId) !== e || e.cancelled) continue;
+			this.waiting.delete(e.userId);
+			this.reserving.set(e.userId, e);
+			let seated = false;
+			try {
+				seated = await this.seatAtGathering(m, e);
+			} finally {
+				if (this.reserving.get(e.userId) === e) this.reserving.delete(e.userId);
+			}
+			if (seated) {
 				this.sendState(e.userId);
+			} else if (
+				!e.cancelled &&
+				!this.stopped &&
+				!this.waiting.has(e.userId) &&
+				this.deps.presence.isOnline(e.userId) &&
+				!this.deps.rooms.liveTableOf(e.userId)
+			) {
+				this.waiting.set(e.userId, e);
+				this.ensureSweep();
 			}
 		}
 		if (m.state.phase === "lobby") {
@@ -307,9 +335,11 @@ export class Matchmaker {
 	}
 
 	private async seatAtGathering(m: ManagedRoom, entry: QueueEntry): Promise<boolean> {
+		if (entry.cancelled) return false;
 		const card = this.deps.players.get(entry.userId)?.card;
 		if (!card) return false;
 		return this.deps.rooms.run(m, async () => {
+			if (entry.cancelled || this.deps.rooms.liveTableOf(entry.userId)) return false;
 			const s = m.state;
 			if (s.phase !== "lobby" || !this.fitsTable(entry.userId, s)) return false;
 			const taken = takeSeat(s, m.game, card, this.deps.clock.now());

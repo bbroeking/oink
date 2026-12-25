@@ -522,7 +522,9 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 						useNativeDriver: true,
 					}),
 				]),
-			]).start(() => setToast(null));
+			]).start(({ finished }) => {
+				if (finished) setToast(null);
+			});
 		},
 		[motion, toastOpacity, toastY],
 	);

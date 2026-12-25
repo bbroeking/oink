@@ -17,7 +17,7 @@
 // null-RPC empty boards) lives here; the component maps
 // `error`/`loading`/`rows` to its cozy cards, champion poster, and ranked rows.
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router/react-navigation";
 import type { TitlePlacement } from "@/constants/title_types";
 import { supabase } from "@/utils/supabase";
@@ -291,7 +291,9 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 		[],
 	);
 
+	const refreshGenRef = useRef(0);
 	const refresh = useCallback(async () => {
+		const gen = ++refreshGenRef.current;
 		setLoading(true);
 		setHasMore(false);
 		setError(false);
@@ -300,11 +302,13 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 			const {
 				data: { session },
 			} = await supabase.auth.getSession();
+			if (refreshGenRef.current !== gen) return;
 			const user = session?.user ?? null;
 			setMyId(user?.id ?? null);
 			// Which column the Board ranks by (fail-soft: lifetime). Read once
 			// per refresh so every query in it agrees.
 			await refreshBoardColumn().catch(() => false);
+			if (refreshGenRef.current !== gen) return;
 			const col = boardColumn();
 			setColumn(col);
 
@@ -316,6 +320,7 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 					pairLeaderboard(25),
 					enemyLeaderboard(25),
 				]);
+				if (refreshGenRef.current !== gen) return;
 				// Both envelopes discriminate on `ok`, so branching on it narrows
 				// the union directly — no cast needed.
 				setPairs(pairRes?.ok ? pairRes.pairs : []);
@@ -338,6 +343,7 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 				>("alignment_leaderboard", {
 					per_side: 25,
 				});
+				if (refreshGenRef.current !== gen) return;
 				const mapped: LeaderboardEntry[] = (rows ?? []).map((r) => ({
 					id: r.user_id,
 					username: r.username,
@@ -360,6 +366,7 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 			if (scope === "friends") {
 				// Bounded by the 100-friend cap — fetch once, no pagination.
 				const friends = await getFriendIds();
+				if (refreshGenRef.current !== gen) return;
 				const friendIds = [...(friends ?? []), ...(user ? [user.id] : [])];
 				if (friendIds.length === 0) {
 					setLeaderboard([]);
@@ -376,8 +383,11 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 					// row shape; declare our known row type through the builder
 					// (matches the global path) instead of casting .data.
 					.returns<RawRow[]>();
+				if (refreshGenRef.current !== gen) return;
 				if (result.error) throw result.error;
-				setLeaderboard(await withSwaps(normalize(result.data, col)));
+				const enriched = await withSwaps(normalize(result.data, col));
+				if (refreshGenRef.current !== gen) return;
+				setLeaderboard(enriched);
 				return;
 			}
 
@@ -387,6 +397,7 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 			// single satchel_swaps_for call in parallel with fetchYouOnGlobal
 			// (3 RTTs total, zero duplicate satchel_swaps_for RPC).
 			const rawPage = await fetchGlobalPage(0, LEADERBOARD_PAGE_SIZE, col);
+			if (refreshGenRef.current !== gen) return;
 			const myIdx = user ? rawPage.findIndex((r) => r.id === user.id) : -1;
 			let firstPage: LeaderboardEntry[];
 			let mine: YouOnBoard | null;
@@ -413,6 +424,7 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 				firstPage = await withSwaps(rawPage);
 				mine = null;
 			}
+			if (refreshGenRef.current !== gen) return;
 			setLeaderboard(firstPage);
 			setYou(mine);
 			setHasMore(
@@ -422,17 +434,19 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 
 			rpc("mark_all_pass_events_seen").then(() => {});
 		} catch (err) {
+			if (refreshGenRef.current !== gen) return;
 			log.error("Error fetching leaderboard:", err);
 			// Both the titles-join select and its no-titles retry threw — the
 			// Board couldn't load. Surface a retry instead of an empty list.
 			setError(true);
 		} finally {
-			setLoading(false);
+			if (refreshGenRef.current === gen) setLoading(false);
 		}
 	}, [scope, fetchGlobalPage]);
 
 	const loadMore = useCallback(async () => {
-		if (loadingMore || !hasMore) return;
+		if (loadingMore || !hasMore || scope !== "global") return;
+		const gen = refreshGenRef.current;
 		setLoadingMore(true);
 		try {
 			const from = leaderboard.length;
@@ -441,7 +455,10 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 				setHasMore(false);
 				return;
 			}
-			const next = await fetchGlobalPage(from, want, column);
+			const rawNext = await fetchGlobalPage(from, want, column);
+			if (refreshGenRef.current !== gen) return;
+			const next = await withSwaps(rawNext);
+			if (refreshGenRef.current !== gen) return;
 			// Dedupe by id, keeping the already-shown row: even with the stable
 			// id tiebreaker, a row's tickles_earned can change between the
 			// first-page fetch and this one (someone tickles mid-scroll),
@@ -459,7 +476,7 @@ export function useLeaderboard(scope: Scope): UseLeaderboard {
 		} finally {
 			setLoadingMore(false);
 		}
-	}, [loadingMore, hasMore, leaderboard.length, fetchGlobalPage, column]);
+	}, [loadingMore, hasMore, scope, leaderboard.length, fetchGlobalPage, column]);
 
 	useFocusEffect(
 		useCallback(() => {

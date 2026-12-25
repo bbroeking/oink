@@ -93,15 +93,22 @@ export default function TabLayout() {
 		}
 	}, []);
 
+	const usernameReqGenRef = useRef(0);
+	const sessionUserIdRef = useRef<string | null>(session?.user.id ?? null);
+	sessionUserIdRef.current = session?.user.id ?? null;
+
 	const refetchUsername = useCallback(async () => {
-		if (!session) return;
+		const uid = session?.user.id;
+		if (!uid) return;
+		const reqGen = ++usernameReqGenRef.current;
 		setUsernameError(false);
 		try {
 			const { data, error } = await supabase
 				.from("profiles")
 				.select("username")
-				.eq("id", session.user.id)
+				.eq("id", uid)
 				.single();
+			if (usernameReqGenRef.current !== reqGen || sessionUserIdRef.current !== uid) return;
 			const resolved = resolveUsernameFetch({ data, error });
 			if (resolved === undefined) {
 				// Fetch failed — fall through to the retry path; never treat this
@@ -112,6 +119,7 @@ export default function TabLayout() {
 			clearUsernameRetry();
 			setUsername(resolved);
 		} catch {
+			if (usernameReqGenRef.current !== reqGen || sessionUserIdRef.current !== uid) return;
 			const delay = retryDelayMs(usernameAttemptRef.current, USERNAME_BACKOFF_MS);
 			if (delay == null) {
 				setUsernameError(true);

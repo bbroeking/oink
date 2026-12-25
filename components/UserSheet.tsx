@@ -446,6 +446,16 @@ function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Prop
 		}
 	};
 
+	const blockDismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	useEffect(() => {
+		return () => {
+			if (blockDismissTimer.current) {
+				clearTimeout(blockDismissTimer.current);
+				blockDismissTimer.current = null;
+			}
+		};
+	}, [targetUserId]);
+
 	const doBlock = async () => {
 		if (!stats || blockBusy) return;
 		setBlockBusy(true);
@@ -460,7 +470,11 @@ function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Prop
 		setFeedback(`${stats.username ?? "User"} blocked. They can no longer interact with you.`);
 		onFriendshipChanged?.();
 		// Close the sheet after a brief beat so the toast reads.
-		setTimeout(onDismiss, MOTION.beat);
+		if (blockDismissTimer.current) clearTimeout(blockDismissTimer.current);
+		blockDismissTimer.current = setTimeout(() => {
+			blockDismissTimer.current = null;
+			onDismiss();
+		}, MOTION.beat);
 	};
 
 	const doReport = async () => {
@@ -746,29 +760,31 @@ function UserSheetSession({ targetUserId, onDismiss, onFriendshipChanged }: Prop
 			    Apple Guideline 1.2 for any app with user-to-user
 			    social features. Low-prominence by design so the
 			    sheet doesn't feel hostile. `·` stays typography. */}
-			<View style={styles.moderationRow}>
-				<Button
-					variant="link"
-					size="xs"
-					onPress={() => setReportOpen(true)}
-					accessibilityLabel={`Report ${stats.username ?? "this user"}`}
-					accessibilityHint="Asks to confirm, then sends a report to our review team"
-				>
-					Report
-				</Button>
-				<T role="hand" tone="secondary">
-					·
-				</T>
-				<Button
-					variant="link"
-					size="xs"
-					onPress={() => setBlockOpen(true)}
-					accessibilityLabel={`Block ${stats.username ?? "this user"}`}
-					accessibilityHint="Asks to confirm, then stops all interaction either way"
-				>
-					Block
-				</Button>
-			</View>
+			{stats.friendship_status !== "self" && (
+				<View style={styles.moderationRow}>
+					<Button
+						variant="link"
+						size="xs"
+						onPress={() => setReportOpen(true)}
+						accessibilityLabel={`Report ${stats.username ?? "this user"}`}
+						accessibilityHint="Asks to confirm, then sends a report to our review team"
+					>
+						Report
+					</Button>
+					<T role="hand" tone="secondary">
+						·
+					</T>
+					<Button
+						variant="link"
+						size="xs"
+						onPress={() => setBlockOpen(true)}
+						accessibilityLabel={`Block ${stats.username ?? "this user"}`}
+						accessibilityHint="Asks to confirm, then stops all interaction either way"
+					>
+						Block
+					</Button>
+				</View>
+			)}
 		</>
 	);
 

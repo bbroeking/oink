@@ -871,7 +871,7 @@ function BarnVisitSession({
 				schedule(tireOut, 520, token);
 			} else if (queuedTap.current) {
 				queuedTap.current = false;
-				schedule(() => void tickle(), 0, token);
+				schedule(() => void tickleRef.current(), 0, token);
 			}
 		} else if (r.reason === "cooldown") {
 			// `cooldown` is the server's ONE word for two different refusals —
@@ -895,6 +895,8 @@ function BarnVisitSession({
 			}
 		}
 	};
+	const tickleRef = useRef(tickle);
+	tickleRef.current = tickle;
 
 	// The host's name, resolved once. It reaches the screen in exactly one
 	// visible place (the header plaque); everything else that carries it is a
@@ -1292,6 +1294,7 @@ function BarnVisitSession({
 									reaction={hostReaction}
 									onReactionDone={() => setHostReaction(null)}
 									floats={floats}
+									burstRef={hostConfettiRef}
 								/>
 								)}
 								{greeted && !hostSpent && !hostAway && (

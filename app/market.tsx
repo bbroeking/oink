@@ -144,9 +144,18 @@ export default function MarketScreen() {
 		momentsRef.current.add(key);
 		const flag = await AsyncStorage.getItem(key).catch(() => null);
 		if (flag === "1" || !mountedRef.current) return;
+		if (findId && (stackRef.current[stackRef.current.length - 1] !== "find" || findIdRef.current !== findId)) {
+			momentsRef.current.delete(key);
+			return;
+		}
 		const m: PendingMoment = { timer: null, id: null, findId };
 		m.timer = setTimeout(() => {
 			m.timer = null;
+			if (findId && (stackRef.current[stackRef.current.length - 1] !== "find" || findIdRef.current !== findId)) {
+				pendingMoments.current.delete(key);
+				momentsRef.current.delete(key);
+				return;
+			}
 			m.id = pushRef.current(r, {
 				urgent: true,
 				onShow: () => {
@@ -182,6 +191,8 @@ export default function MarketScreen() {
 	const [stack, setStack] = useState<Place[]>(["home"]);
 	const place = stack[stack.length - 1];
 	const [findId, setFindId] = useState<SatchelFindId>("pinecone");
+	const findIdRef = useRef(findId);
+	findIdRef.current = findId;
 	const [findView, setFindView] = useState<MarketFindView | null>(null);
 	const [boardF, setBoardF] = useState<BoardFilter>("all");
 	const [boardShown, setBoardShown] = useState<number>(BoardView.PAGE);

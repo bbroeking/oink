@@ -124,6 +124,9 @@ function ConfettiBit({
 	onDone?: () => void;
 }) {
 	const v = useRef(new Animated.Value(0)).current;
+	const onDoneRef = useRef(onDone);
+	onDoneRef.current = onDone;
+	const hasOnDone = Boolean(onDone);
 	useEffect(() => {
 		const anim = still
 			? Animated.timing(v, {
@@ -143,15 +146,18 @@ function ConfettiBit({
 		anim.start();
 		// Only one bit owns the teardown timer (the caller passes onDone to the
 		// first), so a burst unmounts once rather than sixteen times.
-		const id = onDone
-			? setTimeout(onDone, still ? STATIC_FADE_MS + MOTION.beat : BURST_MS + 120)
+		const id = hasOnDone
+			? setTimeout(
+					() => onDoneRef.current?.(),
+					still ? STATIC_FADE_MS + MOTION.beat : BURST_MS + 120
+				)
 			: null;
 		return () => {
 			anim.stop();
 			v.stopAnimation();
 			if (id) clearTimeout(id);
 		};
-	}, [v, still, bit.delay, onDone]);
+	}, [v, still, bit.delay, hasOnDone]);
 
 	const travelX = bit.dx * size;
 	const travelY = bit.dy * size;
