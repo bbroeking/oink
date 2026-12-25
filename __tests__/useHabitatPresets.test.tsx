@@ -169,4 +169,72 @@ describe("useHabitatPresets", () => {
     });
     act(() => tree.unmount());
   });
+
+  it("skips backend.fetch while disabled when no pending receipt exists and fetches once opened", async () => {
+    const fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      presets: [],
+      activeSlot: null,
+    });
+    const backend = { fetch, save: jest.fn(), activate: jest.fn() } as any;
+    let hook: ReturnType<typeof useHabitatPresets> | null = null;
+    const Probe = ({ enabled }: { enabled: boolean }) => {
+      hook = useHabitatPresets("account-a", backend, enabled);
+      return null;
+    };
+    const tree = TestRenderer.create(<Probe enabled={false} />);
+    await flush();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(hook!.loading).toBe(false);
+
+    await act(async () => {
+      tree.update(<Probe enabled />);
+    });
+    await flush();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+  });
+
+  it("still replays a pending crash-recovery receipt while disabled", async () => {
+    await AsyncStorage.setItem(
+      "habitat:v1:account-a:preset-pending",
+      JSON.stringify({
+        kind: "save",
+        accountId: "account-a",
+        input: {
+          slot: 1,
+          name: "Recovered",
+          positions: HABITAT_STARTER_POSITIONS,
+          expectedRevision: null,
+          requestId: "req-recover-1",
+        },
+      }),
+    );
+    const fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      presets: [],
+      activeSlot: null,
+    });
+    const save = jest.fn().mockResolvedValue({
+      ok: true,
+      preset: {
+        slot: 1,
+        name: "Recovered",
+        positions: HABITAT_STARTER_POSITIONS,
+        revision: 1,
+      },
+      replayed: true,
+    });
+    const backend = { fetch, save, activate: jest.fn() } as any;
+    const Probe = () => {
+      useHabitatPresets("account-a", backend, false);
+      return null;
+    };
+    const tree = TestRenderer.create(<Probe />);
+    await flush();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][0].requestId).toBe("req-recover-1");
+    expect(await AsyncStorage.getItem("habitat:v1:account-a:preset-pending")).toBeNull();
+    act(() => tree.unmount());
+  });
 });

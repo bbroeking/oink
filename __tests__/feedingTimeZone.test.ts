@@ -121,3 +121,50 @@ test("cache hydration cannot overwrite a zone already confirmed by the server", 
   await hydration;
   expect(feedingTimeZone()).toBe("Europe/London");
 });
+
+describe("steady-state feeding timezone registration skip", () => {
+  test("skips redundant set_feeding_time_zone RPCs when device zone is unchanged", async () => {
+    resetFeedingTimeZoneSession("pig-a");
+    mockRpc.mockResolvedValue({
+      ok: true,
+      feeding_time_zone: "America/New_York",
+      pending_feeding_time_zone: null,
+      pending_effective_at: null,
+    });
+    await registerDeviceFeedingTimeZone("pig-a");
+    await registerDeviceFeedingTimeZone("pig-a");
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+
+    // Account reset clears the in-process skip cache.
+    resetFeedingTimeZoneSession("pig-b");
+    await registerDeviceFeedingTimeZone("pig-b");
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+  });
+
+  test("retries after a failed or ok:false response and re-registers when pending transition elapses", async () => {
+    resetFeedingTimeZoneSession("pig-a");
+    mockRpc
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ok: false, reason: "unauthenticated" })
+      .mockResolvedValueOnce({
+        ok: true,
+        feeding_time_zone: "America/New_York",
+        pending_feeding_time_zone: "America/Los_Angeles",
+        pending_effective_at: new Date(Date.now() - 1000).toISOString(),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        feeding_time_zone: "America/Los_Angeles",
+        pending_feeding_time_zone: null,
+        pending_effective_at: null,
+      });
+
+    await registerDeviceFeedingTimeZone("pig-a");
+    await registerDeviceFeedingTimeZone("pig-a");
+    await registerDeviceFeedingTimeZone("pig-a");
+    // Pending effective_at already elapsed -> must NOT skip!
+    await registerDeviceFeedingTimeZone("pig-a");
+    expect(mockRpc).toHaveBeenCalledTimes(4);
+    expect(feedingTimeZone()).toBe("America/Los_Angeles");
+  });
+});

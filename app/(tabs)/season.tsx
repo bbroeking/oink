@@ -1930,6 +1930,7 @@ export default function SeasonScreen() {
 					visible={guideOpen && !introOpen}
 					onDismiss={dismissGuide}
 					theme={theme}
+					meter={hunger}
 				/>
 			)}
 

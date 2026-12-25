@@ -7,7 +7,7 @@
 // season's opening state (stage "gorged") with available:false so surfaces can
 // render the looming, un-dented boss rather than an error or a blank.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router/react-navigation";
 import { rpc } from "@/utils/rpc";
 import { SEASON_THEMES, type HungerStage } from "@/utils/seasonTheme";
@@ -112,9 +112,11 @@ interface Wire {
 // in a modal that never blurs the season tab, so focus alone can't catch a
 // meter that just moved (the stale-cards bug, 2026-07-07).
 export function useHungerMeter(
-	refreshKey?: number
+	refreshKey?: number,
+	enabled = true
 ): HungerMeter & { refresh: () => Promise<void> } {
 	const [meter, setMeter] = useState<HungerMeter>(FALLBACK);
+	const prevRefreshKeyRef = useRef(refreshKey);
 
 	const refresh = useCallback(async () => {
 		const data = await rpc<Wire>("hunger_meter");
@@ -131,16 +133,21 @@ export function useHungerMeter(
 		});
 	}, []);
 
+	// Only re-fetch here when refreshKey actually changes after mount; initial
+	// mount + screen refocus are handled once by useFocusEffect below.
 	useEffect(() => {
-		refresh();
-	}, [refresh, refreshKey]);
+		if (prevRefreshKeyRef.current === refreshKey) return;
+		prevRefreshKeyRef.current = refreshKey;
+		if (enabled) void refresh();
+	}, [enabled, refresh, refreshKey]);
 
 	// Fetch-on-mount alone left the meter stale for a whole session; refetch
 	// whenever the hosting screen regains focus too.
 	useFocusEffect(
 		useCallback(() => {
-			refresh();
-		}, [refresh])
+			if (!enabled) return;
+			void refresh();
+		}, [enabled, refresh])
 	);
 
 	return { ...meter, refresh };

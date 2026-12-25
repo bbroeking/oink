@@ -7,8 +7,8 @@
 <meta name="description" content="A friend saved you a seat at the table in Tickle the Pig. Open the app and play together." />
 <!-- Invite codes are short-lived; nothing here is worth indexing. -->
 <meta name="robots" content="noindex" />
-<link rel="icon" href="/rosie.png" />
-<link rel="apple-touch-icon" href="/rosie.png" />
+<link rel="icon" href="/favicon.png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <!-- Open Graph so a shared link previews well. Scrapers never run the script
      below, so these stay general: the friend's name arrives with the fetch. -->
 <meta property="og:title" content="Come play with me in Tickle the Pig" />
@@ -29,11 +29,44 @@
      and site.css (the shared page layer); every behaviour from /tickle.js.
      `body.invite` is the visual delta; the panel and the invite lookup below
      are the content delta. -->
+<meta name="play-origin" content="https://ttp-play.onrender.com" />
+<link rel="preconnect" href="https://ttp-play.onrender.com" crossorigin />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Fredoka:wght@700&family=Nunito:wght@700;800;900&family=Patrick+Hand&display=swap" />
 <link rel="stylesheet" href="/tokens.css" />
 <link rel="stylesheet" href="/sticker.css" />
 <link rel="stylesheet" href="/site.css" />
+<script>
+  (function () {
+    var CODE_RE = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/;
+    function norm(raw) {
+      if (!raw) return null;
+      var c;
+      try { c = decodeURIComponent(raw); } catch (e) { return null; }
+      c = c.toUpperCase().trim();
+      return CODE_RE.test(c) ? c : null;
+    }
+    var parts = window.location.pathname.split('/').filter(Boolean);
+    var fromPath = parts.length >= 2 && parts[0].toLowerCase() === 'play' ? parts[1] : '';
+    var fromQuery = new URLSearchParams(window.location.search).get('code') || '';
+    var code = norm(fromPath) || norm(fromQuery);
+    if (!code || !window.fetch) return;
+    var meta = document.querySelector('meta[name="play-origin"]');
+    var origin = ((meta && meta.getAttribute('content')) || 'https://ttp-play.onrender.com').replace(/\/+$/, '');
+    var controller = window.AbortController ? new AbortController() : null;
+    var timer = window.setTimeout(function () { if (controller) controller.abort(); }, 8000);
+    window.__ttpInviteFetch = {
+      code: code,
+      promise: fetch(origin + '/v1/invites/' + encodeURIComponent(code), {
+        headers: { Accept: 'application/json' },
+        signal: controller ? controller.signal : undefined
+      })
+        .then(function (res) { window.clearTimeout(timer); return res.ok ? res.json() : null; })
+        .catch(function () { window.clearTimeout(timer); return null; })
+    };
+  })();
+</script>
 <script src="/tickle.js" defer></script>
 </head>
 <!-- data-play-origin: the play server that answers GET /v1/invites/<CODE>.
@@ -52,9 +85,9 @@
       <div class="rosie-col">
         <div class="rosie-stage" id="rosieStage" role="button" tabindex="0" aria-label="Tickle Rosie the pig">
           <p class="giggle" id="giggle">hehehe!</p>
-          <span class="rosie-wrap"><img class="rosie" src="/rosie.png" alt="Rosie the pig" width="370" height="383" draggable="false" /></span>
+          <span class="rosie-wrap"><img class="rosie" src="/rosie.webp" alt="Rosie the pig" width="370" height="383" fetchpriority="high" draggable="false" /></span>
         </div>
-        <p class="hint">psst · tap Rosie <svg class="glyph glyph--mark" aria-hidden="true"><use href="/glyph.svg#glyph-snout" /></svg></p>
+        <p class="hint">psst · tap Rosie <svg class="glyph glyph--mark" viewBox="0 0 24 24" fill="#ffd6dc" stroke="#2a1f15" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2.4" y="5.4" width="19.2" height="13.2" rx="6.6"/><ellipse cx="9" cy="12" rx="1.7" ry="2.4" fill="#2a1f15" stroke="none"/><ellipse cx="15" cy="12" rx="1.7" ry="2.4" fill="#2a1f15" stroke="none"/></svg></p>
       </div>
     </div>
 
@@ -95,7 +128,6 @@
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     TTP.reveal();
-    TTP.sprite();
     TTP.stars(document.getElementById('bgStars'));
     TTP.tickle(document.getElementById('rosieStage'), { giggle: document.getElementById('giggle') });
 
@@ -193,33 +225,37 @@
       declined: 'Your friend called this one off. Ask them for a fresh invite.'
     };
 
-    var origin = (document.body.getAttribute('data-play-origin') || 'https://ttp-play.onrender.com').replace(/\/+$/, '');
-    if (!window.fetch) return;
-    var controller = window.AbortController ? new AbortController() : null;
-    var timer = window.setTimeout(function () { if (controller) controller.abort(); }, 8000);
-    fetch(origin + '/v1/invites/' + encodeURIComponent(code), {
-      headers: { Accept: 'application/json' },
-      signal: controller ? controller.signal : undefined
-    })
-      .then(function (res) { return res.ok ? res.json() : null; })
-      .then(function (data) {
-        window.clearTimeout(timer);
-        if (!data || typeof data !== 'object') return;
-        var invite = data.invite && typeof data.invite === 'object' ? data.invite : data;
-        var from = invite.from && typeof invite.from.name === 'string' ? invite.from.name.trim() : '';
-        var status = typeof invite.status === 'string' ? invite.status : 'open';
-        if (status === 'open' && typeof invite.expiresAt === 'number' && invite.expiresAt < Date.now()) status = 'expired';
-        if (status !== 'open') {
-          say('This invite has wandered off.', GONE[status] || GONE.expired);
-          return;
-        }
-        var title = gameTitle(data, invite);
-        say((from || 'A friend') + ' invited you to play ' + title, 'Your seat at the table is saved. Come on in.');
-        document.title = 'Tickle the Pig · play ' + title;
+    var early = window.__ttpInviteFetch;
+    var pending;
+    if (early && early.code === code && early.promise) {
+      pending = early.promise;
+    } else {
+      if (!window.fetch) return;
+      var meta = document.querySelector('meta[name="play-origin"]');
+      var origin = ((meta && meta.getAttribute('content')) || document.body.getAttribute('data-play-origin') || 'https://ttp-play.onrender.com').replace(/\/+$/, '');
+      var controller = window.AbortController ? new AbortController() : null;
+      var timer = window.setTimeout(function () { if (controller) controller.abort(); }, 8000);
+      pending = fetch(origin + '/v1/invites/' + encodeURIComponent(code), {
+        headers: { Accept: 'application/json' },
+        signal: controller ? controller.signal : undefined
       })
-      .catch(function () {
-        window.clearTimeout(timer);
-      });
+        .then(function (res) { window.clearTimeout(timer); return res.ok ? res.json() : null; })
+        .catch(function () { window.clearTimeout(timer); return null; });
+    }
+    pending.then(function (data) {
+      if (!data || typeof data !== 'object') return;
+      var invite = data.invite && typeof data.invite === 'object' ? data.invite : data;
+      var from = invite.from && typeof invite.from.name === 'string' ? invite.from.name.trim() : '';
+      var status = typeof invite.status === 'string' ? invite.status : 'open';
+      if (status === 'open' && typeof invite.expiresAt === 'number' && invite.expiresAt < Date.now()) status = 'expired';
+      if (status !== 'open') {
+        say('This invite has wandered off.', GONE[status] || GONE.expired);
+        return;
+      }
+      var title = gameTitle(data, invite);
+      say((from || 'A friend') + ' invited you to play ' + title, 'Your seat at the table is saved. Come on in.');
+      document.title = 'Tickle the Pig · play ' + title;
+    });
   });
 </script>
 </body>

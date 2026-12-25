@@ -43,13 +43,17 @@ jest.mock("../utils/rooting", () => ({ nextOpenAtMs: jest.fn() }));
 // Jest factories must install native-module mocks before this import.
 // eslint-disable-next-line import/first
 import {
+  clearPushToken,
+  ensurePushPermission,
   getFeedingPushPreference,
+  resetPushTokenMemoForTests,
   setFeedingPushPreference,
 } from "../utils/pushNotifications";
 
 describe("persistent Feeding push preference", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetPushTokenMemoForTests();
     mockGetItem.mockResolvedValue(null);
     mockSetItem.mockResolvedValue(undefined);
     mockRemoveItem.mockResolvedValue(undefined);
@@ -123,5 +127,63 @@ describe("persistent Feeding push preference", () => {
       "set_push_token",
       { token: "ExponentPushToken[cached-device]" },
     ]);
+  });
+
+  test("memoizes (userId, token) across repeated ensurePushPermission calls while catching revocation and account switch", async () => {
+    mockGetItem.mockResolvedValue("ExponentPushToken[cached-device]");
+
+    await expect(ensurePushPermission({ userId: "u1" })).resolves.toBe(
+      "ExponentPushToken[cached-device]",
+    );
+    await expect(ensurePushPermission({ userId: "u1" })).resolves.toBe(
+      "ExponentPushToken[cached-device]",
+    );
+    expect(mockGetPermissions).toHaveBeenCalledTimes(2);
+    expect(mockRpcAction).toHaveBeenCalledTimes(1);
+
+    // Account switch re-sends token for the new account.
+    await expect(ensurePushPermission({ userId: "u2" })).resolves.toBe(
+      "ExponentPushToken[cached-device]",
+    );
+    expect(mockRpcAction).toHaveBeenCalledTimes(2);
+
+    // OS permission revocation clears memo and sends token: null once.
+    mockGetPermissions.mockResolvedValue({ status: "denied" });
+    await expect(ensurePushPermission({ userId: "u2" })).resolves.toBeNull();
+    await expect(ensurePushPermission({ userId: "u2" })).resolves.toBeNull();
+    expect(mockRpcAction).toHaveBeenCalledTimes(3);
+    expect(mockRpcAction.mock.calls[2]).toEqual([
+      "set_push_token",
+      { token: null },
+    ]);
+  });
+
+  test("clearPushToken invalidates memo and setFeedingPushPreference(true) forces server revalidation", async () => {
+    mockGetItem.mockResolvedValue("ExponentPushToken[cached-device]");
+
+    await ensurePushPermission({ userId: "u1" });
+    expect(mockRpcAction).toHaveBeenCalledTimes(1);
+
+    // Explicit preference enable still forces set_push_token.
+    await expect(setFeedingPushPreference(true)).resolves.toBe("enabled");
+    expect(mockRpcAction).toHaveBeenCalledTimes(3);
+
+    await clearPushToken();
+    await ensurePushPermission({ userId: "u1" });
+    expect(mockRpcAction.mock.calls[mockRpcAction.mock.calls.length - 1]).toEqual([
+      "set_push_token",
+      { token: "ExponentPushToken[cached-device]" },
+    ]);
+  });
+
+  test("does not memoize failed set_push_token writes", async () => {
+    mockGetItem.mockResolvedValue("ExponentPushToken[cached-device]");
+    mockRpcAction.mockResolvedValueOnce({ ok: false, reason: "network" });
+
+    await expect(ensurePushPermission({ userId: "u1" })).resolves.toBeNull();
+    await expect(ensurePushPermission({ userId: "u1" })).resolves.toBe(
+      "ExponentPushToken[cached-device]",
+    );
+    expect(mockRpcAction).toHaveBeenCalledTimes(2);
   });
 });

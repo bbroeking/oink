@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Tickle the Pig · your friend's herd code</title>
 <meta name="description" content="A friend invited you into their herd on Tickle the Pig. Grab the code and join in." />
-<link rel="icon" href="/rosie.png" />
-<link rel="apple-touch-icon" href="/rosie.png" />
+<link rel="icon" href="/favicon.png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <!-- Open Graph so the link looks good when shared in iMessage / social.
      Absolute URLs are required — relative paths don't resolve in scrapers. -->
 <meta property="og:title" content="Join my herd in Tickle the Pig" />
@@ -30,6 +30,7 @@
      findings-G-web G-10 (the 67 % copy-paste) from happening again. -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Fredoka:wght@700&family=Nunito:wght@700;800;900&family=Patrick+Hand&display=swap" />
 <link rel="stylesheet" href="/tokens.css" />
 <link rel="stylesheet" href="/sticker.css" />
 <link rel="stylesheet" href="/site.css" />
@@ -51,9 +52,9 @@
       <div class="rosie-col">
         <div class="rosie-stage" id="rosieStage" role="button" tabindex="0" aria-label="Tickle Rosie the pig">
           <p class="giggle" id="giggle">hehehe!</p>
-          <span class="rosie-wrap"><img class="rosie" src="/rosie.png" alt="Rosie the pig" width="370" height="383" draggable="false" /></span>
+          <span class="rosie-wrap"><img class="rosie" src="/rosie.webp" alt="Rosie the pig" width="370" height="383" fetchpriority="high" draggable="false" /></span>
         </div>
-        <p class="hint">psst · tap Rosie <svg class="glyph glyph--mark" aria-hidden="true"><use href="/glyph.svg#glyph-snout" /></svg></p>
+        <p class="hint">psst · tap Rosie <svg class="glyph glyph--mark" viewBox="0 0 24 24" fill="#ffd6dc" stroke="#2a1f15" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2.4" y="5.4" width="19.2" height="13.2" rx="6.6"/><ellipse cx="9" cy="12" rx="1.7" ry="2.4" fill="#2a1f15" stroke="none"/><ellipse cx="15" cy="12" rx="1.7" ry="2.4" fill="#2a1f15" stroke="none"/></svg></p>
       </div>
     </div>
 
@@ -94,7 +95,6 @@
      This page only wires it up. */
   document.addEventListener('DOMContentLoaded', function () {
     TTP.reveal();
-    TTP.sprite();
     TTP.stars(document.getElementById('bgStars'));
     TTP.tickle(document.getElementById('rosieStage'), { giggle: document.getElementById('giggle') });
 

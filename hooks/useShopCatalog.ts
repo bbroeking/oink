@@ -105,6 +105,13 @@ export interface UseShopCatalog {
   patchActiveIds: (update: Record<string, string | null>) => void;
 }
 
+const HATS_CATALOG_TTL_MS = 15 * 60_000;
+let hatsCatalogCache: { rows: HatRow[]; expiresAt: number } | null = null;
+
+export function resetHatsCatalogCacheForTests(): void {
+  hatsCatalogCache = null;
+}
+
 export function useShopCatalog(): UseShopCatalog {
   const [daily, setDaily] = useState<HatRow[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -137,7 +144,7 @@ export function useShopCatalog(): UseShopCatalog {
   );
   const inFlight = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceCatalog = false) => {
     if (inFlight.current) return;
     inFlight.current = true;
     try {
@@ -158,15 +165,23 @@ export function useShopCatalog(): UseShopCatalog {
         return;
       }
 
+      const now = Date.now();
+      const cachedHats =
+        !forceCatalog && hatsCatalogCache && hatsCatalogCache.expiresAt > now
+          ? hatsCatalogCache.rows
+          : null;
+
       const [dailyRes, allRes, ownedRes, profRes, resetsRes, counterRes, wornCostumeId] =
         await Promise.all([
           supabase.rpc("daily_shop"),
-          supabase
-            .from("hats")
-            .select(
-              "id, name, cost, display_order, emoji, image_path, category, rarity, description, pass_exclusive, members_only, prestige_exclusive, shelf_lane",
-            )
-            .order("display_order"),
+          cachedHats
+            ? Promise.resolve({ data: cachedHats, error: null })
+            : supabase
+                .from("hats")
+                .select(
+                  "id, name, cost, display_order, emoji, image_path, category, rarity, description, pass_exclusive, members_only, prestige_exclusive, shelf_lane",
+                )
+                .order("display_order"),
           supabase.from("user_hats").select("hat_id").eq("user_id", user.id),
           supabase
             .from("profiles")
@@ -193,6 +208,12 @@ export function useShopCatalog(): UseShopCatalog {
         );
         setLoading(false);
         return;
+      }
+      if (!cachedHats && allRes.data) {
+        hatsCatalogCache = {
+          rows: allRes.data as HatRow[],
+          expiresAt: Date.now() + HATS_CATALOG_TTL_MS,
+        };
       }
       // The two casts below are the ONE narrowing this module can't get from the
       // generated types: `hats.rarity` is plain `text` in Postgres, while HatRow
@@ -290,7 +311,7 @@ export function useShopCatalog(): UseShopCatalog {
       // every 2s until it ticks past midnight, then resetsIn goes
       // positive and this settles back into the 1s countdown.
       const t = setTimeout(() => {
-        void load();
+        void load(true);
       }, 2000);
       return () => clearTimeout(t);
     }
@@ -365,7 +386,7 @@ export function useShopCatalog(): UseShopCatalog {
     ownedItems,
     dailyIds,
     buyableIds,
-    refresh: load,
+    refresh: useCallback(() => load(false), [load]),
     setCounter,
     setOwned,
     setActiveTitleId,

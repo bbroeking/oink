@@ -59,12 +59,15 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
 }));
 jest.mock("@/utils/supabase", () => ({ supabase: {
   auth: {
-    getUser: jest.fn(async () => ({ data: { user: { id: "me" } } })),
+    getSession: jest.fn(async () => ({ data: { session: { user: { id: "me" } } } })),
     onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
   },
   from: (table: string) => {
-    const query: any = { maybeSingle: async () => ({ data: table === "profiles" ? { username: "Maple", tickles_earned: 100, active_pig_id: "rosie", is_vip: false } : null }) };
-    for (const method of ["select", "eq", "returns", "is", "order", "limit"]) query[method] = () => query;
+    const query: any = {
+      maybeSingle: async () => ({ data: table === "profiles" ? { username: "Maple", tickles_earned: 100, active_pig_id: "rosie", is_vip: false } : null }),
+      then: (resolve: (v: unknown) => void) => Promise.resolve({ data: [], error: null }).then(resolve),
+    };
+    for (const method of ["select", "eq", "in", "returns", "is", "order", "limit"]) query[method] = () => query;
     return query;
   },
 } }));

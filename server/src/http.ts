@@ -80,7 +80,16 @@ export function createHttpHandler(deps: HttpDeps): (req: IncomingMessage, res: S
 			}
 			deps.invites
 				.publicPreview(code)
-				.then((preview) => (preview ? send(res, 200, preview, cors) : send(res, 404, { error: "not_found" }, cors)))
+				.then((preview) => {
+					if (!preview) {
+						send(res, 404, { error: "not_found" }, cors);
+						return;
+					}
+					const terminal =
+						preview.status === "expired" || preview.status === "cancelled" || preview.status === "declined";
+					const cacheControl = terminal ? "public, max-age=300" : "public, max-age=5";
+					send(res, 200, preview, { ...cors, "Cache-Control": cacheControl });
+				})
 				.catch((err: unknown) => {
 					deps.log.error("public invite preview failed", { err });
 					send(res, 500, { error: "internal" }, cors);
