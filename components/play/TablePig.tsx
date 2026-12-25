@@ -6,7 +6,6 @@
 // reaction plays once. Decorative to a screen reader: the seat around it
 // says who it is.
 
-import { useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { PigStage, type PigReaction, type PigStageProps } from "@/components/ui";
 import { RADII, TINT } from "@/constants/theme";
@@ -32,7 +31,6 @@ export interface TablePigProps {
 }
 
 export function TablePig({ look, size, facing, mood = "content", reaction = null, onReactionDone, frozen = false, style, testID }: TablePigProps) {
-	const [frame, setFrame] = useState(0);
 	const stage = pigStagePropsForLook(look);
 	const shadowW = size * SHADOW_FRAC;
 	return (
@@ -53,8 +51,7 @@ export function TablePig({ look, size, facing, mood = "content", reaction = null
 					pigReaction={reaction}
 					onPigComplete={onReactionDone}
 					pigFrozen={frozen}
-					pigFrameIdx={frozen ? 0 : frame}
-					onPigFrame={setFrame}
+					pigFrameIdx={frozen ? 0 : undefined}
 				/>
 			</View>
 		</View>

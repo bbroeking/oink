@@ -383,9 +383,6 @@ export const ClosetView = forwardRef<ClosetViewHandle, Props>(function ClosetVie
 	// from it, and the picker it opens lists from the same rows.
 	const titles = useTitles(userId);
 	const [titlesOpen, setTitlesOpen] = useState(false);
-	// Living mood surface: track the live sprite frame so equipped items ride
-	// along with the breathing pig (same wiring as SwipeElement).
-	const [pigFrameIdx, setPigFrameIdx] = useState(0);
 	const [filter, setFilter] = useState<ClosetFilter>("owned");
 	const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(
 		() => new Set(),
@@ -401,10 +398,14 @@ export const ClosetView = forwardRef<ClosetViewHandle, Props>(function ClosetVie
 
 	// The shoppable catalog first, then the worn rows it leaves out (a hidden
 	// category), so a slot can always name what the pig has on.
-	const byId = useRef<Map<string, HatRow>>(new Map());
-	byId.current = new Map(
-		[...(wornItems ?? []), ...allItems].map((i) => [i.id, i]),
-	);
+	const byId = useMemo(() => {
+		const map = new Map<string, HatRow>();
+		if (wornItems) {
+			for (const item of wornItems) map.set(item.id, item);
+		}
+		for (const item of allItems) map.set(item.id, item);
+		return map;
+	}, [wornItems, allItems]);
 	// The window's measured width: it yields on a narrow phone, and the scene
 	// behind the pig must cover the window it actually got.
 	const [pigWindowW, setPigWindowW] = useState(PIG_WINDOW_W);
@@ -413,7 +414,7 @@ export const ClosetView = forwardRef<ClosetViewHandle, Props>(function ClosetVie
 	const slot = (column: string) => {
 		const id = activeIds[column];
 		if (!id) return null;
-		const it = byId.current.get(id);
+		const it = byId.get(id);
 		return { id, category: it?.category ?? null, emoji: it?.emoji ?? null };
 	};
 
@@ -426,7 +427,7 @@ export const ClosetView = forwardRef<ClosetViewHandle, Props>(function ClosetVie
 	const wornCostumeId = activeIds["active_costume_id"] ?? null;
 	const costumeOn = costumeFitsPig(wornCostumeId, pigId);
 	const costumeName = costumeOn && wornCostumeId
-		? (byId.current.get(wornCostumeId)?.name ?? null)
+		? (byId.get(wornCostumeId)?.name ?? null)
 		: null;
 
 	// Display name on the preview chip: resolved name, "…" while the owned
@@ -687,7 +688,7 @@ export const ClosetView = forwardRef<ClosetViewHandle, Props>(function ClosetVie
 		const equippedColumn =
 			columnsForSlot(s).find((c) => activeIds[c]) ?? null;
 		const equippedId = equippedColumn ? activeIds[equippedColumn] : null;
-		const it = equippedId ? byId.current.get(equippedId) : null;
+		const it = equippedId ? byId.get(equippedId) : null;
 		const src = equippedId ? (HAT_THUMBNAILS_128[equippedId] ?? HAT_IMAGES[equippedId]) : null;
 		const thumbSrc = src ?? (it ? categoryIcon(it.category) : null);
 		const slotName = SLOT_LABEL[s];
@@ -834,8 +835,6 @@ export const ClosetView = forwardRef<ClosetViewHandle, Props>(function ClosetVie
 								<PigStage
 									active={active}
 									pigId={pigId}
-									pigFrameIdx={pigFrameIdx}
-									onPigFrame={setPigFrameIdx}
 									equipped={slot("active_hat_id")}
 									equippedBow={slot("active_bow_id")}
 									equippedGlasses={slot("active_glasses_id")}

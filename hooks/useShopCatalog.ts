@@ -299,26 +299,33 @@ export function useShopCatalog(): UseShopCatalog {
     return () => subscription.remove();
   }, [focused, load]);
 
-  const countingDown = resetsIn > 0;
   useEffect(() => {
     // Errors retry on explicit action or focus, never on a 2-second loop.
     if (!focused || !appActive || loading || error) return;
-    if (!countingDown) {
+    if (resetsIn <= 0) {
       // Countdown parked at 0 — the shop rolled over UTC midnight while
       // this screen stayed open. Refetch today's shop + reseed the timer
       // instead of freezing on yesterday's items. The 2s delay guards
       // against a tight reload loop if the server is still reporting 0
       // right at the boundary (clock skew): worst case we gently re-poll
       // every 2s until it ticks past midnight, then resetsIn goes
-      // positive and this settles back into the 1s countdown.
+      // positive and this settles back into the minute-boundary countdown.
       const t = setTimeout(() => {
         void load(true);
       }, 2000);
       return () => clearTimeout(t);
     }
-    const t = setInterval(() => setResetsIn((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(t);
-  }, [appActive, focused, loading, error, countingDown, load]);
+    // Shop surfaces format resetsIn via formatCountdownHM (whole minutes only).
+    // Step straight to the next minute-display boundary (or exact rollover at 0)
+    // instead of firing setState + re-rendering the entire Shop & Closet every
+    // second.
+    const stepSecs = resetsIn > 60 ? (resetsIn % 60) + 1 : resetsIn;
+    const t = setTimeout(
+      () => setResetsIn((s) => Math.max(0, s - stepSecs)),
+      stepSecs * 1000,
+    );
+    return () => clearTimeout(t);
+  }, [appActive, focused, loading, error, resetsIn, load]);
 
   const patchActiveIds = useCallback(
     (update: Record<string, string | null>) => {
