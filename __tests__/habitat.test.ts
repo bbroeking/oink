@@ -172,4 +172,19 @@ describe("habitat contract", () => {
       draftSnapshot(draft, snapshot, [...HABITAT_CATALOG]).positions.wall?.name,
     ).toBe("Rosie's Pencil Sketch");
   });
+
+  it("caps draft undo history so long decorating sessions stay bounded", () => {
+    const { MAX_HABITAT_DRAFT_HISTORY } = require("@/utils/habitat");
+    let draft = createHabitatDraft(snapshot);
+    for (let i = 0; i < MAX_HABITAT_DRAFT_HISTORY + 40; i++) {
+      draft = habitatDraftPlace(
+        draft,
+        i % 2 === 0 ? "floor_left" : "floor_right",
+        byId.sunflower_crock,
+      );
+    }
+    expect(draft.history.length).toBe(MAX_HABITAT_DRAFT_HISTORY);
+    const undone = habitatDraftUndo(draft);
+    expect(undone.history.length).toBe(MAX_HABITAT_DRAFT_HISTORY - 1);
+  });
 });
