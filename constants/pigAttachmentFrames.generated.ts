@@ -61,7 +61,7 @@ export const PIG_ATTACHMENT_FRAMES = {
 		"idle_5": { x: 157.4, y: 16.4, rotation: -0.5, scale: 1.142, rawWidth: 232.64 },
 		"idle_6": { x: 155.5, y: 14.9, rotation: 0.9, scale: 1.123, rawWidth: 228.72 },
 		"idle_7": { x: 155.1, y: 16.4, rotation: -2.0, scale: 1.127, rawWidth: 229.5 },
-		"idle_8": { x: 155.5, y: 14.9, rotation: -7.3, scale: 1.223, rawWidth: 249.09 },
+		"idle_8": { x: 153.9, y: 15.7, rotation: -0.2, scale: 1.108, rawWidth: 225.59 },
 		"idle_9": { x: 152.0, y: 17.2, rotation: 0.1, scale: 1.119, rawWidth: 227.94 },
 		"idle_10": { x: 154.7, y: 15.7, rotation: -1.1, scale: 1.108, rawWidth: 225.59 },
 		"idle_11": { x: 156.7, y: 15.7, rotation: -1.4, scale: 1.112, rawWidth: 226.37 },

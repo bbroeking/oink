@@ -1197,7 +1197,7 @@ const FriendRow = React.memo(function FriendRow({
 				<View style={styles.rowNameLine}>
 					<T
 						role="numeral"
-						numberOfLines={1}
+						numberOfLines={2}
 						maxFontSizeMultiplier={ROW_TYPE_CAP}
 						style={styles.rowName}
 					>
@@ -1208,7 +1208,6 @@ const FriendRow = React.memo(function FriendRow({
 					{!!f.discriminator && (
 						<Label
 							tone="secondary"
-							numberOfLines={1}
 							maxFontSizeMultiplier={ROW_TYPE_CAP}
 						>
 							#{f.discriminator}
@@ -1220,19 +1219,15 @@ const FriendRow = React.memo(function FriendRow({
 				</View>
 			}
 			sub={
-				/* ONE line under the name — tickles · live streak · wears · herd —
-				   dotted apart and free to wrap when a herd name runs long. A
-				   resting streak says nothing here: a flame labelled "resting"
-				   read as nonsense on the row, and the profile sheet keeps the
-				   longest run. The row is two lines, build 179's height.
-				   (2026-09-14) */
+				/* Metadata wraps in groups under the name. The profile sheet
+				   keeps the longest streak. */
 				<View style={styles.rowMeta}>
 					<View style={styles.rowMetaLine}>
 						<Glyph name="heart" size={SPACE.md} />
 						<T
 							role="kicker"
 							tone="secondary"
-							numberOfLines={1}
+							style={styles.rowSubItem}
 							maxFontSizeMultiplier={ROW_TYPE_CAP}
 						>
 							{(f.tickles_earned ?? 0).toLocaleString()}
@@ -1252,7 +1247,7 @@ const FriendRow = React.memo(function FriendRow({
 								<T
 									role="kicker"
 									tone="secondary"
-									numberOfLines={1}
+									style={styles.rowSubItem}
 									maxFontSizeMultiplier={ROW_TYPE_CAP}
 								>
 									{`${visitStreak.current_streak} day${visitStreak.current_streak === 1 ? "" : "s"}`}
@@ -1275,7 +1270,7 @@ const FriendRow = React.memo(function FriendRow({
 								<T
 									role="kicker"
 									tone="accent"
-									numberOfLines={1}
+									style={styles.rowSubItem}
 									maxFontSizeMultiplier={ROW_TYPE_CAP}
 								>
 									you have it
@@ -1311,7 +1306,6 @@ const FriendRow = React.memo(function FriendRow({
 							<T
 								role="kicker"
 								tone="secondary"
-								numberOfLines={1}
 								maxFontSizeMultiplier={ROW_TYPE_CAP}
 								style={styles.rowSubItem}
 							>
@@ -1324,7 +1318,6 @@ const FriendRow = React.memo(function FriendRow({
 							<T
 								role="kicker"
 								tone="accent"
-								numberOfLines={1}
 								maxFontSizeMultiplier={ROW_TYPE_CAP}
 								style={styles.rowSubItem}
 							>
@@ -1897,7 +1890,7 @@ function AddFriend({ userId, onSent }: { userId: string; onSent: () => void }) {
 			leading={<InitialAvatar name={p.username} />}
 			title={
 				<View style={styles.rowNameLine}>
-					<T role="numeral" numberOfLines={1} style={styles.rowName}>
+					<T role="numeral" style={styles.rowName}>
 						{p.username}
 					</T>
 					{!!p.discriminator && <Label tone="secondary">#{p.discriminator}</Label>}
@@ -2041,7 +2034,9 @@ const styles = StyleSheet.create({
 	rowNameLine: {
 		flexDirection: "row",
 		alignItems: "baseline",
-		gap: SPACE.sm
+		flexWrap: "wrap",
+		columnGap: SPACE.sm,
+		rowGap: SPACE.xxs
 	},
 	rowName: { flexShrink: 1 },
 	// The row's floor, so the open panel's cells always fit inside the height
@@ -2074,12 +2069,14 @@ const styles = StyleSheet.create({
 		gap: SPACE.sm
 	},
 	rowMetaLine: {
+		maxWidth: "100%",
+		flexShrink: 1,
 		flexDirection: "row",
 		alignItems: "center",
 		gap: SPACE.sm
 	},
 	// A dot and the item it introduces — one wrap unit. It yields before the
-	// card edge does, so a long herd name truncates inside the line it lands on.
+	// card edge does, so a long herd name can wrap within its own item.
 	rowMetaItem: {
 		flexDirection: "row",
 		alignItems: "center",

@@ -4,7 +4,7 @@
 // the layer strip, the patch, the whisper, the pouch, the footer. Plain Views, Pressables,
 // Animated and react-native-svg only, so the founder's try-out runs on the
 // web target; the Skia LivingMudSurface follows once the rules are settled.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useContext, useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { PATCH_COLS, PATCH_ROWS, SHOVE_HOLD_MS } from "@/constants/dig";
 import {
@@ -52,6 +52,7 @@ import {
 } from "@/utils/snoutDeep";
 import {
   Button,
+  Glyph,
   Hand,
   IconButton,
   Label,
@@ -73,7 +74,7 @@ import {
   hungererStateFor,
   type HungererState,
 } from "./Hungerer";
-import { SnoutDeepHelpSheet } from "./SnoutDeepSheets";
+import { FarmDigContext, SnoutDeepHelpSheet } from "./SnoutDeepSheets";
 
 // --- ART -------------------------------------------------------------------
 // The patch's drawing geometry. Tiles are 55 × 52 on the canvas; here the
@@ -211,6 +212,7 @@ export function SnoutDeepPatch({
   tickles,
   tickledBefore,
 }: SnoutDeepPatchProps) {
+  const farm = useContext(FarmDigContext);
   const boomTickles = tickles?.boom;
   const [verb, setVerb] = useState<Verb>("rub");
   const [reveal, setReveal] = useState<Find | null>(null);
@@ -236,7 +238,9 @@ export function SnoutDeepPatch({
   // band — the chance the selected verb is the one that reaches him.
   const meterLabel = !metered
     ? undefined
-    : meter < lo
+    : farm
+      ? `Ground pressure, ${meter} of ${hi}. Risk starts at ${lo}. ${Math.round(meterHazard(state, verb) * 100)}% chance of a cave-in on the next ${VERB_LABEL[verb].toLowerCase()}.`
+      : meter < lo
       ? `his attention, ${meter} of ${hi}. he sleeps through the first ${lo}.`
       : `his attention, ${meter} of ${hi}. past ${lo}, about a ${Math.round(
           meterHazard(state, verb) * 100,
@@ -244,7 +248,12 @@ export function SnoutDeepPatch({
   // The word under the strip: what his face is saying, or — while the sniff
   // budget is spent — that he has noticed you, the way the rail's tag used to
   // say it. The band's own stamps carry the numbers.
-  const sleeperWord = attentive ? ATTENTIVE_LABEL : HUNGERER_METER_LABEL[face];
+  const unstable = metered ? meter >= lo : atRoot;
+  const farmPressure = woke ? "Ground gave way" : attentive ? "Sniffs raise pressure" : unstable ? "Unstable ground" : "Steady ground";
+  const sleeperWord = farm ? farmPressure : attentive ? ATTENTIVE_LABEL : HUNGERER_METER_LABEL[face];
+  const pressureMark = farm
+    ? <Glyph name={woke || unstable ? "bell" : "truffle"} size={HUNGERER_FACE} />
+    : <Hungerer state={face} size={HUNGERER_FACE} />;
   // How much of the track the band covers; the stamps' box is exactly that wide.
   const bandWidth = hi > 0 ? Math.min(Math.max((hi - lo) / hi, 0), 1) : 0;
   // Deeper is shut until this board's truffle is up (§4).
@@ -361,7 +370,7 @@ export function SnoutDeepPatch({
             style={styles.sign}
           >
             <Label numberOfLines={1} maxFontSizeMultiplier={CHROME_TYPE_CAP}>
-              the truffle patch · Feeding
+              {farm ? "the truffle patch" : "the truffle patch · Feeding"}
             </Label>
             <Hand tone="secondary" numberOfLines={1} maxFontSizeMultiplier={CHROME_TYPE_CAP}>
               {closesIn ? `${closesIn} · ` : ""}how it works ›
@@ -372,10 +381,10 @@ export function SnoutDeepPatch({
               shipped with: the face and the tag that reads the layer. */}
           {metered ? null : (
             <View style={styles.hungerer}>
-              <Hungerer state={face} size={HUNGERER_FACE} />
+              {pressureMark}
               {/* The tag is the face said in words. */}
               <Tag
-                label={attentive ? ATTENTIVE_LABEL : HUNGERER_STATE_LABEL[face]}
+                label={farm ? farmPressure : attentive ? ATTENTIVE_LABEL : HUNGERER_STATE_LABEL[face]}
                 tone={woke ? "roseDeep" : attentive || atRoot ? "rose" : "paper"}
                 testID="hungerer-tag"
               />
@@ -396,10 +405,10 @@ export function SnoutDeepPatch({
             testID="sleeper-strip"
             accessible
             accessibilityRole="text"
-            accessibilityLabel={`attention ${meter} of ${hi}, band from ${lo}; ${sleeperWord}`}
+            accessibilityLabel={farm ? meterLabel : `attention ${meter} of ${hi}, band from ${lo}; ${sleeperWord}`}
             style={styles.sleeper}
           >
-            <Hungerer state={face} size={HUNGERER_FACE} />
+            {pressureMark}
             <View style={styles.sleeperBar}>
               <ProgressTrack
                 value={meter}
@@ -505,7 +514,7 @@ export function SnoutDeepPatch({
 
         {/* THE WHISPER. */}
         <Sticker color="cream" shadow="sm" rotate={-TILT.card} style={styles.whisper}>
-          <Hand numberOfLines={2}>{whisperFor(state)}</Hand>
+          <Hand numberOfLines={2}>{farm ? (unstable ? "Tie off to keep what you found." : "A sniff can show what is buried nearby.") : whisperFor(state)}</Hand>
         </Sticker>
 
         {/* THE POUCH: loose · his if he wakes / tied · yours for keeps. The
@@ -514,7 +523,7 @@ export function SnoutDeepPatch({
         <View style={styles.pouch}>
           <PouchWell
             kicker="loose"
-            sub={woke ? "his · he took it" : "his if he wakes"}
+            sub={farm ? (woke ? "lost in the cave-in" : "at risk until tied") : woke ? "his · he took it" : "his if he wakes"}
             finds={looseFinds}
             empty="nothing loose yet"
             tone={woke ? "rose" : "paper"}

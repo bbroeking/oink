@@ -1,6 +1,9 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { router } from "expo-router";
-import { useFocusEffect } from "expo-router/react-navigation";
+import { useFocusEffect, useIsFocused } from "expo-router/react-navigation";
+import { useFarm } from "@/hooks/useFarm";
+import { FarmHomeScene } from "./FarmHomeScene";
+import { FarmDigContext } from "./mudwar/SnoutDeepSheets";
 import {
 	View,
 	StyleSheet,
@@ -429,6 +432,8 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 	// doors → threshold panels → push, and the reopen on the way back); Barn owns
 	// the two things it can't: where the route goes and what the tap feels like.
 	const { id: habitatAccountId } = useHabitatAccount();
+	const homeFocused = useIsFocused();
+	const farm = useFarm(interiorPigOnly || bridgeFallback ? null : habitatAccountId, homeFocused, fetchStats);
 	// Beckon source: the acquisition journal's unacknowledged New items — the
 	// same hook the interior reads, so both surfaces agree on what "new" means.
 	// It fetches once per focus of this tab (its own useFocusEffect), which is the
@@ -455,7 +460,7 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 	// did, not what its "try a dig ›" line did: `useDigEntry` opens the patch IN
 	// PLACE for a crewed player and only falls back to the Season tab door for
 	// someone who still needs a herd. One decision, one place.
-	const dig = useDigEntry(fetchStats, statsLoaded ? stats.ticklesEarned : null);
+	const dig = useDigEntry(fetchStats, statsLoaded ? stats.ticklesEarned : null, !!farm.farm);
 	// Coming back out of the room: the panels are still shut over the Exterior, so
 	// focus is what opens them again.
 	const reopenThreshold = threshold.onFocusRegained;
@@ -732,10 +737,12 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 				// A response can be lost after the server commits. Roll back the
 				// uncertain local reservation, then reconcile when the signal permits.
 				scheduleStatsRefresh();
+				if (farm.farm) void farm.refresh();
 				showToast("That tickle didn't take", "Try again in a moment.");
 				return;
 			}
 			const res = tickleOutcome.result;
+			farm.onTickle(res.farm_revision);
 
 			// Field Guide: a successful tickle is the tap that mints a snout —
 			// meet the Snouts page (fail-soft, idempotent after the first).
@@ -1298,7 +1305,18 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 			onOpened={threshold.onOpened}
 		>
     <PageBackground bgId={stats.activeBackground?.id ?? null}>
-			<BarnOverlay alignment={alignment} scene={presentation.scene} />
+			{farm.farm && habitatAccountId ? (
+				<FarmHomeScene
+					userId={habitatAccountId}
+					controller={farm}
+					focused={homeFocused}
+					buriedTruffle={truffleBuried}
+					equippedScenery={!!stats.activeBackground?.id}
+					pig={pigPresentedInHabitat ? null : interiorPigContent}
+					enterBarn={enterBarn}
+					overlay={<BarnOverlay alignment={alignment} scene={presentation.scene} />}
+				/>
+			) : <BarnOverlay alignment={alignment} scene={presentation.scene} />}
 
 			{/* The ghost barn silhouette that used to sit here is gone: the barn is
 			    the player's home, not scenery, so it is a real structure standing on
@@ -1335,7 +1353,7 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 			    overlap with the home indicator — none, since the tab bar sits
 			    under this screen — while this one reads the window's insets, so
 			    an all-edges pad would lift Rosie off the yard by 34pt. */}
-			<SafeAreaView style={styles.contentContainer} edges={BARN_SAFE_EDGES}>
+			<SafeAreaView style={styles.contentContainer} edges={BARN_SAFE_EDGES} pointerEvents="box-none">
 				{/* TWO CORNERS. Earned on the left — the permanent number, a rose
 				    heart stamp — and to-spend on the right — the coin, which carries
 				    everything live: the streak on its shoulder, the regen clock as
@@ -1348,6 +1366,7 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 				<View style={styles.corners}>
 					<EarnedStamp total={stats.ticklesEarned} loaded={statsLoaded} />
 					<TickleCoin
+						highContrastClock={!!farm.farm}
 						count={stats.itemCount}
 						cap={stats.cap}
 						streak={stats.currentStreak}
@@ -1392,6 +1411,14 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 				    fan; a ready bounty is the Season tab's to announce. The home is
 				    Rosie's stage. */}
 
+				{farm.farm ? (
+					truffleBuried && truffle.status ? (
+						<View style={styles.farmMound}>
+							<BuriedMound compact={!!farm.farm.guestbook} remaining={truffle.status.remaining}
+								onPress={() => setTruffleSheetOpen(true)} />
+						</View>
+					) : null
+				) : (
 				<View style={styles.mainSection}>
 					<View style={styles.swipeContainer}>
 						{/* Rosie's stage: full size, or a step smaller on a narrow phone so
@@ -1421,7 +1448,8 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 					</View>
 				</View>
 
-{pigPresentedInHabitat ? null : toastContent}
+				)}
+				{pigPresentedInHabitat ? null : toastContent}
 			</SafeAreaView>
 
 {pigPresentedInHabitat ? null : luckyContent}
@@ -1446,7 +1474,7 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 			{/* The dig itself. Mounted ONCE, beside the control that opens it —
 			    `useDigEntry` owns the session, so this is the whole of the
 			    in-place Truffle Patch on the Exterior. */}
-			{dig.modal}
+			<FarmDigContext.Provider value={!!farm.farm}>{dig.modal}</FarmDigContext.Provider>
 
 			<SatchelSheet
 				open={satchelOpen}
@@ -1594,6 +1622,7 @@ const styles = StyleSheet.create({
 	// Rosie's foot line. Only the mound is absolute — nothing full-width sits over
 	// her — and it draws above `pigContent` so a tap on it is a check-in, not a
 	// tickle.
+	farmMound: { position: "absolute", left: PAGE_PAD, bottom: BARN_BUTTON_BOTTOM, zIndex: YARD_Z },
 	mound: {
 		position: "absolute",
 		left: PAGE_PAD,

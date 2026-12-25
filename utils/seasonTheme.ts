@@ -1,7 +1,7 @@
 // The season's fiction, keyed by season id. Season 1 (`snout_season_1`) is The
-// Great Hunger, Season 2 (`snout_season_2`) is The Feast. The machinery under
-// both is the same (the Truffle Patch, the drum, the pass, the six-stage meter
-// with its six stage ids); what moves is the copy and one hero sprite, so the
+// Great Hunger, Season 2 is The Feast, and Season 3 is Rosie's Farm. They
+// share the Truffle Patch, the drum, the pass and the six-stage meter
+// with its six stage ids. The copy and hero sprite change with the season, so the
 // Season tab, its story, its guide and the Feed panel read every word from
 // here instead of a `s1 ? "The Great Hunger"` literal.
 //
@@ -23,7 +23,7 @@ import type { ImageSourcePropType } from "react-native";
 import type { GlyphName } from "@/components/ui";
 import { CREW_CAP_WORD } from "@/constants/crews";
 
-export type SeasonThemeId = "snout_season_1" | "snout_season_2";
+export type SeasonThemeId = "snout_season_1" | "snout_season_2" | "snout_season_3";
 
 /**
  * The meter's six stage ids, the server's own (hunger_meter(), see CONTRACTS).
@@ -74,6 +74,8 @@ export interface SeasonTheme {
 	ladderKicker: string;
 	ladderHere: string;
 	ladderFoot: string;
+	/** Truffle totals for each of the six Valley Growth stages in the guide. */
+	valleyTruffleGoals?: readonly number[];
 	/** The Feed panel's hero and the title row's sprite. */
 	heroArt: ImageSourcePropType;
 	/** Season 1's opening cinematic tells the Hunger beginning; nothing else may play it. */
@@ -246,9 +248,82 @@ const THE_FEAST: SeasonTheme = {
 	announcesFreshStart: true,
 };
 
+const ROSIES_FARM: SeasonTheme = {
+	id: "snout_season_3",
+	title: "Rosie's Farm",
+	seasonName: "Rosie's Farm",
+	kicker: (day, totalDays, levelName) =>
+		`day ${day} of ${totalDays} · the valley is ${levelName.toLowerCase()}`,
+	meterSubject: "The valley",
+	levelNames: {
+		gorged: "Bare",
+		stuffed: "Sown",
+		full: "Growing",
+		peckish: "Leafy",
+		hungry: "Blooming",
+		famished: "Abundant",
+	},
+	stageCopy: {
+		gorged: "There's a seed in the dirt and room for a whole valley to grow.",
+		stuffed: "The first rows are sown. Rosie checks them every morning.",
+		full: "Little green shoots are coming up all over the valley.",
+		peckish: "Leaves have filled the rows. There's shade for the smallest pigs.",
+		hungry: "The valley's in flower. Follow the bees home.",
+		famished: "The beds are full and there's plenty to share.",
+	},
+	meterLine: () => "Dug truffles power Valley Growth for the whole herd.",
+	story: [
+		{
+			g: "findClover",
+			kicker: "the seed",
+			line: "A seed fell under the long table at the end of the Feast. Rosie found it the next morning.",
+		},
+		{
+			g: "sun",
+			kicker: "the first leaves",
+			line: "When Rosie laughed, the first clover shook the dew off its leaves.",
+		},
+		{
+			g: "truffle",
+			kicker: "the patch",
+			line: "Dug truffles help the whole valley grow, one snoutful at a time.",
+		},
+		{
+			g: "friends",
+			kicker: "a place to grow",
+			line: "At home, Rosie tends the beds. Across the valley, pigs can bring crates of produce to build things together.",
+		},
+	],
+	guideSteps: [
+		{
+			g: "findClover",
+			title: "Grow on the farm",
+			line: "Choose a guest and grow their meal. Each tickle saves up to ten minutes. Serve a picnic to get a note in your guestbook. Your first six harvests per day and your County Fair entry earn Pass XP.",
+		},
+		{
+			g: "truffle",
+			title: "Dig for the valley",
+			line: "Tie off Golden Truffles with your herd to grow the valley. Solo digs earn finds and XP. Donate crates on the farm to build Valley Projects.",
+		},
+		{
+			g: "gift",
+			title: "Draw on Monday",
+			line: "Dig to put a ball in Monday's drum. When the drum turns, draw your purse.",
+		},
+	],
+	ladderKicker: "Valley Growth",
+	ladderHere: " · you are here",
+	ladderFoot: "Golden Truffles from every herd count. Catch a gilded truffle for a bonus of up to three points.",
+	valleyTruffleGoals: [0, 25, 60, 100, 150, 200],
+	heroArt: ROSIE_HAPPY,
+	hasIntroCinematic: false,
+	announcesFreshStart: false,
+};
+
 export const SEASON_THEMES: Record<SeasonThemeId, SeasonTheme> = {
 	snout_season_1: THE_GREAT_HUNGER,
 	snout_season_2: THE_FEAST,
+	snout_season_3: ROSIES_FARM,
 };
 
 /** The fiction for a season id; anything unknown (or no season yet) reads as Season 1. */

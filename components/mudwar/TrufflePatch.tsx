@@ -19,6 +19,7 @@ import { feedingNowMs, subscribeFeedingClock } from "@/utils/feedingClock";
 
 import React, {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -97,7 +98,9 @@ import { useMotionPolicy } from "@/hooks/useMotionPolicy";
 // ── Art slots ────────────────────────────────────────────────────────────────
 // The board itself (mud ramp, finds, reveal chips) is drawn by LivingMudSurface;
 // this file only keeps the Hungerer vignette art.
+import { FarmDigContext } from "./SnoutDeepSheets";
 const PATCH_ART = {
+  truffle: require("../../assets/images/glyphs/receipt/truffle.png"),
   hunger: require("../../assets/images/hunger/great_hungerer_chip.png"), // the gorging Hungerer (real art)
 } as const;
 
@@ -207,6 +210,7 @@ export function TrufflePatch({
   // has to stay inside for a whole feeding. The board's own motion split
   // (informational reveals still happen, decorative flourishes rest) lives in
   // LivingMudSurface; here the flag only steers the receipt. [C-08]
+  const farm = useContext(FarmDigContext);
   const { reduceMotion } = useMotionPolicy();
   const { height } = useWindowDimensions();
   const compact = height < 750;
@@ -612,12 +616,12 @@ export function TrufflePatch({
         collectedRef.current.has("truffle_l") &&
         collectedRef.current.has("truffle_d");
       if (bothTruffles) {
-        finish("clean and quiet. the Hungerer never noticed.");
+        finish(farm ? "Both truffles are out of the ground." : "clean and quiet. the Hungerer never noticed.");
       } else if (stirRef.current >= stirBudget) {
-        finish("the Hungerer stirred, so you stopped digging.");
+        finish(farm ? "The ground shifted. Time to pack up." : "the Hungerer stirred, so you stopped digging.");
       }
     },
-    [board, collect, finish, stirBudget],
+    [board, collect, farm, finish, stirBudget],
   );
 
   const applyAction = useCallback(
@@ -720,8 +724,8 @@ export function TrufflePatch({
     stirFrac < 0.5
       ? "calm"
       : stirFrac < 0.85
-        ? "stirring"
-        : "he's lifting his snout";
+        ? (farm ? "shifting" : "stirring")
+        : (farm ? "unstable" : "he's lifting his snout");
   // Named co-op presence — the crewmates who already dug this feeding, so the
   // Name the concrete co-op benefit instead of the vague "dig deeper" promise.
   const coopNames = joinNames(session.crewDug.map((c) => c.display_name));
@@ -821,7 +825,7 @@ export function TrufflePatch({
             <View
               style={styles.stirTrack}
               accessibilityRole="progressbar"
-              accessibilityLabel="The Hungerer's attention"
+              accessibilityLabel={farm ? "Ground pressure" : "The Hungerer's attention"}
               accessibilityValue={{ text: stage }}
             >
               <View
@@ -848,7 +852,7 @@ export function TrufflePatch({
             {freeReady && <T role="kicker">Free rub ready</T>}
           </View>
           <Image
-            source={PATCH_ART.hunger}
+            source={farm ? PATCH_ART.truffle : PATCH_ART.hunger}
             style={{ width: compact ? 80 : 116, height: compact ? 80 : 116 }}
             resizeMode="contain"
             accessible={false}
@@ -921,6 +925,7 @@ function DigHelpModal({
   coop: boolean;
   onClose: () => void;
 }) {
+  const farm = useContext(FarmDigContext);
   return (
     <AdaptiveModalScaffold
       visible={visible}
@@ -935,17 +940,13 @@ function DigHelpModal({
       <CardTitle style={styles.helpTitle}>how the dig works</CardTitle>
       <View style={styles.helpScrollBody}>
         <HelpSection heading="the goal">
-          two truffles are buried in the mud. find both before the Hungerer
-          fully stirs and lifts his snout.
+          {farm ? "Find both truffles before the ground shifts." : "two truffles are buried in the mud. find both before the Hungerer fully stirs and lifts his snout."}
         </HelpSection>
         <HelpSection heading="how to dig">
-          rub (tap) clears a little mud and stirs him a little. shove (press and
-          hold) clears more but wakes him faster. his attention is your only
-          clock.
+          {farm ? "Tap to rub away a little mud. Press and hold to shove more at once and use more of the meter." : "rub (tap) clears a little mud and stirs him a little. shove (press and hold) clears more but wakes him faster. his attention is your only clock."}
         </HelpSection>
         <HelpSection heading="what you find">
-          every find calms his attention. the first truffle you dig mints a
-          Golden Truffle;{" "}
+          {farm ? "A find lowers the pressure meter. The first truffle you dig mints a Golden Truffle;" : "every find calms his attention. the first truffle you dig mints a Golden Truffle;"}{" "}
           {MOTE_MACHINE_VISIBLE
             ? "more truffles and tickle-motes still count."
             : "more truffles still count."}{" "}
@@ -954,8 +955,7 @@ function DigHelpModal({
         </HelpSection>
         {coop && (
           <HelpSection heading="digging together">
-            a crewmate already dug this feeding, so he's more distracted. you
-            can rub up to 5 more times before he wakes.
+            {farm ? "A crewmate already dug here. You can rub up to five more times." : "a crewmate already dug this feeding, so he’s more distracted. you can rub up to 5 more times before he wakes."}
           </HelpSection>
         )}
         <HelpSection heading="leaving">

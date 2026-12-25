@@ -23,10 +23,13 @@ const sqlFiles = () =>
 	fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort();
 
 const activeDef = (fnName: string) => {
+	// A later GRANT or REVOKE mentions the function without replacing its body.
+	const definition = new RegExp(
+		`^\\s*CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+public\\.${fnName}\\s*\\(`,
+		"im"
+	);
 	const defs = sqlFiles().filter((f) =>
-		fs
-			.readFileSync(path.join(MIGRATIONS, f), "utf8")
-			.includes(`FUNCTION public.${fnName}`)
+		definition.test(fs.readFileSync(path.join(MIGRATIONS, f), "utf8"))
 	);
 	expect(defs.length).toBeGreaterThan(0);
 	return fs.readFileSync(path.join(MIGRATIONS, defs[defs.length - 1]), "utf8");

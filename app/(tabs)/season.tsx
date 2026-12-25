@@ -11,7 +11,7 @@ import {
 // pads the same four edges by default, so the layout is unchanged.
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsFocused } from "expo-router/react-navigation";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
 	IAP_ENABLED,
 	presentPaywall,
@@ -144,6 +144,7 @@ import { useAudioPlayer } from "expo-audio";
 import * as Haptics from "expo-haptics";
 import { useDevSeasonOverrides } from "@/utils/devSeasonOverrides";
 
+import { FarmDigContext } from "@/components/mudwar/SnoutDeepSheets";
 import { BarnRewardClaimSheet } from "@/components/season1/BarnRewardClaimSheet";
 import { MondayDrawSheet } from "@/components/season1/MondayDrawSheet";
 import { useMondayDraw } from "@/hooks/useMondayDraw";
@@ -377,6 +378,7 @@ function StoneThumb({ reward, locked }: { reward: TierRow; locked: boolean }) {
 				<Image source={art.source} style={styles.stoneArt} resizeMode="contain" />
 			);
 			break;
+		case "habitat":
 		case "image":
 			inner = (
 				<Image source={art.source} style={styles.stoneImage} resizeMode="contain" />
@@ -733,8 +735,8 @@ function PremiumLockedBanner({
 				</Button>
 			) : (
 				// A button asleep, not a dissolved one. [C-07]
-				<Button size="xs" variant="locked" disabled accessibilityLabel="Slop Club coming soon">
-					Coming soon
+				<Button size="xs" variant="locked" disabled accessibilityLabel="Slop Club store unavailable">
+					Store unavailable
 				</Button>
 			)}
 		</Sticker>
@@ -1010,8 +1012,10 @@ export default function SeasonScreen() {
 	useEffect(() => {
 		if (wallowGiftAccount && wallowGiftAccount !== uid) setWallowGiftAccount(null);
 	}, [uid, wallowGiftAccount]);
-	// Season 1 vs the preserved Season-0 rendering on the else-branch.
-	const s1 = useSeason1Active();
+	// The Almanac flag also gates server-supported dig mechanics.
+	const worldBoss = useSeason1Active();
+	const isFarm = state?.active === true && state.season?.id === "snout_season_3";
+	const s1 = worldBoss || isFarm;
 	// The one-time "fresh start" note for a season that began with a reset
 	// (The Feast): only for a pig the flip actually zeroed something for.
 	const freshStart = useFreshStart(
@@ -1040,7 +1044,8 @@ export default function SeasonScreen() {
 	// 2026-07-12) — one instance makes disagreement impossible.
 	const handleDug = useCallback(() => {
 		setDigTick((t) => t + 1);
-	}, []);
+		void load();
+	}, [load]);
 	const feedingCta = useFeedingCta(handleDug, ticklesEarned);
 	// The Almanac's reads — the Hungerer's stage (the title row's kicker and the
 	// Feed panel's meter) and this week's quests (the Pass panel). The drum's own
@@ -1061,7 +1066,7 @@ export default function SeasonScreen() {
 	// (recapOpen) and the __DEV__ preview bypass the queue.
 	const seasonEndSlot = usePopupSlot(
 		"seasonEnd",
-		seasonEnd.show,
+		!isFarm && seasonEnd.show,
 		POPUP_PRIORITIES.seasonEnd
 	);
 	// When the recap PRESENTS (auto path), latch the session ceremony gate so the
@@ -1113,6 +1118,13 @@ export default function SeasonScreen() {
 		setDrawOpen(true);
 	}, []);
 	const [pickedTab, setPickedTab] = useState<AlmanacTab | null>(null);
+	// Consume the farm book shortcut once, so a later visit respects the player's last selection.
+	const { panel } = useLocalSearchParams<{ panel?: string }>();
+	useEffect(() => {
+		if (!isFocused || panel !== "pass") return;
+		setPickedTab("pass");
+		router.setParams({ panel: undefined });
+	}, [isFocused, panel]);
 	// Reward dialog: set after a successful claim_tier_reward RPC so the
 	// user gets a beat to read what they got and (for wearables) jump
 	// straight to the wardrobe to equip it.
@@ -1488,15 +1500,13 @@ export default function SeasonScreen() {
 	};
 	const xpPer = season.xp_per_tier || 1;
 	const xp = state.xp ?? 0;
-	const passProgress =
-		tier >= season.total_tiers
-			? 1
-			: Math.max(0, Math.min(1, (xp - (tier - 1) * xpPer) / xpPer));
+	const passProgress = wallowProgress({
+		xp, xpPerTier: xpPer, currentTier: tier, totalTiers: season.total_tiers,
+		canWallow: state.can_wallow, prestigeMode,
+	}).fraction;
 	const stageIndex =
 		__DEV__ && devSeason.hungerStage != null ? devSeason.hungerStage : hunger.stageIndex;
-	// The season's fiction (title, kicker, stage words, story, guide, hero
-	// sprite) by season id: The Great Hunger for snout_season_1, The Feast for
-	// snout_season_2, Season 1's for anything this binary has never heard of.
+	// The Almanac uses the current season's theme.
 	const theme = seasonTheme(season.id);
 	const stageName = theme.levelNames[HUNGER_STAGES[Math.max(0, Math.min(HUNGER_STAGES.length - 1, stageIndex))]];
 	const { day, total: totalDays } = seasonDay(season.starts_at, season.ends_at);
@@ -1553,7 +1563,7 @@ export default function SeasonScreen() {
 					    without a grant; it never renders in production. */}
 					{__DEV__ && (
 						<View style={styles.devChipRow}>
-							<Pressable
+							{!isFarm && <Pressable
 								onPress={() => {
 									const r = DEV_PREVIEW_REWARDS[devTierIdx % DEV_PREVIEW_REWARDS.length];
 									setDevTierIdx((n) => n + 1);
@@ -1567,7 +1577,7 @@ export default function SeasonScreen() {
 								<T role="hand" tone="onDark" style={styles.devRewardChipText}>
 									dev · founder gift ({DEV_PREVIEW_REWARDS[devTierIdx % DEV_PREVIEW_REWARDS.length].tier})
 								</T>
-							</Pressable>
+							</Pressable>}
 							<Pressable
 								onPress={() => setDevSeasonSheetOpen(true)}
 								hitSlop={SPACE.sm}
@@ -1591,6 +1601,7 @@ export default function SeasonScreen() {
 	const strip = (
 		<View style={styles.strip}>
 			<VerbTabStrip
+				patchLabel={isFarm ? "Patch" : undefined}
 				values={almanacValues(facts)}
 				todo={almanacTodo(facts)}
 				selected={selectedTab}
@@ -1665,6 +1676,7 @@ export default function SeasonScreen() {
 												tiersByNumber={activeTiersByNumber}
 												claimedSet={activeClaimedSet}
 												track={prestigeMode ? "free" : shownTrack}
+												premiumUnlocked={premium}
 												busy={busy}
 												onClaim={handleClaim}
 												onClaimHabitat={(t) => setHabitatClaimTier(t)}
@@ -1717,7 +1729,7 @@ export default function SeasonScreen() {
 								tiersByNumber={activeTiersByNumber}
 								claimedSet={activeClaimedSet}
 								busy={busy}
-								showRecap={seasonEnd.reward != null}
+								showRecap={!isFarm && seasonEnd.reward != null}
 								onOpenRecap={() => setRecapOpen(true)}
 								onOpenXpHelp={() => setXpHelpOpen(true)}
 								onUnlockPremium={handleUnlockPremium}
@@ -1778,7 +1790,7 @@ export default function SeasonScreen() {
 				)}
 
 				{/* The one shared dig modal — rendered once, beside every trigger. */}
-				{s1 && feedingCta.modal}
+				{s1 && <FarmDigContext.Provider value={isFarm}>{feedingCta.modal}</FarmDigContext.Provider>}
 			</SafeAreaView>
 
 			{/* The tickle breakdown receipt for yourself (spec 17) — from the `?`
@@ -1829,12 +1841,18 @@ export default function SeasonScreen() {
 						tiersByNumber={activeTiersByNumber}
 						claimedSet={activeClaimedSet}
 						busy={busy}
-						showRecap={seasonEnd.reward != null}
+						showRecap={!isFarm && seasonEnd.reward != null}
 						onOpenRecap={() => afterSheet(() => setRecapOpen(true))}
 						onOpenXpHelp={() => afterSheet(() => setXpHelpOpen(true))}
 						onUnlockPremium={() => afterSheet(() => void handleUnlockPremium())}
 						onWallow={handleWallow}
-						onClaim={handleClaim}
+						onClaim={(target, track) => {
+							if (activeTiersByNumber[target]?.[track]?.reward_type === "habitat") {
+								afterSheet(() => setHabitatClaimTier(target));
+							} else {
+								void handleClaim(target, track);
+							}
+						}}
 						onClaimAll={handleClaimAll}
 					/>
 				</Sheet>
@@ -1937,13 +1955,14 @@ export default function SeasonScreen() {
 			<XPHowToModal
 				xpPer={season.xp_per_tier || 100}
 				visible={xpHelpOpen}
+				isFarm={isFarm}
 				onDismiss={() => setXpHelpOpen(false)}
 			/>
 
 			{/* Season-end reveal — the beta Founding Herd recap. Live when the
 			    season1_finale flag is on and the caller has an unseen grant, or
 			    re-opened from the full-track sheet's recap door. */}
-			{(seasonEnd.reward || devReward) && (
+			{!isFarm && (seasonEnd.reward || devReward) && (
 				<SeasonEndModal
 					visible={seasonEndSlot.visible || recapOpen || devReward != null}
 					reward={devReward ?? seasonEnd.reward!}
@@ -1982,7 +2001,7 @@ export default function SeasonScreen() {
 				open
 				tier={habitatClaimRow}
 				onClose={() => setHabitatClaimTier(null)}
-				onClaim={(t) => handleClaim(t.tier, prestigeMode ? "free" : shownTrack)}
+				onClaim={(t) => handleClaim(t.tier, t.track)}
 			/>
 		) : null}
 		<MondayDrawSheet
@@ -2050,7 +2069,7 @@ function PassTrackBody({
 	// Otherwise the header carries the ask whenever the caller isn't a member:
 	// the real "Slop Club" door when IAP is live, a button asleep reading
 	// "Coming soon" in a build with no store behind it (IAP off).
-	const showVip = !premium && !prestigeMode && !premiumBanner;
+	const showVip = hasPremiumTrack && !premium && !prestigeMode && !premiumBanner;
 	const xpPer = season.xp_per_tier || 1;
 	const xp = state.xp ?? 0;
 	const progress = wallowProgress({
@@ -2103,9 +2122,9 @@ function PassTrackBody({
 									size="xs"
 									variant="locked"
 									disabled
-									accessibilityLabel="Slop Club coming soon"
+									accessibilityLabel="Slop Club store unavailable"
 								>
-									Coming soon
+									Store unavailable
 								</Button>
 							))}
 						{showRecap && (
@@ -2125,7 +2144,9 @@ function PassTrackBody({
 			<Hand tone="secondary" style={passProgressStyles.subtitle}>
 				{prestigeMode
 					? `Rank ${state.wallow_count ?? 0} · ${wallowWaitReductionLabel(state.wallow_regen_percent ?? 0)} · 1 tickle / ${formatDurationCompact(state.wallow_regen_seconds ?? 3600)} · ${state.wallow_tiers?.length ?? 0} rewards`
-					: "earn XP by burying, digging, tickling, and visiting"}
+					: season.id === "snout_season_3"
+						? "Earn XP on the farm and at the Truffle Patch"
+						: "earn XP by burying, digging, tickling, and visiting"}
 			</Hand>
 
 			{/* XP progress toward the next tier. `ProgressTrack` is the one meter —
@@ -2570,14 +2591,20 @@ const styles = StyleSheet.create({
 // tickle +3, visit +5, etc.).
 function XPHowToModal({
 	xpPer,
+	isFarm,
 	visible,
 	onDismiss,
 }: {
 	xpPer: number;
+	isFarm: boolean;
 	visible: boolean;
 	onDismiss: () => void;
 }) {
-	const ROWS: { g: GlyphName; label: string; xp: string }[] = [
+	const rows: { g: GlyphName; label: string; xp: string }[] = isFarm ? [
+		{ g: "findClover", label: "Harvest your first six crops each day", xp: "+3 each" },
+		{ g: "party", label: "Enter the County Fair", xp: "+5 / day" },
+		{ g: "gem", label: "Dig the Truffle Patch", xp: "+20 / dig" },
+	] : [
 		{ g: "pigface", label: "Tickle your pig", xp: "+3" },
 		{ g: "barn", label: "Tickle at a friend's barn", xp: "+2 / tap" },
 		{ g: "gem", label: "Dig the Truffle Patch", xp: "+20 / feeding" },
@@ -2606,7 +2633,7 @@ function XPHowToModal({
 				<T role="pageTitle" align="center" accessibilityRole="header" style={xpHowTo.headline}>
 					How to earn XP
 				</T>
-				{ROWS.map((r) => (
+				{rows.map((r) => (
 					<View key={r.label} style={xpHowTo.row}>
 						<Glyph name={r.g} size={CREST_ICON} />
 						<BodySm style={xpHowTo.label}>{r.label}</BodySm>

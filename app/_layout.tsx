@@ -46,7 +46,7 @@ import { supabase } from "@/utils/supabase";
 import { setFieldGuideUser } from "@/utils/fieldGuide";
 import { fetchUsernamesById } from "@/utils/profiles";
 import { rpc } from "@/utils/rpc";
-import { seasonTheme } from "@/utils/seasonTheme";
+import { shouldShowHungerIntro } from "@/utils/season2Finale";
 import {
   planTapRoute,
   responseConsumeKey,
@@ -542,12 +542,9 @@ function RootLayoutInner() {
       const me = sessionUserId;
       const seen = await AsyncStorage.getItem(`s2_intro_seen:${me}`);
       if (cancelled || seen) return;
-      // The tale tells the Hunger BEGINNING: once a season without it is
-      // active (The Feast), a new pig is never shown it. No stamp is written,
-      // so a reversed flip still tells it. An unreadable season reads as
-      // Season 1 (seasonTheme's fallback), which is today's behaviour.
+      // A failed lookup must never start the old film alongside the farm.
       const active = await rpc<{ id?: string | null }>("active_season");
-      if (cancelled || !seasonTheme(active?.id).hasIntroCinematic) return;
+      if (cancelled || !shouldShowHungerIntro(active?.id)) return;
       setHungerIntroUid(me);
       setHungerIntro(true);
     })();

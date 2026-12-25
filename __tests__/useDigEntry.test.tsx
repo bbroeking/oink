@@ -19,12 +19,11 @@ jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("expo-haptics", () => ({
   selectionAsync: jest.fn(() => Promise.resolve()),
 }));
-// world_boss (Season 1) is on; snout_deep is a per-test switch — off by
-// default so the uncrewed lane below is the door it has always been.
+let mockWorldBossOn = true;
 let mockSnoutDeepOn = false;
 jest.mock("@/hooks/useFeatureFlags", () => ({
   useFeatureFlag: (key: string) =>
-    key === "snout_deep" ? mockSnoutDeepOn : true,
+    key === "snout_deep" ? mockSnoutDeepOn : mockWorldBossOn,
 }));
 // The crew read the retired chip used — the only thing separating the lanes.
 jest.mock("@/hooks/useSounderPath", () => ({ useSounderPath: jest.fn() }));
@@ -54,7 +53,7 @@ function mockCta(over: Partial<ReturnType<typeof useFeedingCta>> = {}) {
   return start;
 }
 
-function mount(step: string | null) {
+function mount(step: string | null, farmActive = false) {
   sounderPath.mockReturnValue({
     step,
     sessionsOnStep: 1,
@@ -64,7 +63,7 @@ function mount(step: string | null) {
   });
   let entry!: DigEntry;
   function Probe() {
-    entry = useDigEntry();
+    entry = useDigEntry(undefined, null, farmActive);
     return null;
   }
   let tree!: TestRenderer.ReactTestRenderer;
@@ -83,7 +82,24 @@ describe("useDigEntry", () => {
     push.mockClear();
     feedingCta.mockReset();
     sounderPath.mockReset();
+    mockWorldBossOn = true;
     mockSnoutDeepOn = false;
+  });
+
+  it("uses a verified farm to open the crew's patch even with the legacy season off", () => {
+    mockWorldBossOn = false;
+    const start = mockCta();
+    const dark = mount("done");
+    expect(dark.get().open).toBe(false);
+    dark.unmount();
+    const farm = mount("done", true);
+    act(() => farm.get().openDig());
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+    farm.unmount();
+    const solo = mount("join", true);
+    expect(solo.get().blocked).toBe("no_crew");
+    solo.unmount();
   });
 
   describe("crewed — the dig opens in place", () => {

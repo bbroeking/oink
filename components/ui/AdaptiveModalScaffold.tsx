@@ -66,6 +66,8 @@ interface Props {
 	card?: boolean;
 	frameStyle?: StyleProp<ViewStyle>;
 	contentContainerStyle?: StyleProp<ViewStyle>;
+	/** Reset just the scroller when a sheet changes pages. Keep the native Modal mounted. */
+	contentKey?: string;
 	scrollViewProps?: Omit<
 		ScrollViewProps,
 		"contentContainerStyle" | "children"
@@ -108,6 +110,7 @@ export function AdaptiveModalScaffold({
 	card = false,
 	frameStyle,
 	contentContainerStyle,
+	contentKey,
 	scrollViewProps,
 	testID,
 	presentation = "native",
@@ -157,6 +160,7 @@ export function AdaptiveModalScaffold({
 			]}
 		>
 			<RailAndScroll
+				key={contentKey}
 				showCloseButton={showClose}
 				onRequestClose={onRequestClose}
 				closeLabel={closeLabel}

@@ -10,7 +10,7 @@
 // owns the chrome — the slide, the scrim, Reduce Motion (a fade) — so this
 // file animates nothing of its own. The art card's lean is a static tilt.
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import {
@@ -54,13 +54,6 @@ export function BarnRewardClaimSheet({ open, tier, onClose, onClaim }: Props) {
 		setWasOpen(open);
 		if (!open) setMissed(false);
 	}
-	const handoff = useRef<ReturnType<typeof setTimeout> | null>(null);
-	useEffect(
-		() => () => {
-			if (handoff.current) clearTimeout(handoff.current);
-		},
-		[]
-	);
 
 	const claim = async (mode: "hang" | "later") => {
 		if (busy) return;
@@ -74,16 +67,12 @@ export function BarnRewardClaimSheet({ open, tier, onClose, onClaim }: Props) {
 		}
 		onClose();
 		if (mode === "hang" && itemId) {
-			// The sheet rides a native Modal; let it dismiss before the route
-			// push, the same hand-off gap every popup-to-navigation path keeps.
-			handoff.current = setTimeout(
-				() =>
-					router.push({
-						pathname: "/barn-interior",
-						params: { handItemId: itemId },
-					}),
-				POPUP_HANDOFF_GAP_MS
-			);
+			// This navigation belongs to the completed claim. Closing the sheet
+			// unmounts it before the native modal's handoff gap ends.
+			setTimeout(() => router.push({
+				pathname: "/barn-interior",
+				params: { handItemId: itemId },
+			}), POPUP_HANDOFF_GAP_MS);
 		}
 	};
 

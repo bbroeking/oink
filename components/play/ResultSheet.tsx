@@ -136,7 +136,7 @@ function ResultRows(props: ResultSheetProps) {
 						index={i}
 						fill={s.seat === room.you ? "rose" : "paper"}
 						leading={<PigAvatar size={AVATAR_SIZE[1]} pigId={pig.pigId} hatId={s.look.hat} bowId={s.look.bow} mode="worn" />}
-						title={<T role="cardTitleSm" numberOfLines={1}>{name(s)}</T>}
+						title={<T role="cardTitleSm">{name(s)}</T>}
 						sub={words ?? undefined}
 						trailing={tag ? <Tag flat label={tag} tone={s.gone ? "muted" : "sun"} glyph={s.gone ? undefined : "star"} /> : undefined}
 						accessibilityLabel={[name(s), words, tag].filter(Boolean).join(", ")}

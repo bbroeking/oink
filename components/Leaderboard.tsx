@@ -246,7 +246,7 @@ function ChampionPoster({
 							style={styles.champScoreDoor}
 						>
 							<IconText left={<Glyph name="heart" size={SCORE_MARK} />} gap={5}>
-								<Hand tone="secondary" numberOfLines={1} style={styles.champScore}>
+								<Hand tone="secondary" style={styles.champScore}>
 									{champ.tickles_earned.toLocaleString()}
 								</Hand>
 							</IconText>
@@ -263,7 +263,6 @@ function ChampionPoster({
 							<T
 								role="label"
 								tone="accent"
-								numberOfLines={1}
 								style={styles.champPrestige}
 							>
 								{wallowStanding(champ.wallow_count)}
@@ -344,11 +343,11 @@ const ClippingRow = memo(function ClippingRow({
 			sub={
 				<View style={styles.rowSub}>
 					{(player.wallow_count ?? 0) > 0 ? (
-						<T role="label" tone="secondary" numberOfLines={1} style={styles.rowSubItem}>
+						<T role="label" tone="secondary" style={styles.rowSubItem}>
 							{wallowStanding(player.wallow_count)}
 						</T>
 					) : player.active_hat?.name ? (
-						<T role="label" tone="secondary" numberOfLines={1} style={styles.rowSubItem}>
+						<T role="label" tone="secondary" style={styles.rowSubItem}>
 							wears {player.active_hat.name}
 						</T>
 					) : null}
@@ -361,7 +360,7 @@ const ClippingRow = memo(function ClippingRow({
 							accessibilityLabel={`${player.swaps} swapped`}
 						>
 							<Glyph name="digBag" size={ROW_MARK} />
-							<T role="label" tone="secondary" numberOfLines={1}>
+							<T role="label" tone="secondary" style={styles.rowSubItem}>
 								{player.swaps === 1 ? "1 swapped" : `${player.swaps} swapped`}
 							</T>
 						</View>
@@ -382,16 +381,14 @@ const ClippingRow = memo(function ClippingRow({
 						accessibilityRole="button"
 						accessibilityLabel="How this pig earned its tickles"
 					>
-						<T role="numeral" numberOfLines={1}>
+						<T role="numeral">
 							{scoreText}
 						</T>
 						<Glyph name="heart" size={ROW_MARK} style={styles.scoreMark} />
 					</Pressable>
 				) : (
 					<View style={styles.rowScoreCol}>
-						{/* numberOfLines=1 so 5-digit scores (e.g. "100,000")
-						    stay on one line instead of wrapping the column. */}
-						<T role="numeral" numberOfLines={1}>
+						<T role="numeral">
 							{scoreText}
 						</T>
 						{showAlignment ? (
@@ -465,13 +462,13 @@ function PairChampionPoster({ champ }: { champ: PairBondRow }) {
 						<SectionTitle numberOfLines={2}>{pairTitle(champ)}</SectionTitle>
 						{/* Breakdown sub-line — the three bond acts that add up to the
 						    total, dropping any zero component. */}
-						<Hand tone="secondary" numberOfLines={1} style={styles.pairChampSub}>
+						<Hand tone="secondary" style={styles.pairChampSub}>
 							{bondBreakdown(champ)}
 						</Hand>
 					</View>
 					{/* Total bond, right-aligned — ONE number, the sum. */}
 					<View style={styles.rowScoreCol}>
-						<T role="sectionTitle" numberOfLines={1}>
+						<T role="sectionTitle">
 							{champ.bond.toLocaleString()}
 						</T>
 						<T role="label" tone="secondary">
@@ -514,13 +511,13 @@ const PairRow = memo(function PairRow({
 				</CardTitle>
 			}
 			sub={
-				<T role="label" tone="secondary" numberOfLines={1}>
+				<T role="label" tone="secondary">
 					{bondBreakdown(row)}
 				</T>
 			}
 			trailing={
 				<View style={styles.rowScoreCol}>
-					<T role="numeral" numberOfLines={1}>
+					<T role="numeral">
 						{row.bond.toLocaleString()}
 					</T>
 					<T role="label" tone="secondary">
@@ -1171,7 +1168,7 @@ const styles = StyleSheet.create({
 	// dotted apart by the gap, free to wrap.
 	rowSub: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm },
 	rowSubItem: { flexShrink: 1 },
-	rowSwaps: { flexDirection: "row", alignItems: "center", gap: SPACE.xs },
+	rowSwaps: { flexDirection: "row", alignItems: "center", flexShrink: 1, gap: SPACE.xs },
 	rowScoreCol: {
 		alignItems: "flex-end",
 		flexShrink: 0

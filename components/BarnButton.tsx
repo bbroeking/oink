@@ -417,15 +417,15 @@ export function BarnButton({ options, armedKey, onArm, live = false, style, test
 						accessibilityLabel={armed?.accessibilityLabel}
 						accessibilityHint={faceDisabled ? armed?.disabledLine : armed?.accessibilityHint}
 						accessibilityState={{ disabled: faceDisabled }}
-						style={({ pressed, hovered }) => [
+						style={(state) => [
 							styles.fab,
 							sage && styles.fabLive,
 							// A disabled face keeps its place in the yard but loses the
 							// things that say "press me": the sun, the shadow, the ring.
 							faceDisabled && styles.fabDisabled,
 							// Web: the shove at half strength on hover, the full shove on press.
-							hovered && !pressed && !faceDisabled && styles.fabHovered,
-							pressed && !faceDisabled && styles.fabPressed,
+							"hovered" in state && state.hovered === true && !state.pressed && !faceDisabled && styles.fabHovered,
+							state.pressed && !faceDisabled && styles.fabPressed,
 							faceDisabled && styles.notAllowed,
 						]}
 					>

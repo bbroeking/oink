@@ -41,6 +41,7 @@ export interface PassPanelProps {
 	tiersByNumber: TiersByNumber;
 	claimedSet: Set<string>;
 	track: PassTrack;
+	premiumUnlocked?: boolean;
 	busy: boolean;
 	onClaim: (tier: number, track: PassTrack) => void;
 	/** A Barn furnishing's claim — opens the claim sheet once the owner wires it. */
@@ -61,6 +62,7 @@ export function PassPanel({
 	tiersByNumber,
 	claimedSet,
 	track,
+	premiumUnlocked = true,
 	busy,
 	onClaim,
 	onClaimHabitat,
@@ -70,7 +72,8 @@ export function PassPanel({
 	onClaimQuest,
 	testID,
 }: PassPanelProps) {
-	const rungs = passLadderWindow(tiersByNumber, track, claimedSet, currentTier, xp, xpPerTier);
+	const premiumPreview = track === "premium" && !premiumUnlocked;
+	const rungs = premiumPreview ? [] : passLadderWindow(tiersByNumber, track, claimedSet, currentTier, xp, xpPerTier);
 	const toNext = xpToNextTier(xp, xpPerTier, currentTier, totalTiers);
 	const barnAhead = barnRewardsAhead(tiersByNumber, track, claimedSet);
 	const doorLabel =
@@ -108,7 +111,7 @@ export function PassPanel({
 				))}
 				{rungs.length === 0 && (
 					<Hand tone="secondary" align="center" style={styles.empty}>
-						every reward on this track is yours
+						{premiumPreview ? "Slop Club unlocks premium rewards" : "every reward on this track is yours"}
 					</Hand>
 				)}
 			</Sticker>

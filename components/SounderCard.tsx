@@ -387,7 +387,7 @@ export function SounderCard({
 				    open slot is a "+" into the friends picker), roster, CTA. */}
 				<Sticker color="paper" rotate={0} radius={RADII.xl} style={styles.crewMini}>
 					<View style={styles.crewTop}>
-						<SectionTitle numberOfLines={1} style={styles.crewName} accessibilityRole="header">
+						<SectionTitle style={styles.crewName} accessibilityRole="header">
 							{myCrew.name}
 						</SectionTitle>
 						<T role="body" tone="secondary" style={styles.crewCount}>
@@ -760,7 +760,7 @@ function MilestoneSummary({ lifetimeFinds }: { lifetimeFinds: number }) {
 	return (
 		<View style={styles.milestoneRow}>
 			<Icon name="trophy" size={MILESTONE_ICON} color={WHIMSY.accent} />
-			<Hand tone="secondary" align="center" numberOfLines={2} style={styles.milestoneText}>
+			<Hand tone="secondary" align="center" style={styles.milestoneText}>
 				{line}
 			</Hand>
 		</View>

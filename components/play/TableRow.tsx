@@ -51,7 +51,7 @@ export function TableRow({ table, index, now, onPress }: { table: RoomSummary; i
 				)
 			}
 			title={
-				<T role="cardTitleSm" numberOfLines={2}>
+				<T role="cardTitleSm">
 					{title}
 				</T>
 			}

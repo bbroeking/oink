@@ -1,0 +1,23 @@
+{
+  "season_id": "snout_season_3",
+  "server_now": "2027-02-01T12:00:00.000000+00:00",
+  "revision": 0,
+  "stock": { "seeds": 1, "clover": 0, "moonberry": 0, "compost": 1 },
+  "beds": {
+    "clover": {
+      "planted_at": "2027-02-01T08:00:00.000000+00:00",
+      "ready_at": "2027-02-01T12:00:00.000000+00:00",
+      "composted": false
+    }
+  },
+  "basket_at": "2027-02-01T12:00:00.000000+00:00",
+  "basket": 0,
+  "harvests": 0,
+  "harvests_today": 0,
+  "improvements": { "duckling": false, "rabbit": false, "glasshouse": false, "mill": false },
+  "valley": { "mine": 0, "today": 0, "total": 0 },
+  "fair": { "best": 0, "today": false, "entries": 0 },
+  "sharing": false,
+  "decoration": "none",
+  "heirlooms": { "jam": false, "ribbon": false, "bunting": false }
+}

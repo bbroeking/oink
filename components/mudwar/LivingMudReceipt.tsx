@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { AccessibilityInfo, Image, StyleSheet, View } from "react-native";
 import { Button, T } from "@/components/ui";
 import type { RootingOutcome } from "@/hooks/useRooting";
+import { FarmDigContext } from "./SnoutDeepSheets";
 import { HAT_IMAGES } from "@/constants/hats";
 import { UNIQUE_BY_ID } from "@/constants/uniques";
 import { SPACE, TAP_MIN } from "@/constants/theme";
@@ -23,6 +24,7 @@ export function LivingMudReceipt({
   reduceMotion?: boolean;
   children?: React.ReactNode;
 }) {
+  const farm = useContext(FarmDigContext);
   const [details, setDetails] = useState(false);
   const practice = outcome.practice;
   const title = practice ? "Practice complete" : "Finds packed";
@@ -67,7 +69,7 @@ export function LivingMudReceipt({
                 ? "Your first practice gift is yours to keep. The practice finds were not banked."
                 : "These were practice finds. Join a Sounder to dig for keeps."
               : outcome.credited > 0
-                ? "Your finds helped your Sounder and weakened the Hungerer."
+                ? (farm ? "You banked finds for your Sounder." : "Your finds helped your Sounder and weakened the Hungerer.")
                 : "No finds were banked this time. Another patch awaits next Feeding."}
           </T>
         </View>
@@ -121,7 +123,7 @@ export function LivingMudReceipt({
                 )}
                 {outcome.milestone && (
                   <T role="bodySm">
-                    The barnyard reached a Hungerer milestone.
+                    {farm ? "Your Sounder reached a milestone." : "The barnyard reached a Hungerer milestone."}
                   </T>
                 )}
               </View>

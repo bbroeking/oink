@@ -36,6 +36,7 @@ export const POPUP_PRIORITIES = {
   // preempts whatever passive popup is up (the queue drains it, then shows
   // the sheet). Highest precedence in the app.
   truffleSheet: 5,
+  farmSheet: 6, // FarmHomeScene.tsx — tapped beds, basket or farm book.
 
   // ── events & ceremonies ──
   schism: 10, // app/_layout.tsx — herd schism verdict.
@@ -43,6 +44,7 @@ export const POPUP_PRIORITIES = {
   // app/(tabs)/season.tsx — season-end recap. CEREMONY (stamps ceremonyGate).
   // Sits just after the finale verdict (20) so the chain is verdict → recap.
   seasonEnd: 25,
+  season3Opening: 26, // The farm opens after the recap.
   // app/_layout.tsx — Great Hunger intro. CEREMONY (stamps ceremonyGate).
   // Slotted just ABOVE the recap (25) so on the season-flip login it can
   // never co-present over the recap: recap → intro.
@@ -87,6 +89,7 @@ export const KNOWN_PRIORITY_COLLISIONS: readonly (readonly PopupSlotId[])[] =
 // place, next to the numbers. Keep in sync with those stamping effects.
 export const CEREMONY_SLOT_IDS: ReadonlySet<string> = new Set<PopupSlotId>([
   "seasonEnd",
+  "season3Opening",
   "hungerIntro",
   "pigFriendsLaunch",
 ]);

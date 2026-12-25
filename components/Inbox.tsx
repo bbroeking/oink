@@ -615,7 +615,7 @@ export function Inbox({ userId, onActionableCount }: Props) {
 										key={t.id}
 										index={i}
 										title={
-											<T role="kicker" numberOfLines={1}>
+											<T role="kicker">
 												{t.partner_username ?? "–"}
 												{t.partner_discriminator ? (
 													<Label tone="secondary"> #{t.partner_discriminator}</Label>
@@ -710,7 +710,7 @@ export function Inbox({ userId, onActionableCount }: Props) {
 													label="Tickle trade"
 												/>
 												<View style={styles.penBody}>
-													<CardTitle numberOfLines={1}>
+													<CardTitle>
 														{who}
 														{t.partner_discriminator ? (
 															<Label tone="secondary"> #{t.partner_discriminator}</Label>

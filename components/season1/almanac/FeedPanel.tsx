@@ -78,13 +78,16 @@ export function FeedPanel({
 	// The kicker never contradicts the clock: a snout who dug and is watching the
 	// patch close still reads "feeding open"; once it is shut, the same line names
 	// the next one. (The old copy said "feeding open" for the whole window.)
+	const patch = theme.id === "snout_season_3";
+	const openLabel = patch ? "patch open" : "feeding open";
+	const nextLabel = patch ? "patch opens" : "next feeding";
 	const kicker = dug
 		? open
-			? `feeding open · ${cta.countdown} left`
-			: `next feeding in ${cta.countdown}`
+			? `${openLabel} · ${cta.countdown} left`
+			: `${nextLabel} in ${cta.countdown}`
 		: open
-			? "feeding open"
-			: "next feeding";
+			? openLabel
+			: nextLabel;
 	const title = dug ? "Rosie dug." : open ? "The patch is open" : `Opens in ${cta.countdown}`;
 	const sub = dug
 		? `+${xp} Pass XP banked.`
@@ -128,7 +131,7 @@ export function FeedPanel({
 						Dig the Truffle Patch
 					</Button>
 				) : (
-					<RemindButton nextFeeding={dug && open} />
+					<RemindButton nextFeeding={dug && open} patch={patch} />
 				)}
 				{draw && (
 					<Hand tone="secondary" align="center" testID="feed-ball-counter">
@@ -162,12 +165,12 @@ export function FeedPanel({
 // A snout who has already dug is looking at a patch that IS open, so the label
 // names the feeding the reminder is actually for — the next one. Same control,
 // same preference; only the words move.
-function RemindButton({ nextFeeding = false }: { nextFeeding?: boolean }) {
+function RemindButton({ nextFeeding = false, patch = false }: { nextFeeding?: boolean; patch?: boolean }) {
 	const [enabled, setEnabled] = useState<boolean | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [note, setNote] = useState<string | null>(null);
 	const offLabel = nextFeeding
-		? "Remind me next feeding"
+		? (patch ? "Remind me when the patch reopens" : "Remind me next feeding")
 		: "Remind me when it opens";
 	useEffect(() => {
 		let alive = true;
