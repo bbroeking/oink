@@ -87,6 +87,7 @@ import {
 	useContext,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 	useSyncExternalStore,
 	type ReactNode,
@@ -248,13 +249,17 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
 
 	// iOS suspends sockets in the background: close on background, redial on
 	// active. `inactive` (Notification Center, a call) is deliberately ignored.
+	const enabledRef = useRef(enabled);
+	enabledRef.current = enabled;
 	useEffect(() => {
 		const subscription = AppState.addEventListener("change", (state) => {
 			if (state === "active") {
 				runtime.setAppActive(true);
-				void refreshMultiplayerConfig().then((changed) => {
-					if (changed) runtime.configChanged();
-				});
+				if (enabledRef.current) {
+					void refreshMultiplayerConfig().then((changed) => {
+						if (changed) runtime.configChanged();
+					});
+				}
 			} else if (state === "background") {
 				runtime.setAppActive(false);
 			}

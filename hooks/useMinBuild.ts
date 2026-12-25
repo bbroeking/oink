@@ -94,9 +94,6 @@ const cell = createConfigCell<MinBuildConfig>({
 	// No cacheKey: see the header.
 });
 
-/** Fetch app_setting('min_build'). Resolves true when the value changed. */
-export const refreshMinBuild: () => Promise<boolean> = cell.refresh;
-
 /**
  * The running binary's build number, or null when it cannot be known. iOS
  * only: the nudge's one action is the App Store listing.

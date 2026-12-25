@@ -8,7 +8,7 @@
 // (joins/leaves). Membership is enforced server-side by RLS + the cap
 // trigger; the client just reflects state.
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router/react-navigation";
 import * as Haptics from "expo-haptics";
 import { supabase } from "@/utils/supabase";
@@ -38,6 +38,7 @@ import { CREW_CAP } from "@/constants/crews";
 export interface UseCrew {
 	crew: CrewState;
 	loading: boolean;
+	loaded: boolean;
 	refresh: () => Promise<void>;
 	create: () => Promise<RpcResult<{ crew_id: string; name: string }>>;
 	invite: (userId: string) => Promise<RpcResult<{}>>;
@@ -59,11 +60,24 @@ export interface UseCrew {
 export function useCrew(enabled = true): UseCrew {
 	const [crew, setCrew] = useState<CrewState>(EMPTY_CREW_STATE);
 	const [loading, setLoading] = useState(false);
+	const [loaded, setLoaded] = useState(false);
+	const enabledRef = useRef(enabled);
+	enabledRef.current = enabled;
+
+	useEffect(() => {
+		if (!enabled) {
+			setLoaded(false);
+			setLoading(false);
+		}
+	}, [enabled]);
 
 	const refresh = useCallback(async () => {
 		if (!enabled) return;
 		setLoading(true);
-		setCrew(await fetchCrewState());
+		const next = await fetchCrewState();
+		if (!enabledRef.current) return;
+		setCrew(next);
+		setLoaded(true);
 		setLoading(false);
 	}, [enabled]);
 
@@ -84,7 +98,10 @@ export function useCrew(enabled = true): UseCrew {
 		topic: "crew",
 		enabled,
 		keyParts: [crewId],
-		onDisabled: () => setCrew(EMPTY_CREW_STATE),
+		onDisabled: () => {
+			setCrew(EMPTY_CREW_STATE);
+			setLoaded(false);
+		},
 		specs: (uid) => {
 			const specs = [
 				{
@@ -253,6 +270,7 @@ export function useCrew(enabled = true): UseCrew {
 	return {
 		crew,
 		loading,
+		loaded,
 		refresh,
 		create,
 		invite,

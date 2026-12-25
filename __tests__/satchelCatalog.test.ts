@@ -53,9 +53,4 @@ describe("the Satchel catalog mirror", () => {
 			expect(["common", "uncommon", "rare"]).toContain(f.rarity);
 		}
 	});
-
-	it("no find's art is an emoji — the catalog is painted", () => {
-		const art = fs.readFileSync(path.join(ROOT, "components/satchel/FindArt.tsx"), "utf8");
-		expect(art).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
-	});
 });

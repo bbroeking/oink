@@ -191,11 +191,11 @@ export function usePostgresChanges(config: UsePostgresChangesConfig): void {
 		(async () => {
 			let uid = uidRef.current;
 			if (uid === undefined) {
-				// Auth-driven callers resolve the subject here; skip on no session.
+				// Auth-driven callers resolve the subject locally; skip on no session.
 				const {
-					data: { user },
-				} = await supabase.auth.getUser();
-				uid = user?.id ?? null;
+					data: { session },
+				} = await supabase.auth.getSession();
+				uid = session?.user?.id ?? null;
 			}
 			if (cancelled || !uid) return; // not-ready → no channel
 

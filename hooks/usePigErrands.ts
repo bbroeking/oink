@@ -101,7 +101,7 @@ export function usePigErrands({ enabled = true }: { enabled?: boolean } = {}): U
 
 	const send = useCallback(
 		async (pig: PigId, target: SatchelFindId | null, forUserId: string | null): Promise<SendOutcome> => {
-			const previous = state;
+			const hadToday = Boolean(state.today[pig]);
 			const nonce = newErrandNonce();
 			const now = Date.now();
 			const optimistic: ErrandRow = {
@@ -124,8 +124,15 @@ export function usePigErrands({ enabled = true }: { enabled?: boolean } = {}): U
 			}));
 			const r = await sendPig(pig, target, forUserId, nonce);
 			if (!r.ok) {
-				// …and turns round at the gate.
-				setState(previous);
+				// …and turns round at the gate without clobbering concurrent mutations.
+				setState((s) => {
+					const remainingOut = s.out.filter((row) => row.id !== optimistic.id);
+					const nextToday = { ...s.today };
+					if (!hadToday && !remainingOut.some((row) => row.pig_id === pig)) {
+						delete nextToday[pig];
+					}
+					return { ...s, out: remainingOut, today: nextToday };
+				});
 				setBusyPig(null);
 				return r;
 			}
@@ -137,7 +144,7 @@ export function usePigErrands({ enabled = true }: { enabled?: boolean } = {}): U
 			void refresh();
 			return r;
 		},
-		[state, refresh],
+		[state.today, state.tuning, refresh],
 	);
 
 	const claim = useCallback(

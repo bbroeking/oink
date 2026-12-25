@@ -1,5 +1,10 @@
 # Songs of the Bog — rhythm clan-war redesign
 
+> **Retired.** The war system never shipped and its tables and functions were dropped in
+> `supabase/migrations/20260714000000_coop_dig_rebuild.sql`. The simulators cited below
+> (`scripts/sim_fronts.py`, `scripts/sim_deploy.py`) have been removed; recover them with
+> `git show 3b7e20ee:scripts/<name>`.
+
 > A fork of [`mudwar-clan-design.md`](./mudwar-clan-design.md) toward a **Guitar-Hero rhythm**
 > skill core, a **two-phase co-op→duel** cadence, and an **active double-blind goblin
 > deployment**. Full visual explainer + build plan: **[`mudwar-rhythm-design.html`](./mudwar-rhythm-design.html)**.

@@ -490,7 +490,6 @@ export class PlayClient {
 	private async open(): Promise<void> {
 		const generation = ++this.generation;
 		const refresh = this.refreshTokenNext;
-		this.refreshTokenNext = false;
 		// One budget covers the token, the socket opening, auth and the welcome.
 		this.clearTimer("connectTimer");
 		this.connectTimer = this.timers.setTimeout(() => {
@@ -509,6 +508,7 @@ export class PlayClient {
 			return;
 		}
 		if (generation !== this.generation) return; // superseded while awaiting
+		if (refresh) this.refreshTokenNext = false;
 		if (!token) {
 			this.stop("signed_out");
 			return;

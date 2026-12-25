@@ -188,12 +188,12 @@ npx expo lint
 ## 5. Build iOS locally
 
 - [ ] Confirm signing/provisioning and production entitlements are available.
-- [ ] If symbol upload is expected, confirm the Sentry build token/config is
-      available. If upload is intentionally allowed to fail, record the loss of
-      symbolication in the build changelog.
+- [ ] If symbol upload is expected, export `SENTRY_AUTH_TOKEN` from gitignored
+      `.env.sentry-build-plugin` before invoking EAS (`set -a; source .env.sentry-build-plugin; set +a`), because `eas build --local` only packs tracked files and fails at dSYM upload after consuming a build number if the token is missing. If upload is intentionally allowed to fail, record the loss of symbolication in the build changelog.
 - [ ] Build locally—never consume the cloud quota:
 
   ```sh
+  set -a; [ -f .env.sentry-build-plugin ] && source .env.sentry-build-plugin; set +a
   NODE_OPTIONS="--max-old-space-size=16384" \
     eas build --local --platform ios --profile production
   ```

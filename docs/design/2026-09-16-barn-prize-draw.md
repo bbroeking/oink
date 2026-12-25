@@ -11,7 +11,7 @@
 > **What this rules out.** Spreading small chips across many Troughs earns nothing; a full quarter earns exactly one reward a week, so snouts convert to nothing at any rate; nothing bought, given or paid changes anyone's odds in the herd draw.
 
 
-Numbers: `tools/balance_barn_draw.py`. Catalog: `docs/design/barn-furnishing-expansion-100.json` (80 for-sale designs in 10 collections, 20 milestone gifts). Machinery it reuses: the Monday tickle draw (`20260916110000_monday_tickle_draw.sql`: participation gate, weighted roll, catch-up curve, `app_settings` tuning, one receipt per user per ISO week) and `grant_habitat_item()` (idempotent per `(user, source, source_ref)`).
+Numbers: `tools/balance_barn_draw.py`, which modelled only the superseded two-layer proposal and has been removed (`git show 3b7e20ee:tools/balance_barn_draw.py`). Catalog: `docs/design/barn-furnishing-expansion-100.json` (80 for-sale designs in 10 collections, 20 milestone gifts). Machinery it reuses: the Monday tickle draw (`20260916110000_monday_tickle_draw.sql`: participation gate, weighted roll, catch-up curve, `app_settings` tuning, one receipt per user per ISO week) and `grant_habitat_item()` (idempotent per `(user, source, source_ref)`).
 
 **A rule this reverses.** The furnishing expansion's recorded rules say *"No random rewards, Motes, wagering, or real-money acquisition."* This proposal keeps the last three and drops the first, on the grounds that the Monday tickle draw (spec'd today) already made random rewards part of the game. That reversal is the founder's to make; it is logged nowhere yet.
 

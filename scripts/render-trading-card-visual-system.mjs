@@ -290,38 +290,6 @@ async function imageData(relativePath) {
   return `data:image/${extension === "jpg" ? "jpeg" : extension};base64,${bytes.toString("base64")}`;
 }
 
-function artTreatment(card, image, key, conceptOnly) {
-  const t = visualType(card, key);
-  const isScene = card.type === "place";
-  const art = image
-    ? `<image href="${image}" x="${isScene ? 55 : 105}" y="${isScene ? 145 : 166}"
-        width="${isScene ? 640 : 540}" height="${isScene ? 445 : 390}"
-        preserveAspectRatio="${isScene ? "xMidYMid slice" : "xMidYMid meet"}"/>`
-    : "";
-  const pending = card.artStatus !== "ready" || conceptOnly;
-  return `<defs>
-      <pattern id="paperDots" width="34" height="34" patternUnits="userSpaceOnUse">
-        <circle cx="5" cy="7" r="2.2" fill="${C.ink}" opacity=".08"/>
-        <path d="M18 25 l7 -4" stroke="${C.ink}" stroke-width="2" opacity=".06"/>
-      </pattern>
-    </defs>
-    <rect x="55" y="145" width="640" height="445" rx="${card.type === "enemy" ? 8 : 30}"
-      fill="${t.color}" stroke="${C.ink}" stroke-width="7"/>
-    <rect x="55" y="145" width="640" height="445" rx="${card.type === "enemy" ? 8 : 30}"
-      fill="url(#paperDots)"/>
-    ${art}
-    ${card.type === "enemy" ? `<path d="M55 145 l28 20 30-20 30 20 30-20 30 20 30-20 30 20 30-20 30 20 30-20 30 20 30-20 30 20 30-20 30 20 30-20 30 20 30-20 30 20 28-20"
-      fill="none" stroke="${C.ink}" stroke-width="8"/>` : ""}
-    ${pending ? `<g transform="translate(75 513)">
-      <rect width="600" height="58" rx="17" fill="${C.paper}" stroke="${C.ink}" stroke-width="4"/>
-      ${motif("place", 29, 8, .32, ART_STATUS[card.artStatus].color)}
-      <text x="61" y="38" fill="${ART_STATUS[card.artStatus].color}" font-family="Nunito"
-        font-size="20" font-weight="900" letter-spacing="1.2">${
-          conceptOnly ? "CONCEPT SOURCE • NEW SCENE ART NEEDED" : ART_STATUS[card.artStatus].label
-        }</text>
-    </g>` : ""}`;
-}
-
 function frameColors(card, type) {
   if (card.legend) {
     return card.favoredStyles.map((style) => STYLE[style].color);

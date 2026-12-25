@@ -343,7 +343,7 @@ export function BarnButton({ options, armedKey, onArm, live = false, style, test
 											style={[
 												styles.optionTitle,
 												isDefault && !option.disabled && styles.optionTitleDefault,
-												option.disabled && styles.optionTitleDisabled,
+												option.disabled && styles.fabDisabled,
 											]}
 										>
 											{/* Chrome on the scene: the row states its type
@@ -372,7 +372,7 @@ export function BarnButton({ options, armedKey, onArm, live = false, style, test
 												styles.optionMark,
 												{ width: size, height: size },
 												isDefault && !option.disabled && styles.optionMarkDefault,
-												option.disabled && styles.optionMarkDisabled,
+												option.disabled && styles.fabDisabled,
 											]}
 										>
 											<View style={option.disabled ? styles.dimmed : null}>
@@ -440,7 +440,7 @@ export function BarnButton({ options, armedKey, onArm, live = false, style, test
 						    the scene, so it states its type ceiling. */}
 						{armed ? (
 							<View pointerEvents="none" style={styles.labelSeat}>
-								<View style={[styles.label, faceDisabled && styles.labelDisabled]}>
+								<View style={[styles.label, faceDisabled && styles.fabDisabled]}>
 									<Hand
 										numberOfLines={1}
 										tone={faceDisabled ? "disabled" : "primary"}
@@ -579,24 +579,6 @@ const styles = StyleSheet.create({
 		backgroundColor: WHIMSY.paper,
 		transform: [{ rotate: LABEL_TILT }],
 		...SHADOW_SM,
-	},
-	labelDisabled: {
-		backgroundColor: WHIMSY.cream2,
-		borderColor: UI_COLORS.uiMuted,
-		shadowOpacity: 0,
-		elevation: 0,
-	},
-	optionTitleDisabled: {
-		backgroundColor: WHIMSY.cream2,
-		borderColor: UI_COLORS.uiMuted,
-		shadowOpacity: 0,
-		elevation: 0,
-	},
-	optionMarkDisabled: {
-		backgroundColor: WHIMSY.cream2,
-		borderColor: UI_COLORS.uiMuted,
-		shadowOpacity: 0,
-		elevation: 0,
 	},
 	// A fanned option: right-anchored on the seat, its mark under the button's
 	// column and its title to the left.

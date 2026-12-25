@@ -62,7 +62,11 @@ import type { Tasks } from "./tasks";
 const DROP_AFTER_MS = 5 * 60_000;
 /** At most one "Your move" push per table per pig in this window. */
 const TURN_PUSH_GAP_MS = 10 * 60_000;
-const PERSIST_DEBOUNCE_MS = 250;
+const PERSIST_DEBOUNCE_MS = 5_000;
+/** Single-instance Render deploy overlap window: covers boot-to-cutover,
+ *  60 s pre-SIGTERM delay, 10 s shutdown flush, live decision deadline, and
+ *  reconnect grace before `this.rooms` is treated as authoritative. */
+const DEPLOY_OVERLAP_MS = 180_000;
 /** A live table read back after a restart jumps its revision past anything
  *  the old process may have sent but not yet written (the debounce). */
 const REHYDRATE_REV_JUMP = 100;
@@ -156,6 +160,11 @@ export class RoomManager {
 	/** After shutdown's final write nothing changes, arms or writes again:
 	 *  sockets closing on the way out must not leave a later state behind. */
 	private stopped = false;
+	/** Set true only after boot `rehydrate()` succeeds; once the deploy-overlap
+	 *  window passes, `this.rooms` holds every open table on this single-instance
+	 *  host and `summariesFor()` skips `store.listMatchesForUser()`. */
+	private rehydrateOk = false;
+	private rehydrateOverlapUntil = 0;
 	/** Filled by the invite manager: the summary a lobby snapshot carries. */
 	inviteSummary: (m: ManagedRoom) => InviteSummary | null = () => null;
 
@@ -209,20 +218,22 @@ export class RoomManager {
 			if (seat === null || m.state.phase === "ended" || m.state.seats[seat]?.gone) continue;
 			out.set(m.id, summaryFor(m.state, seat));
 		}
-		try {
-			const now = this.deps.clock.now();
-			for (const s of await this.deps.store.listMatchesForUser(userId)) {
-				if (out.has(s.roomId) || this.rooms.has(s.roomId)) continue;
-				const seat = seatOf(s, userId);
-				if (seat === null || s.seats[seat]?.gone) continue;
-				if (isStaleLive(s, now, this.deps.timing.reconnectGraceMs)) {
-					this.deps.tasks.spawn("retire stale table", () => this.load(s.roomId));
-					continue;
+		const now = this.deps.clock.now();
+		if (!this.rehydrateOk || now <= this.rehydrateOverlapUntil) {
+			try {
+				for (const s of await this.deps.store.listMatchesForUser(userId)) {
+					if (out.has(s.roomId) || this.rooms.has(s.roomId)) continue;
+					const seat = seatOf(s, userId);
+					if (seat === null || s.seats[seat]?.gone) continue;
+					if (isStaleLive(s, now, this.deps.timing.reconnectGraceMs)) {
+						this.deps.tasks.spawn("retire stale table", () => this.load(s.roomId));
+						continue;
+					}
+					out.set(s.roomId, summaryFor(s, seat));
 				}
-				out.set(s.roomId, summaryFor(s, seat));
+			} catch (err) {
+				this.deps.log.warn("listing stored tables failed", { userId, err });
 			}
-		} catch (err) {
-			this.deps.log.warn("listing stored tables failed", { userId, err });
 		}
 		return [...out.values()].sort((a, b) => b.updatedAt - a.updatedAt);
 	}
@@ -324,10 +335,17 @@ export class RoomManager {
 
 		// Play-by-push: written before anyone hears of the change, so the
 		// store is never behind a snapshot a pig holds. Live: debounced,
-		// except at phase changes.
-		const immediate = next.pace === "async" || next.phase !== prev.phase || next.phase === "ended";
-		if (immediate) await this.persistNow(m);
-		else this.persistSoon(m);
+		// except at phase transitions (lobby→starting→playing→ended). Pure
+		// presence flips (`connected` toggles) on already-ended tables need
+		// no DB write because reload resets `connected` to false anyway.
+		const presenceOnlyOnEnded = proposed === prev && prev.phase === "ended" && next.phase === "ended";
+		if (presenceOnlyOnEnded) {
+			if (m.storedRev === prev.rev) m.storedRev = next.rev;
+		} else {
+			const immediate = next.pace === "async" || next.phase !== prev.phase;
+			if (immediate) await this.persistNow(m);
+			else this.persistSoon(m);
+		}
 
 		this.rearm(m);
 		this.broadcast(m, prev);
@@ -707,6 +725,7 @@ export class RoomManager {
 			return counts;
 		}
 		const now = this.deps.clock.now();
+		let maxDeferredStaleAt = 0;
 		for (const s of states) {
 			if (this.rooms.has(s.roomId)) continue;
 			const game = this.deps.games.get(s.gameId);
@@ -717,6 +736,8 @@ export class RoomManager {
 			}
 			if (s.pace === "live" && (s.phase === "starting" || s.phase === "playing")) {
 				if (!isStaleLive(s, now, this.deps.timing.reconnectGraceMs)) {
+					const staleAt = Math.max(s.updatedAt, s.deadline ?? 0, s.startsAt ?? 0) + this.deps.timing.reconnectGraceMs;
+					if (staleAt > maxDeferredStaleAt) maxDeferredStaleAt = staleAt;
 					counts.deferred++;
 					continue;
 				}
@@ -736,6 +757,8 @@ export class RoomManager {
 			this.rearm(m);
 			counts.resumed++;
 		}
+		this.rehydrateOk = true;
+		this.rehydrateOverlapUntil = Math.max(now + DEPLOY_OVERLAP_MS, maxDeferredStaleAt);
 		return counts;
 	}
 

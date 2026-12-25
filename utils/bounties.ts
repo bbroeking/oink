@@ -45,3 +45,24 @@ export function activeBountyCodes(weekNum: number): string[] {
 export function activeBounties(weekNum: number): BountyDef[] {
 	return activeBountyIndices(weekNum).map((i) => BOUNTY_POOL[i]);
 }
+
+// Lightweight client-side invalidation bus so claiming/rerolling a bounty
+// immediately refreshes the Season tab badge without a 30s background poll.
+const bountyReadyListeners = new Set<() => void>();
+
+export function subscribeBountyReadyInvalidation(listener: () => void): () => void {
+	bountyReadyListeners.add(listener);
+	return () => {
+		bountyReadyListeners.delete(listener);
+	};
+}
+
+export function invalidateBountyReadyCount(): void {
+	for (const listener of bountyReadyListeners) {
+		try {
+			listener();
+		} catch {
+			// Listener errors must never break callers.
+		}
+	}
+}
