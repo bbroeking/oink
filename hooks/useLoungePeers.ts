@@ -5,7 +5,7 @@
 // is walking. Client-authoritative — the lounge is a hangout, there is
 // nothing to cheat for. Channel authorization on is_vip hardens at
 // P2-final; this scaffold rides the client route gate.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/utils/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { isPigId, type PigId } from "@/utils/pigs";
@@ -98,7 +98,28 @@ export function useLoungePeers(
 		});
 		chanRef.current = chan;
 
-		const flush = () => setPeers(Array.from(peersRef.current.values()));
+		let flushTimer: ReturnType<typeof setTimeout> | null = null;
+		let dirty = false;
+		const flushNow = () => {
+			if (flushTimer) {
+				clearTimeout(flushTimer);
+				flushTimer = null;
+			}
+			dirty = false;
+			setPeers(Array.from(peersRef.current.values()));
+		};
+		// Coalesce high-frequency peer movement packets (up to 10Hz × N peers)
+		// to at most 20Hz React state updates instead of hundreds per second.
+		const schedulePosFlush = () => {
+			dirty = true;
+			if (flushTimer) return;
+			flushTimer = setTimeout(() => {
+				flushTimer = null;
+				if (!dirty) return;
+				dirty = false;
+				setPeers(Array.from(peersRef.current.values()));
+			}, 50);
+		};
 
 		chan.on("presence", { event: "sync" }, () => {
 			const state = chan.presenceState<{
@@ -132,7 +153,7 @@ export function useLoungePeers(
 			for (const key of peersRef.current.keys()) {
 				if (!seen.has(key)) peersRef.current.delete(key);
 			}
-			flush();
+			flushNow();
 		});
 
 		chan.on("broadcast", { event: "pos" }, ({ payload }) => {
@@ -157,7 +178,7 @@ export function useLoungePeers(
 					movedAt: Date.now(),
 				});
 			}
-			flush();
+			schedulePosFlush();
 		});
 
 		chan.on("broadcast", { event: "emote" }, ({ payload }) => {
@@ -166,7 +187,7 @@ export function useLoungePeers(
 			const peer = peersRef.current.get(p.key);
 			if (peer) {
 				peer.emote = { i: p.i, at: Date.now() };
-				flush();
+				flushNow();
 			}
 		});
 
@@ -177,33 +198,43 @@ export function useLoungePeers(
 		});
 
 		return () => {
+			if (flushTimer) clearTimeout(flushTimer);
 			chanRef.current = null;
 			peersRef.current.clear();
 			supabase.removeChannel(chan);
 		};
 	}, [uid, username, spawn.x, spawn.y, pigId]);
 
-	const sendPos = (x: number, y: number, dir: number) => {
-		chanRef.current
-			?.send({
-				type: "broadcast",
-				event: "pos",
-				payload: { key: uid, x: Math.round(x), y: Math.round(y), dir, pigId },
-			})
-			.catch(() => {});
-	};
+	const sendPos = useCallback(
+		(x: number, y: number, dir: number) => {
+			chanRef.current
+				?.send({
+					type: "broadcast",
+					event: "pos",
+					payload: { key: uid, x: Math.round(x), y: Math.round(y), dir, pigId },
+				})
+				.catch(() => {});
+		},
+		[uid, pigId]
+	);
 
-	const setStation = (st: LoungeStation | null) => {
-		const chan = chanRef.current;
-		if (!chan) return;
-		chan.track({ username, pigId, station: st }).catch(() => {});
-	};
+	const setStation = useCallback(
+		(st: LoungeStation | null) => {
+			const chan = chanRef.current;
+			if (!chan) return;
+			chan.track({ username, pigId, station: st }).catch(() => {});
+		},
+		[username, pigId]
+	);
 
-	const sendEmote = (i: number) => {
-		chanRef.current
-			?.send({ type: "broadcast", event: "emote", payload: { key: uid, i } })
-			.catch(() => {});
-	};
+	const sendEmote = useCallback(
+		(i: number) => {
+			chanRef.current
+				?.send({ type: "broadcast", event: "emote", payload: { key: uid, i } })
+				.catch(() => {});
+		},
+		[uid]
+	);
 
 	return { peers, sendPos, sendEmote, setStation };
 }
