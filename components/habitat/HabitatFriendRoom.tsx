@@ -50,7 +50,14 @@ export function HabitatFriendRoom({
   overlay?: ReactNode;
 }) {
   const { id: visitorAccountId } = useHabitatAccount();
-  const journal = useHabitatJournal(visitorAccountId);
+  // Lazy-enable journal only once the visitor inspects a furnishing in this
+  // visit; latched for the visit so tapping items 2+ stays instant.
+  const [journalEnabled, setJournalEnabled] = useState(false);
+  const journal = useHabitatJournal(journalEnabled ? visitorAccountId : null);
+  const catalogCacheRef = useRef<{
+    accountId: string;
+    catalog: readonly HabitatCatalogItem[];
+  } | null>(null);
   const [snapshot, setSnapshot] = useState<HabitatSnapshot | null>(null);
   const [inspectedItem, setInspectedItem] = useState<HabitatPlacedItem | null>(null);
   const [catalogItem, setCatalogItem] = useState<HabitatCatalogItem | null>(null);
@@ -93,6 +100,8 @@ export function HabitatFriendRoom({
       else {
         ++generation.current;
         ++inspectionGeneration.current;
+        catalogCacheRef.current = null;
+        setJournalEnabled(false);
         setSnapshot(null);
         setInspectedItem(null);
         setCatalogItem(null);
@@ -102,6 +111,8 @@ export function HabitatFriendRoom({
       if (event === "SIGNED_OUT" || event === "SIGNED_IN") {
         ++generation.current;
         ++inspectionGeneration.current;
+        catalogCacheRef.current = null;
+        setJournalEnabled(false);
         setSnapshot(null);
         setInspectedItem(null);
         setCatalogItem(null);
@@ -117,6 +128,8 @@ export function HabitatFriendRoom({
   }, [refresh]);
   useEffect(() => {
     ++inspectionGeneration.current;
+    catalogCacheRef.current = null;
+    setJournalEnabled(false);
     setInspectedItem(null);
     setCatalogItem(null);
   }, [ownerId, visitorAccountId]);
@@ -156,10 +169,23 @@ export function HabitatFriendRoom({
               visitorPig={visitorPig}
               onInspect={(item) => {
                 const request = ++inspectionGeneration.current;
+                const account = visitorAccount.current;
+                setJournalEnabled(true);
                 setInspectedItem(item);
+                const cached =
+                  account && catalogCacheRef.current?.accountId === account
+                    ? catalogCacheRef.current.catalog
+                    : null;
+                if (cached) {
+                  setCatalogItem(cached.find((entry) => entry.id === item.id) ?? null);
+                  return;
+                }
                 setCatalogItem(null);
                 void fetchMyHabitat().then((result) => {
                   if (request !== inspectionGeneration.current || !result.ok) return;
+                  if (account && visitorAccount.current === account) {
+                    catalogCacheRef.current = { accountId: account, catalog: result.catalog };
+                  }
                   setCatalogItem(result.catalog.find((entry) => entry.id === item.id) ?? null);
                 }).catch(() => {});
               }}

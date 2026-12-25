@@ -10,10 +10,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, router } from "expo-router";
 import { useIsFocused } from "expo-router/react-navigation";
-import { supabase } from "../../utils/supabase";
 import { rpc } from "@/utils/rpc";
 import { useShopCatalog } from "@/hooks/useShopCatalog";
-import { usePigRoster } from "@/hooks/usePigRoster";
 import { useMotionPolicy } from "@/hooks/useMotionPolicy";
 import { useScreenReader } from "@/hooks/useScreenReader";
 import { equipCosmetic, type BuyHatResult } from "@/utils/cosmetics";
@@ -113,6 +111,7 @@ export default function ShopScreen() {
     activeIds,
     counter,
     isVip,
+    activePigId,
     userId,
     activeTitleId,
     resetsIn,
@@ -212,9 +211,6 @@ export default function ShopScreen() {
   const { reduceMotion } = useMotionPolicy();
   const screenReader = useScreenReader();
   const plainShelves = reduceMotion || screenReader;
-  // The store only needs the roster for WHICH pig stands in the fitting room;
-  // recruiting and joining moved out with the Pen (app/pen.tsx, 2026-09-17).
-  const pigRoster = usePigRoster();
 
   // Deep-link target: navigation from elsewhere (e.g. the battle-pass
   // reward dialog) can pass `?view=wardrobe` to jump straight there.
@@ -393,14 +389,11 @@ export default function ShopScreen() {
     itemId: string | null,
     category: string | null | undefined,
   ) => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (!session?.user) return;
+    if (!userId) return;
     // Full costumes (Halloween 2026) go on only a pig this binary draws the
     // costume's skin for (a short toast says which pigs it fits), and taking
     // one off says what comes back out from underneath.
-    if (stopCostumeEquip(category, itemId, pigRoster.roster.activePigId, showToast)) return;
+    if (stopCostumeEquip(category, itemId, activePigId, showToast)) return;
     const offLine = costumeTakeOffToast(category, itemId, activeIds, (id) =>
       [...wornItems, ...allItems].find((row) => row.id === id)?.name,
     );
@@ -666,7 +659,7 @@ export default function ShopScreen() {
               key="store"
               ref={closetRef}
               active={!previewItem && !folded}
-              pigId={pigRoster.roster.activePigId}
+              pigId={activePigId}
               ownedItems={ownedItems}
               allItems={allItems}
               activeIds={activeIds}
@@ -703,7 +696,7 @@ export default function ShopScreen() {
         equippedHat={equippedPreviewSlot("active_hat_id")}
         equippedBow={equippedPreviewSlot("active_bow_id")}
         wornActiveIds={activeIds}
-        viewerPigId={pigRoster.roster.activePigId}
+        viewerPigId={activePigId}
         onTroughOpened={(spent, newBalance) => {
           // Seed left the account server-side — reflect it in the
           // header chip NOW, not on the next focus refetch. (The Barn's fan

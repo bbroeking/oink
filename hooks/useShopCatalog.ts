@@ -30,6 +30,7 @@ import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router/react-navigation";
 import { supabase } from "@/utils/supabase";
 import { fetchWornCostume } from "@/utils/wornCostumes";
+import { isPigId, type PigId } from "@/utils/pigs";
 import { rpc } from "@/utils/rpc";
 import {
   HAT_IMAGES,
@@ -68,6 +69,7 @@ export interface UseShopCatalog {
   activeIds: Record<string, string | null>;
   counter: number;
   isVip: boolean;
+  activePigId: PigId;
   userId: string | null;
   activeTitleId: string | null;
   // Countdown seed (seconds) — ticks down every second and refetches on the
@@ -128,6 +130,7 @@ export function useShopCatalog(): UseShopCatalog {
   // Slop Club membership — drives the lock badge + members section CTA in the
   // Collectibles catalog (the buy itself is server-gated by buy_hat).
   const [isVip, setIsVip] = useState<boolean>(false);
+  const [activePigId, setActivePigId] = useState<PigId>("rosie");
   const [userId, setUserId] = useState<string | null>(null);
   const [activeTitleId, setActiveTitleId] = useState<string | null>(null);
   const [counterBuys, setCounterBuys] = useState<CounterBuy[]>([]);
@@ -183,7 +186,7 @@ export function useShopCatalog(): UseShopCatalog {
           supabase
             .from("profiles")
             .select(
-              "counter, is_vip, active_hat_id, active_bow_id, active_glasses_id, active_mask_id, active_neck_id, active_aura_id, active_background_id, active_held_id, active_tickle_particle_id, active_title_id",
+              "counter, is_vip, active_pig_id, active_hat_id, active_bow_id, active_glasses_id, active_mask_id, active_neck_id, active_aura_id, active_background_id, active_held_id, active_tickle_particle_id, active_title_id",
             )
             .eq("id", user.id)
             .single(),
@@ -249,6 +252,11 @@ export function useShopCatalog(): UseShopCatalog {
       const prof = profRes.data;
       setCounter(prof?.counter ?? 0);
       setIsVip(!!prof?.is_vip);
+      setActivePigId(
+        prof?.is_vip && isPigId(prof.active_pig_id)
+          ? prof.active_pig_id
+          : "rosie",
+      );
       setActiveIds({
         active_hat_id: prof?.active_hat_id ?? null,
         active_bow_id: prof?.active_bow_id ?? null,
@@ -368,6 +376,7 @@ export function useShopCatalog(): UseShopCatalog {
     activeIds,
     counter,
     isVip,
+    activePigId,
     userId,
     activeTitleId,
     resetsIn,
