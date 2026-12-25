@@ -1,5 +1,6 @@
 import {
   feedingClockRequest,
+  feedingNowMs,
   isCurrentFeedingClockRequest,
   invalidateFeedingClockSnapshot,
   resetFeedingClockSession,
@@ -28,6 +29,7 @@ type TimeZoneState = {
 let effectiveZone = DIG_TIME_ZONE;
 let activeUserId: string | null = null;
 let pendingRefreshAtMs: number | null = null;
+let lastRegisteredZone: string | null = null;
 let zoneRevision = 0;
 const listeners = new Set<() => void>();
 
@@ -69,6 +71,7 @@ export function resetFeedingTimeZoneSession(
   zoneRevision += 1;
   resetFeedingClockSession(userId);
   pendingRefreshAtMs = null;
+  lastRegisteredZone = null;
   if (effectiveZone !== DIG_TIME_ZONE) {
     effectiveZone = DIG_TIME_ZONE;
     listeners.forEach((listener) => listener());
@@ -200,6 +203,14 @@ export async function registerDeviceFeedingTimeZone(
   if (activeUserId !== userId) return false;
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (!isIanaTimeZone(deviceZone)) return false;
+  // Skip steady-state foreground re-registration when this session has already
+  // registered the same device zone and no pending zone transition has elapsed.
+  if (
+    lastRegisteredZone === deviceZone &&
+    (pendingRefreshAtMs === null || pendingRefreshAtMs > feedingNowMs())
+  ) {
+    return false;
+  }
   const request = feedingClockRequest(userId);
   try {
     const { rpc } = require("@/utils/rpc") as typeof import("@/utils/rpc");
@@ -211,6 +222,9 @@ export async function registerDeviceFeedingTimeZone(
       !state ||
       !isCurrentFeedingClockRequest(userId, request)
     ) return false;
+    if (state.ok !== false && isIanaTimeZone(state.feeding_time_zone)) {
+      lastRegisteredZone = deviceZone;
+    }
     return await applyFeedingStateTimeZone(userId, state);
   } catch {
     // Older backends do not have the RPC yet; Eastern remains the safe clock.

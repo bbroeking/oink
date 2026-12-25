@@ -54,6 +54,10 @@ export interface Stats {
 	activeCostume: EquipSlot | null;
 	currentTier: number;
 	totalTiers: number;
+	// Surfaced by home_stats() once the Round 3 migration is pushed; null on
+	// older servers so Barn falls back to a profiles select cleanly.
+	alignmentScore: number | null;
+	wallowCount: number | null;
 }
 
 const INITIAL_STATS: Stats = {
@@ -80,6 +84,8 @@ const INITIAL_STATS: Stats = {
 	activeCostume: null,
 	currentTier: 1,
 	totalTiers: 30,
+	alignmentScore: null,
+	wallowCount: null,
 };
 
 export interface UseHomeStats {
@@ -184,6 +190,8 @@ export function useHomeStats(): UseHomeStats {
 				streak_ends_at?: string | null;
 				current_tier: number;
 				total_tiers: number;
+				alignment_score?: number | null;
+				wallow_count?: number | null;
 			}>("home_stats");
 			if (r && r.ok) {
 				setStats({
@@ -213,6 +221,10 @@ export function useHomeStats(): UseHomeStats {
 					activeCostume: costumeSlot(r.active_costume_id ?? null),
 					currentTier: r.current_tier,
 					totalTiers: r.total_tiers,
+					alignmentScore:
+						typeof r.alignment_score === "number" ? r.alignment_score : null,
+					wallowCount:
+						typeof r.wallow_count === "number" ? r.wallow_count : null,
 				});
 				setStatsLoaded(true);
 				setStatsError(false);

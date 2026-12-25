@@ -580,9 +580,8 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 		useCallback(() => {
 			fetchStats();
 			passEvents.check();
-			checkAlignment();
 			setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
-    }, []),
+		}, []),
 	);
 
 	// Foreground refresh — re-fetch stats every time the app returns to the
@@ -598,34 +597,12 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 		return () => sub.remove();
 	}, [fetchStats]);
 
-	// Toast every alignment shift while the app is open. Server-side
-	// `shift_alignment` already fires push notifications at milestone
-	// crossings (±10/±25/±50/±100) — those land when the app is
-	// closed. This handles the in-session "+2 toward Generous" beats.
-	const checkAlignment = async () => {
-		const { data: ures } = await supabase.auth.getUser();
-		const uid = ures?.user?.id;
-		if (!uid) return;
-		const { data, error } = await supabase
-			.from("profiles")
-			.select("alignment_score, wallow_count")
-			.eq("id", uid)
-			.single();
-		// A failed read is not a neutral alignment — leave the last known state
-		// alone rather than snapping the placard (and toasting a phantom shift)
-		// off a transport blip. The next focus/foreground pass retries.
-		if (error) return;
-		const prof = data;
-		setWallowCount(prof?.wallow_count ?? 0);
-		const score = prof?.alignment_score ?? 0;
-		// Hydrate the alignment state — drives BarnOverlay theming. The
-		// home_stats RPC primary path doesn't surface alignment_score, so
-		// this fetch is the only place the label gets updated in prod;
-		// without it BarnOverlay would stay stuck at "neutral" forever.
+	const applyAlignmentAndWallow = (score: number, wallow: number) => {
+		setWallowCount(wallow);
 		setAlignment(alignmentLabel(score));
 		const prev = prevAlignmentRef.current;
 		prevAlignmentRef.current = score;
-		// First focus after launch — establish the baseline, no toast.
+		// First observation after launch — establish the baseline, no toast.
 		if (prev === null || prev === score) return;
 		const delta = score - prev;
 		const dir = delta > 0 ? "Generous" : "Greedy";
@@ -634,6 +611,34 @@ export default function Barn({ interiorPigOnly = false, bridgeFallback = false }
 		const scoreText = (score >= 0 ? "+" : "") + score;
 		showToast(`${sign}${delta} toward ${dir}`, `Now ${scoreText} · ${label}`);
 	};
+
+	// Pre-migration fallback: only used when the server's home_stats() does
+	// not yet return alignment_score/wallow_count. Uses local session rather
+	// than a GoTrue getUser() round-trip.
+	const checkAlignment = async () => {
+		const { data: sres } = await supabase.auth.getSession();
+		const uid = sres?.session?.user?.id;
+		if (!uid) return;
+		const { data, error } = await supabase
+			.from("profiles")
+			.select("alignment_score, wallow_count")
+			.eq("id", uid)
+			.single();
+		if (error) return;
+		applyAlignmentAndWallow(data?.alignment_score ?? 0, data?.wallow_count ?? 0);
+	};
+
+	// Hydrate alignment + wallowCount straight from home_stats() once the
+	// migration is live (0 extra round-trips on focus/foreground), falling back
+	// to checkAlignment() only on pre-migration servers.
+	useEffect(() => {
+		if (!statsLoaded) return;
+		if (stats.alignmentScore !== null) {
+			applyAlignmentAndWallow(stats.alignmentScore, stats.wallowCount ?? 0);
+		} else {
+			void checkAlignment();
+		}
+	}, [statsLoaded, stats.fetchedAtMs, stats.alignmentScore, stats.wallowCount]);
 
 	// fetchStats is homeStats.refresh from useHomeStats (hooks/useHomeStats.ts).
 
