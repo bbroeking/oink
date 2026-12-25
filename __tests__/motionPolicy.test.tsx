@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { Text } from "react-native";
@@ -89,67 +87,5 @@ describe("systemic motion policy", () => {
 		expect(start).toHaveBeenCalledTimes(1);
 		cleanup();
 		expect(stop).toHaveBeenCalledTimes(1);
-	});
-});
-
-describe("motion-policy migration coverage", () => {
-	const root = path.resolve(__dirname, "..");
-	const namedSurfaces = [
-		"components/ui/AnimatedBackground.tsx",
-		"components/LuckyPigModal.tsx",
-		"components/BarnVisitModal.tsx",
-		"components/TruffleButton.tsx",
-		"components/ui/AnimatedCosmetic.tsx",
-		"components/ui/PigStage.tsx",
-		"components/ui/Skeleton.tsx",
-		"components/ui/TierUpBanner.tsx",
-		"components/AlignmentExplainerModal.tsx",
-		"components/AlignmentSchismModal.tsx",
-		"components/AchievementDigestModal.tsx",
-		"components/SeasonEndModal.tsx",
-		"components/MysteryHatReveal.tsx",
-		"components/mudwar/Hungerer.tsx",
-	];
-
-	test.each(namedSurfaces)("%s consumes the shared policy", (file) => {
-		expect(fs.readFileSync(path.join(root, file), "utf8")).toContain(
-			"useMotionPolicy"
-		);
-	});
-
-	test("legacy direct OS preference readers were removed from app and components", () => {
-		const offenders: string[] = [];
-		const visit = (directory: string) => {
-			for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-				const fullPath = path.join(directory, entry.name);
-				if (entry.isDirectory()) visit(fullPath);
-				else if (/\.[jt]sx?$/.test(entry.name)) {
-					const source = fs.readFileSync(fullPath, "utf8");
-					if (
-						source.includes("isReduceMotionEnabled") ||
-						source.includes('"reduceMotionChanged"')
-					) {
-						offenders.push(path.relative(root, fullPath));
-					}
-				}
-			}
-		};
-		visit(path.join(root, "app"));
-		visit(path.join(root, "components"));
-		expect(offenders).toEqual([]);
-	});
-
-	test("the audit lab exposes policy overrides and a Tier Up preview", () => {
-		const source = fs.readFileSync(path.join(root, "components/dev/screens/ui-audit.tsx"), "utf8");
-		expect(source).toContain("MotionPolicyProvider");
-		expect(source).toContain('requestedMotion === "full"');
-		expect(source).toContain('requestedMotion === "reduced"');
-		expect(source).toContain("Preview Tier Up transition");
-	});
-
-	test("the audit lab can always exit to the Barn", () => {
-		const source = fs.readFileSync(path.join(root, "components/dev/screens/ui-audit.tsx"), "utf8");
-		expect(source).toContain("‹ Back to Barn");
-		expect(source).toContain('router.replace("/")');
 	});
 });

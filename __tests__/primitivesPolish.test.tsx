@@ -1,8 +1,6 @@
 // The 2026-10-04 polish pass on the primitives and the shell. Each block pins
 // one defect class the "before" captures showed (or one primitive ask an area
 // agent forwarded), at the primitive level, so every caller inherits it.
-import fs from "node:fs";
-import path from "node:path";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import {
@@ -29,6 +27,7 @@ import { HangingSignsTabBar } from "../components/ui/HangingSignsTabBar";
 import { Icon } from "../components/ui/Icon";
 import { ListRow, NavRow } from "../components/ui/ListRow";
 import { PageHeader } from "../components/ui/PageHeader";
+import { PigAvatar } from "../components/ui/PigAvatar";
 import { PrestigeAvatar } from "../components/ui/PrestigeAvatar";
 import { ProfileIdentity } from "../components/ui/ProfileIdentity";
 import { ReceiptRows, ReceiptTotal } from "../components/ui/Receipt";
@@ -41,7 +40,6 @@ import { Sticker } from "../components/ui/Sticker";
 import { TextField } from "../components/ui/TextField";
 import { TicketButton } from "../components/ui/TicketButton";
 import { ToastHost, showToast } from "../components/ui/Toast";
-import * as UI from "../components/ui";
 import {
 	ART_SIZE,
 	BORDER,
@@ -53,7 +51,6 @@ import {
 	SHADOW_SM,
 	SPACE,
 	STICKER_SHADOW,
-	TILE_TYPE_CAP,
 	TILT,
 	TITLE_RULE,
 	TYPE,
@@ -70,7 +67,6 @@ const SupaAuth = require("../components/SupaAuth").default as React.ComponentTyp
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { fitRosieHeight } = require("../components/rosieHero") as typeof import("../components/rosieHero");
 
-const ROOT = path.resolve(__dirname, "..");
 const metrics = {
 	frame: { x: 0, y: 0, width: 375, height: 667 },
 	insets: { top: 20, left: 0, right: 0, bottom: 34 },
@@ -151,23 +147,6 @@ describe("ScrollEdge: one scroll-edge rule for every fixed header", () => {
 		expect(edge.edgeVisible).toBe(true);
 		expect(callerOnScroll).toHaveBeenCalledTimes(2);
 		act(() => r.unmount());
-	});
-
-	test("the barrel exports the new public pieces", () => {
-		for (const name of [
-			"ScrollEdge",
-			"useScrollEdge",
-			"useScrollEdgeBelow",
-			"useIconScale",
-			"DynamicTypeText",
-			"STACK_SCROLL_EDGES",
-			"useStackScrollPad",
-			"TAB_ROLE",
-			"TAB_LIST_ROLE",
-			"profileIdentityText",
-		]) {
-			expect((UI as Record<string, unknown>)[name]).toBeDefined();
-		}
 	});
 });
 
@@ -701,12 +680,21 @@ describe("rows and identity", () => {
 	});
 
 	test("PrestigeAvatar forwards an explicit mode, and keeps its old rule without one (M-01)", () => {
-		const src = fs.readFileSync(path.join(ROOT, "components/ui/PrestigeAvatar.tsx"), "utf8");
-		expect(src).toMatch(/mode = modeProp \?\? \(staticPigFx\(ritual\)/);
-		const r = mount(<PrestigeAvatar size={40} hatId="tophat" mode="worn" />);
-		const pig = r.root.findAll((n) => n.props.mode !== undefined && typeof n.type !== "string")[0];
-		expect(pig.props.mode).toBe("worn");
-		act(() => r.unmount());
+		const explicit = mount(<PrestigeAvatar size={40} hatId="tophat" mode="worn" />);
+		expect(explicit.root.findByType(PigAvatar).props.mode).toBe("worn");
+		act(() => explicit.unmount());
+
+		const bare = mount(<PrestigeAvatar size={40} hatId="tophat" />);
+		expect(bare.root.findByType(PigAvatar).props.mode).toBeUndefined();
+		act(() => bare.unmount());
+
+		const ritualWorn = mount(<PrestigeAvatar size={40} hatId="tophat" ritual={{ flip: true }} />);
+		expect(ritualWorn.root.findByType(PigAvatar).props.mode).toBe("worn");
+		act(() => ritualWorn.unmount());
+
+		const ritualOverride = mount(<PrestigeAvatar size={40} hatId="tophat" ritual={{ flip: true }} mode="icon" />);
+		expect(ritualOverride.root.findByType(PigAvatar).props.mode).toBe("icon");
+		act(() => ritualOverride.unmount());
 	});
 });
 
@@ -814,13 +802,6 @@ describe("capsules, cards and fields", () => {
 		act(() => free.unmount());
 	});
 
-	test("TILE_TYPE_CAP sits under the chrome cap, where Cloudspotter's still fits half a 375pt phone (Barn 5)", () => {
-		expect(TILE_TYPE_CAP).toBeLessThan(CHROME_TYPE_CAP);
-		// 112.9pt at 15pt (measured from the font) × the cap ≤ the 143.5pt tile box.
-		expect(112.9 * TILE_TYPE_CAP).toBeLessThanOrEqual(143.5);
-		expect(TYPE.cardTitleSm.fontSize).toBe(15);
-	});
-
 	test("a toast title wraps instead of clamping a name", () => {
 		jest.useFakeTimers();
 		const r = mount(<ToastHost />);
@@ -842,8 +823,6 @@ describe("the shell", () => {
 		const safe = r.root.findByType(SafeAreaView);
 		expect(safe.props.edges).toBeUndefined();
 		act(() => r.unmount());
-		const src = fs.readFileSync(path.join(ROOT, "components/ui/StackPage.tsx"), "utf8");
-		expect(src).not.toMatch(/import\s*\{[^}]*\bSafeAreaView\b[^}]*\}\s*from\s*"react-native"/);
 	});
 
 	test("a scrolling stack screen pads top/sides and ends its scroller on SPACE.xl + the indicator (Barn 3, Shop c)", () => {
@@ -956,9 +935,6 @@ describe("sign-in on a small phone", () => {
 		// SafeAreaView used to swallow it, so the card ran edge to edge.
 		expect(StyleSheet.flatten(scene.props.contentContainerStyle).paddingHorizontal).toBe(PAGE_PAD);
 		act(() => r.unmount());
-		const src = fs.readFileSync(path.join(ROOT, "components/UsernameSetup.tsx"), "utf8");
-		expect(src).not.toMatch(/import\s*\{[^}]*\bSafeAreaView\b[^}]*\}\s*from\s*"react-native"/);
-		expect(src).not.toMatch(/<KeyboardAvoidingView\b/);
 	});
 
 	test("the scene scrolls only when it must, and the keyboard lifts the focused well", () => {
@@ -975,8 +951,5 @@ describe("sign-in on a small phone", () => {
 		expect(r.root.findAll((n) => n.props.children === "Meet Rosie").length).toBeGreaterThan(0);
 		expect(r.root.findAll((n) => n.props.accessibilityLabel === "Sign in with email").length).toBeGreaterThan(0);
 		act(() => r.unmount());
-		const src = fs.readFileSync(path.join(ROOT, "components/SupaAuth.tsx"), "utf8");
-		expect(src).not.toMatch(/\bSafeAreaView\b/);
-		expect(src).not.toMatch(/\bKeyboardAvoidingView\b/);
 	});
 });

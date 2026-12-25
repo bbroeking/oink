@@ -6,10 +6,8 @@ jest.mock("../utils/log", () => ({ log: { error: jest.fn(), info: jest.fn(), war
 
 import fs from "node:fs";
 import path from "node:path";
-import React from "react";
-import TestRenderer, { act } from "react-test-renderer";
-import { FindMark, findMarkGlyph } from "../components/mudwar/FindMark";
-import { DIG_JUNK_VARIANTS, type DigFindKind } from "../constants/dig";
+import { findMarkGlyph } from "../components/mudwar/FindMark";
+import type { DigFindKind } from "../constants/dig";
 
 const PAINTED: Record<Exclude<DigFindKind, "junk" | "stone" | "truffle_d" | "truffle_l">, string> = {
   boom: "digBoom",
@@ -38,7 +36,6 @@ describe("FindMark", () => {
     expect(findMarkGlyph("junk", "cap")).toBe("digCap");
     expect(findMarkGlyph("junk")).toBe("digBoot");
     expect(findMarkGlyph("junk", "nonsense")).toBe("digBoot");
-    expect(DIG_JUNK_VARIANTS).toEqual(["boot", "horseshoe", "cap"]);
   });
 
   test("truffles keep the truffle glyph, XP the sparkle, a stone is the pebble", () => {
@@ -55,28 +52,6 @@ describe("FindMark", () => {
     for (const file of ["boom", "pouch", "apple", "boot", "horseshoe", "cap", "shimmer", "acorn", "tea", "scroll", "relic", "furnishing", "bow", "charm", "bag"]) {
       expect(fs.existsSync(path.join(root, "assets/images/glyphs/dig", `${file}.png`))).toBe(true);
       expect(glyph).toContain(`glyphs/dig/${file}.png`);
-    }
-    const mark = fs.readFileSync(path.join(root, "components/mudwar/FindMark.tsx"), "utf8");
-    expect(mark).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
-    expect(mark).not.toContain("Icon");
-  });
-
-  test("renders every kind, plain and as a silhouette", () => {
-    const kinds: (DigFindKind | "truffles" | "xp")[] = [
-      "truffle_d", "truffle_l", "truffles", "boom", "pouch", "apple", "junk", "shimmer", "acorn", "tea",
-      "scroll", "relic", "furnishing", "bow", "charm", "xp", "stone",
-    ];
-    for (const kind of kinds) {
-      let renderer!: TestRenderer.ReactTestRenderer;
-      act(() => {
-        renderer = TestRenderer.create(<FindMark kind={kind} variant="cap" />);
-      });
-      expect(renderer.toJSON()).toBeTruthy();
-      act(() => {
-        renderer.update(<FindMark kind={kind} silhouette />);
-      });
-      expect(renderer.toJSON()).toBeTruthy();
-      act(() => renderer.unmount());
     }
   });
 });

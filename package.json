@@ -62,9 +62,15 @@
 	},
 	"jest": {
 		"preset": "jest-expo",
+		"maxWorkers": "50%",
 		"setupFiles": [
 			"./jest.setup.js"
 		],
+		"transform": {
+			"\\.[jt]sx?$": "<rootDir>/jest.jsTransformer.js",
+			"^.+\\.(bmp|gif|jpg|jpeg|mp4|png|psd|svg|webp)$": "@react-native/jest-preset/jest/assetFileTransformer.js",
+			"^.+\\.(aac|aiff|avif|caf|db|heic|html|m4a|m4v|mov|mp3|mpeg|mpg|otf|pdf|ttf|wav|webm|xml|yaml|yml|zip)$": "jest-expo/src/preset/assetFileTransformer.js"
+		},
 		"transformIgnorePatterns": [
 			"node_modules/(?!(?:\\.pnpm/)?((jest-)?react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry|sentry-expo|@supabase|@rneui|@rn-primitives))"
 		],

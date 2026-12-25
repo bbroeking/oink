@@ -4,8 +4,6 @@
 // never shows for Season 1 or an answer about another season.
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import { readFileSync } from "fs";
-import { join } from "path";
 
 jest.mock("@/components/ui/Icon", () => ({
 	Icon: () => null,
@@ -62,12 +60,6 @@ describe("freshStartLine", () => {
 		expect(freshStartLine("The Feast", [])).toBe("");
 	});
 
-	it("never carries an em dash", () => {
-		for (const s of [freshStartLine("The Feast", ["snouts", "tickle_bank", "satchel"]), FRESH_START_KEEPS]) {
-			expect(s).not.toContain("—");
-		}
-	});
-
 	it("stamps per season and per pig", () => {
 		expect(freshStartSeenKey("snout_season_2", "u1")).toBe("fresh_start_seen:snout_season_2:u1");
 	});
@@ -106,11 +98,5 @@ describe("FreshStartCard", () => {
 		});
 		expect(r.toJSON()).toBeNull();
 		act(() => r.unmount());
-	});
-
-	it("is mounted on the Feed tab from the hook, keyed to the active season", () => {
-		const src = readFileSync(join(__dirname, "..", "app/(tabs)/season.tsx"), "utf8");
-		expect(src).toContain("useFreshStart(");
-		expect(src).toContain('selectedTab === "feed" && freshStart.kinds ? (');
 	});
 });

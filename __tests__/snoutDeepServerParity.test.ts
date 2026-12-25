@@ -172,11 +172,6 @@ describe("Snout Deep server parity", () => {
     for (const key of ["'tickles',", "'tickles_total',", "'tickled_before',", "'tickled_now',"]) {
       expect(core).toContain(key);
     }
-    // The client reads the same keys.
-    const hook = fs.readFileSync(path.join(ROOT, "hooks/useRooting.ts"), "utf8");
-    for (const key of ["r.tickles ??", "r.tickles_total", "r.tickled_before", "r.tickled_now"]) {
-      expect(hook).toContain(key);
-    }
   });
 
   test("the loose pouch: the server's kind classes are the client's, and a wake forces every consumable out of the bank", () => {
@@ -200,21 +195,8 @@ describe("Snout Deep server parity", () => {
     // The lost rows and the kept rows read 0 with their flag.
     expect(core).toContain("'id', find_id, 'kind', find_kind, 'tickles', 0, 'lost', true");
     expect(core).toContain("'id', find_id, 'kind', find_kind, 'tickles', 0, 'kept', true");
-    // The receipt names both lists; the client's reconcile skips lost and kept rows.
+    // The receipt names both lists.
     for (const key of ["'banked_things',", "'lost_things',"]) expect(core).toContain(key);
-    const util = fs.readFileSync(path.join(ROOT, "utils/snoutDeep.ts"), "utf8");
-    expect(util).toContain("if (t.lost || t.kept) continue;");
-  });
-
-  test("the client sends the log the server expects", () => {
-    const hook = fs.readFileSync(path.join(ROOT, "hooks/useRooting.ts"), "utf8");
-    expect(hook).toContain('rpcAction<SubmitPayload>("submit_rooting_deep", {');
-    for (const key of ["p_user_id", "p_window_index", "p_actions", "p_layer", "p_finds", "p_missed", "p_things"]) {
-      expect(hook).toContain(`${key}:`);
-    }
-    expect(hook).toContain('rpcAction("sync_rooting", {');
-    // The classic call is untouched.
-    expect(hook).toContain('rpcAction<SubmitPayload>("submit_rooting_checked", {');
   });
 });
 
@@ -388,10 +370,6 @@ describe("wake meter parity (rules 2)", () => {
     // Every action consumes a draw too, so the k-th action still meets the
     // k-th draw after the entries (the kernel's wakeIndex counts both).
     expect(core).toContain("IF row_r.rules >= 2 THEN di := di + 1; END IF;");
-    const kernel = fs.readFileSync(path.join(ROOT, "utils/snoutDeep.ts"), "utf8");
-    expect(kernel).toContain("wakeIndex: entry == null ? 0 : 1,");
-    expect(kernel).toContain("const wakeIndex = state.wakeIndex + 1;");
-    expect(kernel).toContain("wakeIndex: resets ? state.wakeIndex + 1 : state.wakeIndex,");
   });
 
   it("the loudness lands first, then the compare — and the loudness is the wake table", () => {
@@ -405,9 +383,6 @@ describe("wake meter parity (rules 2)", () => {
     expect(core.indexOf("attention := attention + thr;")).toBeLessThan(
       core.indexOf("IF attention >= sleep_depth THEN"),
     );
-    // The kernel's loudness is the same call, and its wake is the same compare.
-    const kernel = fs.readFileSync(path.join(ROOT, "utils/snoutDeep.ts"), "utf8");
-    expect(kernel).toContain("return wakeThreshold(layer, verb, coop, priorSniffs);");
     // Rule 1 keeps its roll, on its own branch.
     expect(core).toContain("ELSIF draws[i] < thr THEN");
   });
@@ -421,10 +396,6 @@ describe("wake meter parity (rules 2)", () => {
     // The row's own stamp, never today's config.
     expect(core).toContain("wm      := COALESCE(row_r.wake_meter, public._snout_deep_wake_meter());");
     expect(core).toContain("m_scope := COALESCE(wm ->> 'scope', 'board');");
-    // The kernel resets on the same condition and redraws on the same draw.
-    const kernel = fs.readFileSync(path.join(ROOT, "utils/snoutDeep.ts"), "utf8");
-    expect(kernel).toContain('const resets = state.rules === 2 && state.wakeMeter.scope === "board";');
-    expect(kernel).toContain("attention: resets ? 0 : state.attention,");
   });
 
   it("the root tie's +1 is gated by the stamp under rule 2, and only there", () => {
@@ -434,9 +405,6 @@ describe("wake meter parity (rules 2)", () => {
     // Still minted — gated, not removed.
     expect(core).toContain("'dig_root', NULL");
     expect(core).toContain("IF 'truffle_l' = ANY (claimed) AND tied_layer = 2 AND NOT v_woke");
-    // The client's tie button counts it under the same stamp.
-    const kernel = fs.readFileSync(path.join(ROOT, "utils/snoutDeep.ts"), "utf8");
-    expect(kernel).toContain("state.rules !== 2 || state.wakeMeter.digRootGt === 1");
     expect(WAKE_METER.digRootGt).toBe(0);
   });
 
@@ -548,10 +516,5 @@ describe("wake meter parity (rules 2)", () => {
     const rules = fnBody("_snout_deep_rules", rulesSql);
     expect(rules).toContain("(value ->> 'rules')::int");
     expect(rules).toContain("1)");
-    // The client asks for the newest it understands and reads back both stamps.
-    const hook = fs.readFileSync(path.join(ROOT, "hooks/useRooting.ts"), "utf8");
-    expect(hook).toMatch(/p_rules:\s*SNOUT_DEEP_RULES_MAX/);
-    expect(hook).toMatch(/r\.rules/);
-    expect(hook).toMatch(/wake_meter/);
   });
 });

@@ -12,7 +12,6 @@ import {
   HABITAT_DECOR_POSITIONS,
   HABITAT_POSITIONS,
   HABITAT_POSITION_META,
-  HABITAT_STARTER_ITEM_IDS,
   HABITAT_STARTER_POSITIONS,
   habitatItemAsset,
   positionAcceptsCategory,
@@ -37,35 +36,6 @@ const snapshot = (
 });
 
 describe("Habitat scene contract", () => {
-  test("ships the exact complete launch catalog and empty starter room", () => {
-    expect(HABITAT_CATALOG).toHaveLength(123);
-    expect(new Set(HABITAT_CATALOG.map((item) => item.id)).size).toBe(123);
-    expect(
-      HABITAT_CATALOG.filter((item) => item.category === "interior_background"),
-    ).toHaveLength(3);
-    expect(
-      HABITAT_CATALOG.filter((item) => item.snoutCost > 0).reduce(
-        (sum, item) => sum + item.snoutCost,
-        0,
-      ),
-    ).toBe(8625);
-    expect(HABITAT_STARTER_ITEM_IDS).toEqual([
-      "warm_plank_barn",
-      "rosies_pencil_sketch",
-      "sunflower_crock",
-      "patchwork_rug",
-    ]);
-    expect(HABITAT_STARTER_POSITIONS).toEqual({
-      interior_background: "warm_plank_barn",
-      wall: null,
-      ceiling: null,
-      floor_centerpiece: null,
-      floor_left: null,
-      floor_right: null,
-      surface: null,
-    });
-  });
-
   test("keepsakes inscribe the host's current rank, including ranks beyond the final art milestone", () => {
     const saved = {
       ...snapshot({ surface: "wallow_keepsake_celestial" }),

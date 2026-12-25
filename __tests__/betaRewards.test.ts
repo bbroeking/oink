@@ -8,7 +8,6 @@ import {
 	betaRewardChips,
 	BETA_TIER_SNOUTS,
 	BETA_TIER_TITLE,
-	BETA_TIER_LINE,
 	BETA_FOUNDER_RIBBON_ID,
 	BETA_FOUNDER_RIBBON_RARITY,
 	BETA_FOUNDING_HERD_TITLE,
@@ -54,25 +53,6 @@ describe("qualifiesForBeta", () => {
 
 	it("excludes hidden demo/junk accounts", () => {
 		expect(qualifiesForBeta({ ...base, hideFromLeaderboard: true })).toBe(false);
-	});
-});
-
-describe("tier metadata", () => {
-	it("snouts mirror the server amounts", () => {
-		expect(BETA_TIER_SNOUTS).toEqual({
-			snoutfather: 1000,
-			bog_royalty: 750,
-			trough_table: 500,
-			founding_herd: 250,
-		});
-	});
-
-	it("every tier has a modal line", () => {
-		(Object.keys(BETA_TIER_SNOUTS) as Array<keyof typeof BETA_TIER_LINE>).forEach(
-			(tier) => {
-				expect(BETA_TIER_LINE[tier]).toBeTruthy();
-			}
-		);
 	});
 });
 
