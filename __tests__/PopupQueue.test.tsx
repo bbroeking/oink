@@ -642,4 +642,67 @@ describe("same-slot re-present during its own drain", () => {
 		setWant("truffleSheet", true);
 		expectOnlyVisible("truffleSheet");
 	});
+
+	it("does not re-render unrelated slots, holds, or held readers when a popup opens or closes", () => {
+		let unrelatedSlotRenders = 0;
+		let holdRenders = 0;
+		let heldReaderRenders = 0;
+		let triggerPopup!: (want: boolean) => void;
+		let releasePopup!: () => void;
+
+		const TriggerSlot = React.memo(function TriggerSlot() {
+			const [want, setWant] = React.useState(false);
+			triggerPopup = setWant;
+			const slot = usePopupSlot("active-slot", want, 10);
+			releasePopup = slot.release;
+			return null;
+		});
+		const IdleSlot = React.memo(function IdleSlot({ id }: { id: string }) {
+			unrelatedSlotRenders++;
+			usePopupSlot(id, false, 50);
+			return null;
+		});
+		const HoldNode = React.memo(function HoldNode() {
+			holdRenders++;
+			usePopupHold(false);
+			return null;
+		});
+		const HeldReader = React.memo(function HeldReader() {
+			heldReaderRenders++;
+			usePopupHeld();
+			return null;
+		});
+
+		const tree = TestRenderer.create(
+			<PopupQueueProvider>
+				<TriggerSlot />
+				{Array.from({ length: 14 }, (_, i) => (
+					<IdleSlot key={i} id={`idle-${i}`} />
+				))}
+				<HoldNode />
+				<HoldNode />
+				<HoldNode />
+				<HeldReader />
+			</PopupQueueProvider>
+		);
+
+		// Reset counters after initial mount
+		unrelatedSlotRenders = 0;
+		holdRenders = 0;
+		heldReaderRenders = 0;
+
+		for (let i = 0; i < 10; i++) {
+			act(() => triggerPopup(true));
+			act(() => {
+				releasePopup();
+				triggerPopup(false);
+				jest.advanceTimersByTime(POPUP_HANDOFF_GAP_MS);
+			});
+		}
+
+		expect(unrelatedSlotRenders).toBe(0);
+		expect(holdRenders).toBe(0);
+		expect(heldReaderRenders).toBe(0);
+		act(() => tree.unmount());
+	});
 });

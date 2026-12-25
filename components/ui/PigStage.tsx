@@ -231,6 +231,20 @@ export interface PigStageProps {
 
 // Compute the per-frame, per-anchor overlay for one equipped item.
 // Pulled verbatim from SwipeElement so the math stays identical.
+export const assetAspectCache = new Map<number, number>();
+const resolveImageAssetSource =
+	typeof Image.resolveAssetSource === "function"
+		? Image.resolveAssetSource.bind(Image)
+		: undefined;
+
+function cachedPigStageAssetAspect(imageSrc: number): number {
+	const cached = assetAspectCache.get(imageSrc);
+	if (cached !== undefined) return cached;
+	const aspect = resolvePigStageAssetAspect(imageSrc, resolveImageAssetSource);
+	assetAspectCache.set(imageSrc, aspect);
+	return aspect;
+}
+
 export function resolveSlot(
 	slot: EquippedItem | null | undefined,
 	pigAnim: PigAnimation,
@@ -299,12 +313,7 @@ export function resolveSlot(
 		// Only the `eyes` midpoint has a bridge to place; a single-eye anchor is
 		// already on the eye it names.
 		const a = turned && anchorName === "eyes" && !slot.imageSrc ? { x: resolved.x - TURNED_EYE_SHIFT, y: resolved.y } : resolved;
-		const aspect = resolvePigStageAssetAspect(
-			imageSrc,
-			typeof Image.resolveAssetSource === "function"
-				? Image.resolveAssetSource.bind(Image)
-				: undefined,
-		);
+		const aspect = cachedPigStageAssetAspect(imageSrc);
 		const pose = resolveWearablePose(
 			anchorAnim,
 			pigFrameIdx,
@@ -970,7 +979,7 @@ export function PigStage({
 					mood={pigMood}
 					costumeSkin={costumeSkin}
 					reaction={reaction}
-					active={visible}
+					active={visible && !pigFrozen}
 					size={PIG_CANVAS}
 					onFrame={riveActive ? onPigFrame : undefined}
 					onComplete={riveActive ? () => {

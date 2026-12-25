@@ -120,5 +120,8 @@ export function useActiveEffects(
 		[effects]
 	);
 
-	return { effects, blessings, curses, loading, refresh, cleanse, formatLeft };
+	return useMemo(
+		() => ({ effects, blessings, curses, loading, refresh, cleanse, formatLeft }),
+		[effects, blessings, curses, loading, refresh, cleanse]
+	);
 }
