@@ -123,6 +123,7 @@ export function createConfigCell<T>(spec: ConfigCellSpec<T>): ConfigCell<T> {
 
 	let current: T = fallback as T;
 	let lastFetchAt = 0;
+	let inFlight: Promise<boolean> | null = null;
 
 	const read = (): T => current;
 
@@ -147,34 +148,44 @@ export function createConfigCell<T>(spec: ConfigCellSpec<T>): ConfigCell<T> {
 	};
 
 	const refresh = async (): Promise<boolean> => {
+		if (inFlight) return inFlight;
+		const prevLastFetchAt = lastFetchAt;
 		if (minRefreshMs > 0) {
 			const now = Date.now();
 			if (now - lastFetchAt < minRefreshMs) return false;
 			lastFetchAt = now;
 		}
-		try {
-			const { rpc } = require("@/utils/rpc") as typeof import("@/utils/rpc");
-			const raw = await rpc<Record<string, unknown>>(APP_SETTING_RPC, {
-				p_key: key,
-			});
-			if (!raw) return false; // rpc missing / null row — keep what we have
-			const sane = sanitize(raw);
-			if (!sane) return false; // rejected by the sanitizer — keep what we have
-			const changed = apply(sane);
-			// Persist the accepted RAW row for the next cold start (opt-in, fail-soft).
-			if (cacheKey) {
-				try {
-					const { default: AsyncStorage } =
-						require("@react-native-async-storage/async-storage") as typeof import("@react-native-async-storage/async-storage");
-					await AsyncStorage.setItem(cacheKey, JSON.stringify(raw));
-				} catch {
-					// a missed cache write just means one extra fetch next launch.
+		inFlight = (async () => {
+			try {
+				const { rpc } = require("@/utils/rpc") as typeof import("@/utils/rpc");
+				const raw = await rpc<Record<string, unknown>>(APP_SETTING_RPC, {
+					p_key: key,
+				});
+				if (!raw) return false; // rpc missing / null row — keep what we have
+				const sane = sanitize(raw);
+				if (!sane) return false; // rejected by the sanitizer — keep what we have
+				const changed = apply(sane);
+				// Persist the accepted RAW row for the next cold start (opt-in, fail-soft).
+				if (cacheKey) {
+					try {
+						const { default: AsyncStorage } =
+							require("@react-native-async-storage/async-storage") as typeof import("@react-native-async-storage/async-storage");
+						await AsyncStorage.setItem(cacheKey, JSON.stringify(raw));
+					} catch {
+						// a missed cache write just means one extra fetch next launch.
+					}
 				}
+				return changed;
+			} catch {
+				// Restore the prior timestamp on a thrown transport failure so an
+				// offline cold start does not lock out retries for minRefreshMs.
+				if (minRefreshMs > 0) lastFetchAt = prevLastFetchAt;
+				return false;
+			} finally {
+				inFlight = null;
 			}
-			return changed;
-		} catch {
-			return false;
-		}
+		})();
+		return inFlight;
 	};
 
 	const ensureFresh = (): T => {
@@ -185,6 +196,7 @@ export function createConfigCell<T>(spec: ConfigCellSpec<T>): ConfigCell<T> {
 	const resetForTests = (): void => {
 		current = fallback as T;
 		lastFetchAt = 0;
+		inFlight = null;
 	};
 
 	return { read, apply, sanitize, hydrate, refresh, ensureFresh, resetForTests };

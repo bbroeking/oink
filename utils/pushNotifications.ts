@@ -29,19 +29,65 @@ Notifications.setNotificationHandler({
 		foregroundNotificationBehavior(notification.request.content.data),
 });
 
-let inFlight: Promise<string | null> | null = null;
+export type EnsurePushPermissionOptions = {
+	userId?: string | null;
+	force?: boolean;
+};
 
-export function ensurePushPermission(): Promise<string | null> {
-	// Coalesce concurrent calls so we don't double-prompt.
-	if (inFlight) return inFlight;
-	inFlight = doEnsure().finally(() => {
+let inFlight: Promise<string | null> | null = null;
+let inFlightForced = false;
+let syncedPushState: { userId: string; token: string | null } | null = null;
+let syncGeneration = 0;
+
+/** Test seam: clears the in-memory token-sync memo between unit tests. */
+export function resetPushTokenMemoForTests(): void {
+	syncedPushState = null;
+	syncGeneration += 1;
+	inFlight = null;
+	inFlightForced = false;
+}
+
+async function resolvePushUserId(
+	explicitUserId?: string | null
+): Promise<string | null> {
+	if (explicitUserId) return explicitUserId;
+	try {
+		const { supabase } =
+			require("./supabase") as typeof import("./supabase");
+		const { data } = await supabase.auth.getSession();
+		return data.session?.user?.id ?? null;
+	} catch {
+		return null;
+	}
+}
+
+export function ensurePushPermission(
+	options?: EnsurePushPermissionOptions
+): Promise<string | null> {
+	// Coalesce concurrent calls so we don't double-prompt. If a forced
+	// revalidation arrives while an unforced call is in flight, run it once
+	// the in-flight call settles.
+	if (inFlight) {
+		if (options?.force && !inFlightForced) {
+			return inFlight.then(() => ensurePushPermission(options));
+		}
+		return inFlight;
+	}
+	inFlightForced = Boolean(options?.force);
+	inFlight = doEnsure(options).finally(() => {
 		inFlight = null;
+		inFlightForced = false;
 	});
 	return inFlight;
 }
 
-async function doEnsure(): Promise<string | null> {
+async function doEnsure(
+	options?: EnsurePushPermissionOptions
+): Promise<string | null> {
 	if (Platform.OS === "web") return null;
+
+	const generation = syncGeneration;
+	const force = Boolean(options?.force);
 
 	// Read the device cache, but do not trust it before checking current OS
 	// permission. A player can revoke notifications in Settings after the token
@@ -64,23 +110,58 @@ async function doEnsure(): Promise<string | null> {
 			status = res.status;
 		}
 	}
+
+	const userId = await resolvePushUserId(options?.userId);
+
 	if (status !== "granted") {
-		// Persist the denial intent on the server so we can surface
-		// "enable notifications" hints in places that need it.
-		await rpcAction("set_push_token", { token: null });
 		try {
 			await AsyncStorage.removeItem(PUSH_TOKEN_CACHE_KEY);
 		} catch {
 			// A leftover entry is harmless: the cache is never trusted before the permission check.
 		}
+		if (
+			!force &&
+			userId &&
+			syncedPushState &&
+			syncedPushState.userId === userId &&
+			syncedPushState.token === null
+		) {
+			return null;
+		}
+		// Persist the denial intent on the server so we can surface
+		// "enable notifications" hints in places that need it.
+		const cleared = await rpcAction("set_push_token", { token: null });
+		if (syncGeneration === generation) {
+			if (cleared.ok && userId) {
+				syncedPushState = { userId, token: null };
+			} else if (syncedPushState?.userId === userId) {
+				syncedPushState = null;
+			}
+		}
 		return null;
 	}
 
-	// Fast path after permission validation. Re-register the cached token so a
-	// restored session/account cannot rely on stale local-only state.
+	// Fast path after permission validation. Re-register once per (userId, token)
+	// in this process unless forced, so tab refocuses don't repeat identical
+	// set_push_token writes while account switches and OS revocations still sync.
 	if (cached) {
+		if (
+			!force &&
+			userId &&
+			syncedPushState &&
+			syncedPushState.userId === userId &&
+			syncedPushState.token === cached
+		) {
+			return cached;
+		}
 		const registered = await rpcAction("set_push_token", { token: cached });
-		return registered.ok ? cached : null;
+		if (registered.ok) {
+			if (userId && syncGeneration === generation) {
+				syncedPushState = { userId, token: cached };
+			}
+			return cached;
+		}
+		return null;
 	}
 
 	// Project ID from expo config — needed for cross-project tokens.
@@ -106,6 +187,9 @@ async function doEnsure(): Promise<string | null> {
 
 	const registered = await rpcAction("set_push_token", { token: tokenString });
 	if (!registered.ok) return null;
+	if (userId && syncGeneration === generation) {
+		syncedPushState = { userId, token: tokenString };
+	}
 	try {
 		await AsyncStorage.setItem(PUSH_TOKEN_CACHE_KEY, tokenString);
 	} catch (e) {
@@ -131,6 +215,8 @@ async function doEnsure(): Promise<string | null> {
  * leaving this device subscribed to an account it left is the worse failure.
  */
 export async function clearPushToken(accountToken?: string | null) {
+	syncedPushState = null;
+	syncGeneration += 1;
 	let mine: string | null = null;
 	try {
 		mine = await AsyncStorage.getItem(PUSH_TOKEN_CACHE_KEY);
@@ -194,7 +280,7 @@ export async function setFeedingPushPreference(
 
 	if (Platform.OS === "web") return "unavailable";
 
-	const token = await ensurePushPermission();
+	const token = await ensurePushPermission({ force: true });
 	if (!token) {
 		try {
 			const { status } = await Notifications.getPermissionsAsync();
