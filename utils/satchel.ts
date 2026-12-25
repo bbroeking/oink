@@ -100,10 +100,7 @@ const tuningCell = createConfigCell<SatchelTuning>({
 
 /** The live tuning — the compiled fallback until the server answers. */
 export const satchelTuning = tuningCell.read;
-export const refreshSatchelTuning = tuningCell.refresh;
-export const hydrateSatchelTuning = tuningCell.hydrate;
 export const ensureSatchelTuningFresh = tuningCell.ensureFresh;
-export const __resetSatchelTuningForTests = tuningCell.resetForTests;
 
 // ── Shapes ───────────────────────────────────────────────────────────────────
 

@@ -43,13 +43,13 @@ const sourcesIn = (r: TestRenderer.ReactTestRenderer) =>
 		.findAll((n) => typeof n.type === "string" && n.props?.source !== undefined)
 		.map((n) => n.props.source);
 
-describe("PigStage — ritual transforms", () => {
-	beforeEach(() => jest.useFakeTimers());
-	afterEach(() => {
-		jest.clearAllTimers();
-		jest.useRealTimers();
-	});
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => {
+	jest.clearAllTimers();
+	jest.useRealTimers();
+});
 
+describe("PigStage — ritual transforms", () => {
 	test("no ritual leaves the wrapper transform as the breath alone", () => {
 		const r = render(<PigStage pigFrozen />);
 		const t = stageTransform(r);
@@ -107,12 +107,6 @@ describe("PigStage — ritual transforms", () => {
 });
 
 describe("PigStage — ritual followers, particles and glow", () => {
-	beforeEach(() => jest.useFakeTimers());
-	afterEach(() => {
-		jest.clearAllTimers();
-		jest.useRealTimers();
-	});
-
 	const hosts = (r: TestRenderer.ReactTestRenderer, testID: string) =>
 		r.root.findAllByProps({ testID }).filter((n) => typeof n.type === "string");
 
@@ -166,12 +160,6 @@ describe("PigStage — ritual followers, particles and glow", () => {
 });
 
 describe("PigStage — Hiccups", () => {
-	beforeEach(() => jest.useFakeTimers());
-	afterEach(() => {
-		jest.clearAllTimers();
-		jest.useRealTimers();
-	});
-
 	const hic = (r: TestRenderer.ReactTestRenderer) =>
 		r.root.findAllByProps({ testID: "pig-fx-hic" }).filter((n) => typeof n.type === "string");
 
@@ -201,12 +189,6 @@ describe("PigStage — Hiccups", () => {
 });
 
 describe("PigStage — forced ritual cosmetics", () => {
-	beforeEach(() => jest.useFakeTimers());
-	afterEach(() => {
-		jest.clearAllTimers();
-		jest.useRealTimers();
-	});
-
 	test("every id a recipe forces has art registered", () => {
 		for (const id of Object.values(RITUAL_ITEM_IDS)) {
 			expect(RITUAL_ITEM_ART[id]).toBeDefined();
@@ -305,12 +287,6 @@ describe("PigStage — forced ritual cosmetics", () => {
 });
 
 describe("PigAvatar — static channels only", () => {
-	beforeEach(() => jest.useFakeTimers());
-	afterEach(() => {
-		jest.clearAllTimers();
-		jest.useRealTimers();
-	});
-
 	const loud: PigFx = {
 		flip: true,
 		scale: 0.5,

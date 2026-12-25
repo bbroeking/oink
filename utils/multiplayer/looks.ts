@@ -17,8 +17,6 @@ import { supabase } from "@/utils/supabase";
 
 export type LookSlot = "hat" | "bow" | "glasses" | "mask" | "neck" | "held" | "aura";
 
-export const LOOK_SLOTS: readonly LookSlot[] = ["hat", "bow", "glasses", "mask", "neck", "held", "aura"];
-
 /** The catalog category each look slot carries. The neck slot holds the
  *  shown neck category (necklace: the Marsh Wreath, the Founder's Mud
  *  Ribbon); every neck piece is placed by its own RelSpec on the `neck`

@@ -125,10 +125,6 @@ const tuningCell = createConfigCell<ErrandTuning>({
 
 /** The live tuning — the compiled fallback until the server answers. */
 export const errandTuning = tuningCell.read;
-export const refreshErrandTuning = tuningCell.refresh;
-export const hydrateErrandTuning = tuningCell.hydrate;
-export const ensureErrandTuningFresh = tuningCell.ensureFresh;
-export const __applyErrandTuningForTests = tuningCell.apply;
 export const __resetErrandTuningForTests = tuningCell.resetForTests;
 
 // ── Pure rules ───────────────────────────────────────────────────────────────

@@ -31,7 +31,6 @@ import Friends from "../../components/Friends";
 import { Inbox } from "../../components/Inbox";
 import {
 	Leaderboard,
-	type BoardScope,
 	type BoardView,
 } from "../../components/Leaderboard";
 import { SounderCard } from "../../components/SounderCard";
@@ -152,12 +151,6 @@ export default function FriendsHubScreen() {
 	const wantSeg = SEGMENT_KEYS.find((k) => k === seg) ?? null;
 	const targetSeg = wantSeg && !(wantSeg === "sounder" && !coopDig) ? wantSeg : null;
 	const [segment, setSegment] = useState<Segment>(targetSeg ?? "friends");
-	// Which scope the Board opens on. Stays undefined (Global default) until a
-	// jump asks for a specific one — the Sounder card's standings note opens
-	// the Sounders scope directly.
-	// (Nothing sets it today: the Sounder card's board jump is a segment switch.
-	// The slot stays so a deep link can open a scope without a new prop.)
-	const [boardScope] = useState<BoardScope | undefined>(undefined);
 	// What the board is showing, reported up by the Leaderboard for the crown.
 	const [boardView, setBoardView] = useState<BoardView>("global");
 	// Season 2 ranks the season's tickles, not the lifetime number (the
@@ -165,13 +158,10 @@ export default function FriendsHubScreen() {
 	const [boardSeasonal, setBoardSeasonal] = useState(false);
 	// The board remounts on its opening view each time it is shown, so the
 	// crown's kicker starts there too, rather than flashing the last view's.
-	const showSegment = useCallback(
-		(next: Segment) => {
-			if (next === "board") setBoardView(boardScope ?? "global");
-			setSegment(next);
-		},
-		[boardScope]
-	);
+	const showSegment = useCallback((next: Segment) => {
+		if (next === "board") setBoardView("global");
+		setSegment(next);
+	}, []);
 	// Re-honor the param if the tab was already mounted when we navigated to it.
 	useEffect(() => {
 		if (targetSeg) setSegment(targetSeg);
@@ -281,13 +271,9 @@ export default function FriendsHubScreen() {
 							<Inbox userId={userId} onActionableCount={setInboxCount} />
 						) : null)}
 					{/* Board = the three-scope leaderboard (Global · Friends ·
-					    Sounders); the Sounders scope renders the league table.
-					    Remount on boardScope so a Sounder-card jump lands on
-					    the league even if the board was already mounted. */}
+					    Sounders); the Sounders scope renders the league table. */}
 					{segment === "board" && (
 						<Leaderboard
-							key={boardScope ?? "default"}
-							initialScope={boardScope}
 							onViewChange={setBoardView}
 							onSeasonalChange={setBoardSeasonal}
 						/>
