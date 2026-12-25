@@ -34,7 +34,7 @@
 // one numeral line, the rank is said once on its row, the rank sheet states one
 // clock, closing anything Settings opened goes back to Settings, and the long
 // story's rules draw at last (iOS never drew their one-side-coloured dashes).
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
 	ScrollView,
 	StyleSheet,
@@ -509,15 +509,31 @@ export function Account({ session }: { session: Session }) {
 				// A rejected read is the same unknown as a null row. [E7]
 				() => setProfileState("error"),
 			);
-			rpc<SeasonState>("season_state").then((state) => {
-				if (typeof state?.xp === "number") setSeasonXp(state.xp);
-				const season = state?.season;
-				if (season) {
-					setPassXp(wallowCycleXp(season.total_tiers, season.xp_per_tier));
-				}
-			});
 	}, [session.user.id]);
 	useFocusEffect(loadProfile);
+
+	useEffect(() => {
+		setSeasonXp(null);
+		setPassXp(null);
+	}, [session.user.id]);
+
+	// Fetch season_state lazily only when the Wallow Rank sheet opens instead
+	// of on every Account tab focus (seasonXp/passXp are used solely inside it).
+	useEffect(() => {
+		if (!wallowOpen) return;
+		let cancelled = false;
+		rpc<SeasonState>("season_state").then((state) => {
+			if (cancelled) return;
+			if (typeof state?.xp === "number") setSeasonXp(state.xp);
+			const season = state?.season;
+			if (season) {
+				setPassXp(wallowCycleXp(season.total_tiers, season.xp_per_tier));
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [wallowOpen, session.user.id]);
 
 	const retryProfile = () => {
 		setProfileState("loading");
